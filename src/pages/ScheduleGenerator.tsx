@@ -18,6 +18,7 @@ interface Row {
   withholdingTax: number;
   submitted: number;
   rejected: number;
+  approvedGross: number;
   paid: number;
   outstanding: number;
   rejectionRate: number;
@@ -98,6 +99,7 @@ export default function ScheduleGenerator() {
         period: `${MONTHS[month - 1]} ${year}`,
         submitted,
         rejected,
+        approvedGross,
         paid,
         withholdingTax,
         outstanding,
@@ -111,22 +113,23 @@ export default function ScheduleGenerator() {
     withholdingTax: acc.withholdingTax + r.withholdingTax,
     submitted: acc.submitted + r.submitted,
     rejected: acc.rejected + r.rejected,
+    approvedGross: acc.approvedGross + r.approvedGross,
     paid: acc.paid + r.paid,
     outstanding: acc.outstanding + r.outstanding,
-  }), { submitted: 0, rejected: 0, paid: 0, withholdingTax: 0, outstanding: 0 });
+  }), { submitted: 0, rejected: 0, approvedGross: 0, paid: 0, withholdingTax: 0, outstanding: 0 });
   const totalRate = totals.submitted > 0 ? (totals.rejected / totals.submitted) * 100 : 0;
 
   const title = `Claims Schedule - ${insurerName} (${MONTHS[Number(fromMonth) - 1]}-${MONTHS[Number(toMonth) - 1]} ${year})`;
-  const columns = ["Claims Period", "Submitted (GH¢)", "Rejected (GH¢)", "Payments (GH¢)", "WHT Credit Received (GH¢)", "Outstanding (GH¢)", "Rejection Rate"];
+  const columns = ["Claims Period", "Submitted (GH¢)", "Rejected (GH¢)", "Approved Gross (GH¢)", "Cash Received (GH¢)", "WHT Credit Received (GH¢)", "Outstanding (GH¢)", "Rejection Rate"];
 
   const pdfBody = () => [
-    ...rows.map((r) => [r.period, r.submitted.toLocaleString(), r.rejected.toLocaleString(), r.paid.toLocaleString(), r.withholdingTax.toLocaleString(), r.outstanding.toLocaleString(), `${r.rejectionRate.toFixed(1)}%`]),
-    ["TOTAL", totals.submitted.toLocaleString(), totals.rejected.toLocaleString(), totals.paid.toLocaleString(), totals.withholdingTax.toLocaleString(), totals.outstanding.toLocaleString(), `${totalRate.toFixed(1)}%`],
+    ...rows.map((r) => [r.period, r.submitted.toLocaleString(), r.rejected.toLocaleString(), r.approvedGross.toLocaleString(), r.paid.toLocaleString(), r.withholdingTax.toLocaleString(), r.outstanding.toLocaleString(), `${r.rejectionRate.toFixed(1)}%`]),
+    ["TOTAL", totals.submitted.toLocaleString(), totals.rejected.toLocaleString(), totals.approvedGross.toLocaleString(), totals.paid.toLocaleString(), totals.withholdingTax.toLocaleString(), totals.outstanding.toLocaleString(), `${totalRate.toFixed(1)}%`],
   ];
 
   const excelRows = () => rows.map((r) => ({
-    "Claims Period": r.period, Submitted: r.submitted, Rejected: r.rejected,
-    Payments: r.paid, "WHT Credit Received": r.withholdingTax, Outstanding: r.outstanding, "Rejection Rate (%)": Number(r.rejectionRate.toFixed(2)),
+    "Claims Period": r.period, Submitted: r.submitted, Rejected: r.rejected, "Approved Gross": r.approvedGross,
+    "Cash Received": r.paid, "WHT Credit Received": r.withholdingTax, Outstanding: r.outstanding, "Rejection Rate (%)": Number(r.rejectionRate.toFixed(2)),
   }));
 
   const fmt = (n: number) => `GH¢ ${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -193,8 +196,9 @@ export default function ScheduleGenerator() {
               {rows.map((r) => (
                 <tr key={r.period}>
                   <td className="font-medium">{r.period}</td>
-                                     <td>{fmt(r.submitted)}</td>
+                  <td>{fmt(r.submitted)}</td>
                   <td className="text-destructive">{fmt(r.rejected)}</td>
+                  <td>{fmt(r.approvedGross)}</td>
                   <td className="text-success">{fmt(r.paid)}</td>
                   <td>{fmt(r.withholdingTax)}</td>
                   <td className="font-semibold">{fmt(r.outstanding)}</td>
@@ -203,8 +207,9 @@ export default function ScheduleGenerator() {
               ))}
               <tr className="bg-muted/50 font-bold">
                 <td>TOTAL</td>
-                                 <td>{fmt(totals.submitted)}</td>
+                <td>{fmt(totals.submitted)}</td>
                 <td>{fmt(totals.rejected)}</td>
+                <td>{fmt(totals.approvedGross)}</td>
                 <td>{fmt(totals.paid)}</td>
                 <td>{fmt(totals.withholdingTax)}</td>
                 <td>{fmt(totals.outstanding)}</td>
