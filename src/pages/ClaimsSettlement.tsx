@@ -87,8 +87,12 @@ export default function ClaimsSettlement() {
     if (!canWriteSettlements) { toast({ title: "Permission required", description: "You need settlement write permission to record a settlement period.", variant: "destructive" }); return; }
     if (!facilityId) { toast({ title: "Facility context required", description: "Select a facility before recording settlement information.", variant: "destructive" }); return; }
     if (!form.insurerId || !form.periodStart || !form.periodEnd || !form.totalClaimsSubmitted) { toast({ title: "Complete the period details", description: "Insurer, period dates and total claims submitted are required.", variant: "destructive" }); return; }
+    if (approvedFacilityRate == null) {
+      toast({ title: "Approved WHT rate unavailable", description: "The rate is fetched automatically from Settings. Verify the approved rate and release of the facility rate-reader; manual entry is intentionally disabled.", variant: "destructive" });
+      return;
+    }
     let approvedRate: number;
-    const approvedRateInput = approvedFacilityRate == null ? "" : String(approvedFacilityRate);
+    const approvedRateInput = String(approvedFacilityRate);
     try { approvedRate = parseApprovedWithholdingTaxRate(approvedRateInput); }
     catch (error: unknown) { toast({ title: "Invalid approved WHT rate", description: error instanceof Error ? error.message : "Enter a valid approved rate.", variant: "destructive" }); return; }
     if (new Date(form.periodEnd) < new Date(form.periodStart)) { toast({ title: "Invalid period", description: "The period end date cannot be before the start date.", variant: "destructive" }); return; }
@@ -118,7 +122,7 @@ export default function ClaimsSettlement() {
     const rejection = form.rejectionAmount.trim();
     const actual = expectedActualWht ?? "";
     if (!actual) {
-      toast({ title: "Approved WHT rate unavailable", description: "The saved rate for this claims period is unavailable. Configure the approved rate in Settings and correct the period before recording advice.", variant: "destructive" }); return;
+      toast({ title: "Approved WHT rate unavailable", description: "The saved rate for this claims period is unavailable. Verify the approved Settings rate and facility rate-reader deployment; WHT is not manually overridden.", variant: "destructive" }); return;
     }
     let validAdviceAmounts = false;
     try {
@@ -218,7 +222,7 @@ export default function ClaimsSettlement() {
           <div className="grid gap-4 md:grid-cols-2">
             <div><Label>Insurance company</Label><select className="mt-1 h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" value={form.insurerId} onChange={(e) => update("insurerId", e.target.value)}><option value="">Select insurer…</option>{(insurers || []).map((row: any) => <option key={row.id} value={row.id}>{row.company_name}</option>)}</select></div>
             <div><Label>Period type</Label><select className="mt-1 h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-0 text-sm" value={form.periodType} onChange={(e) => update("periodType", e.target.value)}><option value="month">Month</option><option value="quarter">Quarter</option><option value="custom">Custom</option></select></div>
-            <div><Label>Approved WHT rate (%)</Label><Input type="number" value={rate} disabled placeholder="Configure approved rate in Settings" /><p className="mt-1 text-xs text-muted-foreground">{rate ? "Automatically fetched from the approved facility tax setting." : "No approved rate is available. Configure the rate in Settings before recording this period."}</p></div>
+            <div><Label>Approved WHT rate (%)</Label><Input type="number" value={rate} disabled placeholder="Configure approved rate in Settings" /><p className="mt-1 text-xs text-muted-foreground">{rate ? "Automatically fetched from the approved facility tax setting; manual rate entry is disabled." : !facilityId ? "Select an active facility to retrieve its approved rate." : "The approved rate could not be retrieved. Verify Settings and the facility rate-reader deployment; manual entry is disabled."}</p></div>
             <div><Label>Total claims submitted (GH¢)</Label><Input type="number" min="0" step="0.01" value={form.totalClaimsSubmitted} onChange={(e) => update("totalClaimsSubmitted", e.target.value)} /></div>
             <div><Label>Period start</Label><Input type="date" value={form.periodStart} onChange={(e) => update("periodStart", e.target.value)} /></div>
             <div><Label>Period end</Label><Input type="date" value={form.periodEnd} onChange={(e) => update("periodEnd", e.target.value)} /></div>
