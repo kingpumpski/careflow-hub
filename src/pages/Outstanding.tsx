@@ -18,7 +18,8 @@ function StatusBadge({status}:{status:Status}){const label=status==="actual"?"Ce
 export default function Outstanding(){
  const { can } = usePermissions();
  const canReadOutstanding = can("claims.read") && can("payments.read");
- const {data:periods,isLoading:periodsLoading}=useSupabaseQuery("claims_outstanding_periods",{enabled:canReadOutstanding});const {data:payments}=useSupabaseQuery("payments",{enabled:canReadOutstanding});const{data:insurers}=useSupabaseQuery("insurance_companies",{enabled:canReadOutstanding});const[filters,setFilters]=useState<any>({});const[detailInsurer,setDetailInsurer]=useState<string|null>(null);
+ const canLoadOutstanding = canReadOutstanding && databaseCapabilities.withholdingTaxCertificateReceipts;
+ const {data:periods,isLoading:periodsLoading}=useSupabaseQuery("claims_outstanding_periods",{enabled:canLoadOutstanding});const {data:payments}=useSupabaseQuery("payments",{enabled:canLoadOutstanding});const{data:insurers}=useSupabaseQuery("insurance_companies",{enabled:canLoadOutstanding});const[filters,setFilters]=useState<any>({});const[detailInsurer,setDetailInsurer]=useState<string|null>(null);
  const insurerMap=useMemo(()=>new Map((insurers||[]).map((ins:any)=>[ins.id,ins])),[insurers]);
  const paymentMonthRows=useMemo(()=>summarizePaymentsByReceiptMonth(payments||[]).filter((entry)=>!filters.company||entry.insurance_company_id===filters.company),[payments,filters.company]);
  const periodRows=useMemo(()=> (periods||[]).map((p:any)=>({...p,insurer:insurerMap.get(p.insurance_company_id),year:Number(p.period_year),month:Number(p.period_month),submitted:Number(p.submitted_amount||0),rejected:Number(p.rejected_amount||0),net:Number(p.net_claim_amount||0),paid:Number(p.paid_amount||0),tax:Number(p.withholding_tax_amount||0),outstanding:Number(p.outstanding_amount||0),status:(p.outstanding_status==="actual"?"actual":p.outstanding_status==="partial"?"partial":"provisional") as Status})),[periods,insurerMap]);
