@@ -164,3 +164,8 @@ The live `claims_outstanding_periods` view still uses provisional WHT in the out
 Security Advisor findings remain: `role_permissions` is deny-by-default with no direct client policy (intentional; do not expose the RBAC table), five authenticated-callable SECURITY DEFINER functions need their individual caller contracts preserved/reviewed, and Auth leaked-password protection remains disabled pending an owner-approved Auth setting change. No production DDL, grants, Auth settings or data writes were performed during this refresh.
 
 Backup development remains on hold. PR #128 is not part of this implementation and remains unmerged.
+
+
+### Migration ledger mapping caution — 2026-11-28
+
+A second read-only comparison confirms **74 production migration records** against **150 migration files on the implementation branch**. The production ledger's version IDs do not consistently match the original timestamps embedded in the repository filenames (for example, several 2026-03/2026-07 migration names are recorded under 2026-09 version IDs). This is not a simple "apply the remaining files" situation. Do not run `supabase db push`, `migration repair`, or mark any migration applied until each production version/name has been mapped to its repository migration and the live schema has been reconciled against the disposable replay. The verified backup/restore safety gate remains a prerequisite; backup development itself remains paused.
