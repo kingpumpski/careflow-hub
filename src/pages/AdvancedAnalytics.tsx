@@ -37,10 +37,11 @@ export default function AdvancedAnalytics() {
   const { can, loading: permissionsLoading } = usePermissions();
   const canReadAnalytics = can("analytics.read");
   const analyticsEnabled = !permissionsLoading && canReadAnalytics;
+  const canLoadFinancialAnalytics = analyticsEnabled && databaseCapabilities.withholdingTaxCertificateReceipts;
 
-  const { data: claims } = useSupabaseQuery("claims", { enabled: analyticsEnabled });
-  const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: analyticsEnabled });
-  const { data: outstanding } = useSupabaseQuery("claims_outstanding_periods", { enabled: analyticsEnabled });
+  const { data: claims } = useSupabaseQuery("claims", { enabled: canLoadFinancialAnalytics });
+  const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: canLoadFinancialAnalytics });
+  const { data: outstanding } = useSupabaseQuery("claims_outstanding_periods", { enabled: canLoadFinancialAnalytics });
 
   const [insurerId, setInsurerId] = useState("all");
   const [status, setStatus] = useState("all");
