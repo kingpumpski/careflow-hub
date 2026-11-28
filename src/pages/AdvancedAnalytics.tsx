@@ -49,7 +49,7 @@ export default function AdvancedAnalytics() {
   const [startPeriod, setStartPeriod] = useState("");
   const [endPeriod, setEndPeriod] = useState("");
 
-  const rows = (outstanding || []) as unknown as PeriodRow[];
+  const rows = useMemo(() => (outstanding || []) as unknown as PeriodRow[], [outstanding]);
   const allPeriods = useMemo(() => [...new Set(rows.map(r => `${r.period_year}-${String(r.period_month).padStart(2, "0")}`))].sort(), [rows]);
   const defaultStart = allPeriods.length > 12 ? allPeriods[allPeriods.length - 12] : allPeriods[0] || "";
   const defaultEnd = allPeriods.at(-1) || "";
