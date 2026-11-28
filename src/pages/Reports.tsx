@@ -14,6 +14,7 @@ import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
 import { summarizePaymentsByReceiptMonth } from "@/modules/settlements/receiptMonthSummary";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
 import { usePermissions } from "@/modules/security/usePermissions";
+import { databaseCapabilities } from "@/config/databaseCapabilities";
 import type { Permission } from "@/modules/security";
 import SettlementReconciliationReport from "@/components/reports/SettlementReconciliationReport";
 import { buildSettlementReconciliationRows } from "@/modules/reports/settlementReconciliationReport";
@@ -512,7 +513,8 @@ export default function Reports() {
 
       {reportSourceAccessMissing && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">This report needs additional data permissions: {missingReportPermissions.join(", ")}. Ask an administrator to grant the required scoped access. Report figures and exports are withheld until the source permissions are available.</div>}
       {settlementReportUnavailable && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Claims settlement report data is unavailable. Financial totals are not zero; printing and exports are disabled until the settlement source is restored.</div>}
-      {activeReport === "balance" && !settlementReportUnavailable && <div role="status" className="rounded-md border p-3 text-sm text-muted-foreground">Cash receipts are grouped by recorded payment date. Actual withholding tax is grouped by claims period because the connected production schema does not record a separate tax receipt date.</div>}
+      {activeReport === "balance" && !settlementReportUnavailable && <div role="status" className="rounded-md border p-3 text-sm text-muted-foreground">Cash receipts are grouped by recorded payment date. WHT certificate credits are grouped by claims period; provisional estimates and advice-only WHT remain separate until the tax certificate is received and recorded.</div>}
+      {activeReport === "receivables" && !databaseCapabilities.withholdingTaxCertificateReceipts && <div role="status" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">The WHT certificate register is not yet enabled in this production environment. The WHT Credit Received column includes only certificate-backed credits; advice-only WHT does not reduce outstanding.</div>}
 
       <div className="flex items-center gap-2 flex-wrap">
         {periods.map((p) => <Button key={p} variant={p === activePeriod ? "default" : "outline"} size="sm" onClick={() => setActivePeriod(p)}>{p}</Button>)}
