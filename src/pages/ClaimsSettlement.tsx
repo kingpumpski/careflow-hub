@@ -227,7 +227,7 @@ export default function ClaimsSettlement() {
             <div><Label>Period start</Label><Input type="date" value={form.periodStart} onChange={(e) => update("periodStart", e.target.value)} /></div>
             <div><Label>Period end</Label><Input type="date" value={form.periodEnd} onChange={(e) => update("periodEnd", e.target.value)} /></div>
           </div>
-          <div className="rounded-md border bg-muted/30 p-3 text-sm"><span className="font-medium">Provisional WHT estimate:</span> {rate ? provisional : "Unavailable until an approved rate is configured"} <span className="text-muted-foreground">— estimate only; confirmed WHT is captured from insurer advice and tax certificates.</span></div>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm"><span className="font-medium">Provisional WHT estimate:</span> {rate ? provisional : !facilityId ? "Unavailable until an active facility is selected" : "Unavailable until the approved rate can be retrieved"} <span className="text-muted-foreground">— estimate only. Actual WHT is calculated from insurer-approved gross; it reduces the receivable only after the insurer's tax certificate is received and recorded.</span></div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setNewPeriodOpen(false)}>Cancel</Button>
             <Button type="button" disabled={busy || !rate} onClick={() => void createPeriod()}>Record period</Button>
