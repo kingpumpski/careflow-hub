@@ -8,6 +8,7 @@ import { buildReportPDFBlob, exportReportExcel } from "@/lib/exportUtils";
 import { PdfPreviewDialog } from "@/components/shared/DocumentPreviewDialogs";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
 import { usePermissions } from "@/modules/security/usePermissions";
+import { databaseCapabilities } from "@/config/databaseCapabilities";
 
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -38,7 +39,8 @@ export default function ScheduleGenerator() {
   const { can } = usePermissions();
   const canReadSchedule = can("claims.read") && can("payments.read");
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: canReadSchedule });
-  const { data: outstandingPeriods } = useSupabaseQuery("claims_outstanding_periods", { enabled: canReadSchedule });
+  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: canReadSchedule });
+  const canGenerateSchedule = canReadSchedule && !outstandingPeriodsError;
   const periodRows = useMemo(() => (outstandingPeriods || []) as unknown as ScheduleOutstandingRow[], [outstandingPeriods]);
   const { data: settings } = useDocumentLetterheadSettings({ canReadDocument: can("reports.read"), canManageSettings: can("settings.manage") });
 
@@ -142,6 +144,8 @@ export default function ScheduleGenerator() {
       </div>
 
       {!canReadSchedule && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">This schedule requires both claims.read and payments.read. Ask an administrator for the appropriate facility-scoped report access.</div>}
+      {outstandingPeriodsError && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">The claims-period data source is unavailable. Schedule generation is disabled rather than showing misleading zero balances.</div>}
+      {!databaseCapabilities.withholdingTaxCertificateReceipts && <div role="status" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">The WHT certificate register is not yet enabled in this production environment. The WHT Credit Received column will include only certificate credits recorded after the database release; advice-only WHT does not reduce outstanding.</div>}
 
       <div className="stat-card grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
@@ -170,8 +174,8 @@ export default function ScheduleGenerator() {
           </select>
         </div>
         <div className="md:col-span-4 flex flex-wrap gap-2">
-          <Button onClick={() => setGenerated(true)} className="gap-2" disabled={!canReadSchedule}><ClipboardList className="w-4 h-4" />Generate Schedule</Button>
-          <Button variant="outline" disabled={!generated || !canReadSchedule} onClick={() => void previewPdf()} className="gap-2"><FileDown className="w-4 h-4" />Preview PDF</Button>
+          <Button onClick={() => setGenerated(true)} className="gap-2" disabled={!canGenerateSchedule}><ClipboardList className="w-4 h-4" />Generate Schedule</Button>
+          <Button variant="outline" disabled={!generated || !canGenerateSchedule} onClick={() => void previewPdf()} className="gap-2"><FileDown className="w-4 h-4" />Preview PDF</Button>
           <Button variant="outline" disabled={!generated || !canReadSchedule} onClick={() => exportReportExcel(title, excelRows(), "Schedule")} className="gap-2"><FileSpreadsheet className="w-4 h-4" />Export Excel</Button>
            
         </div>
