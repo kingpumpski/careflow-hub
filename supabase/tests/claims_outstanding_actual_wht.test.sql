@@ -9,7 +9,7 @@ BEGIN
 
   v_outstanding_match := regexp_match(
     v_definition,
-    '(GREATEST\\(([^()]|\\([^()]*\\))*\\)::numeric AS outstanding_amount)',
+    '(GREATEST\(([^()]|\([^()]*\))*\)::numeric AS outstanding_amount)',
     'i'
   );
 
