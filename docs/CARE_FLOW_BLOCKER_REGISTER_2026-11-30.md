@@ -3,7 +3,7 @@
 **Read-only snapshot:** 2026-11-30  
 **Repository:** `kingpumpski/careflow-hub`  
 **Inspected Supabase project:** `jajfdgknctzqypdtvmxo` (project identity must still be explicitly confirmed before any production write or deployment)  
-**Main baseline:** `89c35d32d3a19aa8e52d0093a9ff90f77d6a769f`
+**Main baseline:** `9c5977d4871d625095ad36f027cb520531e985a8`
 
 This is a release-control register, not a claim that production is ready. Repository migrations, CI success, or a merged pull request do not alter the hosted database. A blocker closes only after the exact production schema, grants, RLS, Storage, behavior and deployment evidence are independently verified.
 
@@ -60,7 +60,8 @@ The following source improvements are merged but do not clear the corresponding 
 - PR #167: stronger disposable SQL contracts for WHT receipt, certificate-backed outstanding view, facility letterhead and logo Storage security.
 - PR #169: forward-only ledger RLS reconciliation and protected WHT journal integrity migration plus regression test.
 - PR #170: refreshed the blocker register with latest WHT, letterhead and ledger RLS production evidence.
-- PR #171 (open): restores facility-scoped RLS on eight core operational tables after later permission-only migrations had replaced the earlier facility policies.
+- PR #171: restores facility-scoped RLS on eight core operational tables after later permission-only migrations had replaced the earlier facility policies.
+- PR #172 (open): adds a read-only legacy facility-backfill readiness diagnostic, including candidate and conflicting-parent lineage counts.
 
 ## Additional read-only production evidence — 2026-11-30
 
@@ -71,6 +72,12 @@ The existing `claims_outstanding_periods` view is SECURITY INVOKER, but its defi
 A separate read-only catalog inspection of `public.ledger_entries` found RLS enabled, no `facility_id` column, four legacy permission-only policies (`ledger_read_permission`, `ledger_insert_permission`, `ledger_update_permission`, `ledger_delete_admin`), and the existing audit trigger. The facility-scoped ledger migration has not been applied to production. PR #169 corrects the source migration chain but does not change the live database.
 
 A broader read-only catalog inspection found that eight core operational tables — `claims`, `payments`, `withholding_tax`, `insurance_companies`, `client_companies`, `doctors`, `procedures` and `patients` — have RLS enabled but no live `facility_id` column. Their live policies rely on permissions alone. Source history shows that `20260908130000_core_facility_rls_hardening.sql` introduced nullable facility columns and membership-scoped policies, but later migrations `20260908190000_finalize_permission_aware_rls.sql`, `20260910230000_harden_rbac_rls.sql` and `20260911135000_align_insurer_read_access.sql` replaced portions of that policy set with permission-only predicates. PR #171 restores facility predicates and adds disposable regression coverage. This source correction does not add live columns or change production policies.
+
+The read-only diagnostic `supabase/diagnostics/core-facility-backfill-readiness.sql` in PR #172 reports facility-column presence, assigned/unassigned row counts, candidate lineage from insurer/pre-authorization/claim parents, conflicting claim parent facilities, and facility/membership counts. Candidate lineage is a review aid only; it is not authorization to backfill. Tables without a verified parent mapping require an explicit data-owner decision.
+
+The new read-only backfill diagnostic was executed against the configured production project. It found zero facilities, zero memberships and zero active memberships. All eight core tables still lack `facility_id`. Current row counts are: `insurance_companies` 14; `claims` 1; `payments` 1; `withholding_tax` 1; `procedures` 1; `client_companies` 0; `doctors` 0; `patients` 0. No safe lineage candidates or conflicting parent assignments were identified because the relevant facility columns are not yet present. These are catalog/row-count findings only; no data was changed. The 14 insurer rows and the other legacy rows cannot be assigned to a facility until the data owner confirms the intended facility ownership and an authorized facility/membership bootstrap is approved.
+
+
 
 These checks are additional evidence and do not change the prior 48 BLOCKED / 16 PASS / 2 REVIEW snapshot; a new full preflight is required before publishing refreshed aggregate counts.
 
