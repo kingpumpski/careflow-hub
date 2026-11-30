@@ -7,6 +7,10 @@ const migration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261120170000_individual_claim_case_lifecycle.sql"),
   "utf8",
 );
+const releasePreflight = readFileSync(
+  resolve(process.cwd(), "supabase/diagnostics/production-release-preflight.sql"),
+  "utf8",
+);
 
 describe("individual claim case migration contract", () => {
   it("keeps monthly aggregate claims separate from facility-scoped individual cases", () => {
@@ -92,5 +96,15 @@ describe("individual claim case migration contract", () => {
     expect(migration).toContain("FOR UPDATE");
     expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.create_individual_claim_case[\s\S]*?FROM PUBLIC, anon, authenticated/i);
     expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.transition_individual_claim_case[\s\S]*?FROM PUBLIC, anon, authenticated/i);
+  });
+ 
+  it("checks the canonical public claim-case RPC names in the production release preflight", () => {
+    const requiredFunctions = releasePreflight.match(/required_functions\(function_name\) AS \([\s\S]*?\),\nrelation_checks/);
+    expect(requiredFunctions?.[0]).toContain("('create_individual_claim_case')");
+    expect(requiredFunctions?.[0]).toContain("('transition_individual_claim_case')");
+    expect(requiredFunctions?.[0]).not.toContain("('create_claim_case')");
+    expect(requiredFunctions?.[0]).not.toContain("('transition_claim_case')");
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.create_individual_claim_case(");
+    expect(migration).toContain("CREATE OR REPLACE FUNCTION public.transition_individual_claim_case(");
   });
 });
