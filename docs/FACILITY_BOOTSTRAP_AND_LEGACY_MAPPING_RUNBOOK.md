@@ -49,7 +49,7 @@ Complete these gates in order:
 
 Use the guarded `public.create_facility_with_owner(...)` RPC only after the release prerequisites and project approval are satisfied. Do not insert directly into `facilities` or `facility_memberships`.
 
-The current source contract requires the caller to be authenticated, hold a global `superuser` or `admin` role, and hold `settings.manage`. It validates:
+The final source contract requires the caller to be authenticated and hold the global `superuser` role. The public facility-administration wrappers enforce that superuser-only boundary. The private helpers retain their own role and permission checks, including `settings.manage` and, for membership management, `users.manage`. It validates:
 
 - Facility code: 2–20 uppercase letters, digits, hyphens or underscores.
 - Facility name: 2–160 characters.
@@ -58,7 +58,7 @@ The current source contract requires the caller to be authenticated, hold a glob
 - Currency: three-letter ISO 4217 code.
 - Date format: one of the explicitly supported formats.
 
-The RPC creates the facility and the caller's active owner membership in one transaction and records an audit event. The public wrapper is SECURITY INVOKER with an empty search_path; the private SECURITY DEFINER helper is guarded by role and permission checks. Keep this security contract covered by `supabase/tests/facility_admin_onboarding.test.sql`.
+The RPC creates the facility and the caller's active owner membership in one transaction and records an audit event. The final migration `20261125120000_superuser_only_facility_admin.sql` replaces the initial wrapper design: public wrappers are SECURITY DEFINER with an empty search_path and enforce the superuser-only boundary; private SECURITY DEFINER helpers also pin an empty search_path and are not directly executable by authenticated or anon roles. The helpers retain role/permission, validation, locking and audit checks. Keep this final security contract covered by `supabase/tests/facility_admin_onboarding.test.sql`.
 
 Before calling it, record and obtain owner confirmation for:
 
@@ -81,7 +81,7 @@ Use the guarded member RPCs rather than direct table writes:
 - `public.add_facility_member_by_email(uuid,text,text)`
 - `public.deactivate_facility_member(uuid,text)`
 
-The current source contract requires a global `superuser` or `admin`, plus `settings.manage` and `users.manage`. The target user must already have a CareFlow account. The add-member function serializes changes by locking the facility row and protects the last active owner. Deactivation requires a reason and also protects the last active owner.
+The final public RPC boundary requires a global `superuser`; the private mutation helpers additionally check the system-administrator role and both `settings.manage` and `users.manage`. The target user must already have a CareFlow account. The add-member function serializes changes by locking the facility row and protects the last active owner. Deactivation requires a reason and also protects the last active owner.
 
 After membership is established, grant only the application permissions required by the person's duties. Do not use facility membership role labels as a substitute for RBAC grants. Verify both effective permission results and facility-scoped row access.
 
@@ -124,7 +124,7 @@ On the restored copy, create at least two test facilities with separate membersh
 - Cross-facility SELECT, INSERT, UPDATE and DELETE attempts are denied.
 - Facility-less legacy rows are not visible through broad permission-only policies.
 - Direct client writes to facility and membership administration tables remain denied.
-- The facility onboarding wrappers and helpers retain their expected SECURITY INVOKER / SECURITY DEFINER split, empty search_path and role checks.
+- The facility onboarding wrappers and helpers retain the final superuser-only SECURITY DEFINER control-plane contract, empty search_path, private-helper ACL revocation and role/permission checks.
 - Owner demotion/suspension is serialized and cannot remove the last active owner.
 - Claims, payments and WHT parent-child lineage is consistent.
 - Reports, remittance receipts and certificate-backed WHT credits remain facility-scoped.
