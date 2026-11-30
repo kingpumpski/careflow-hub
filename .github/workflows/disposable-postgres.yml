@@ -75,7 +75,7 @@ jobs:
       - name: Verify release preflight tolerates an empty application schema
         run: |
           status_output="$(supabase status -o env)"
-          db_url="$(printf '%s\\n' "$status_output" | sed -n 's/^DB_URL="\\(.*\\)"$/\\1/p')"
+          db_url="$(printf '%s\n' "$status_output" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
           if [[ -z "$db_url" ]]; then
             echo "Unable to resolve the disposable local Supabase DB_URL." >&2
             exit 1
