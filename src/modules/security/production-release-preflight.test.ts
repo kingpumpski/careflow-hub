@@ -45,6 +45,14 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("('claims_outstanding_periods', 'certificate_entry_count')");
   });
 
+  it("requires the private prepared-handoff helper to deny anon and PUBLIC execution", () => {
+    expect(preflight).toContain("preauth_private_finalizer_security AS (");
+    expect(preflight).toContain("private finalizer is not SECURITY DEFINER");
+    expect(preflight).toContain("private finalizer search_path is not empty");
+    expect(preflight).toContain("anon or PUBLIC can execute private finalizer");
+    expect(preflight).toContain("authenticated execute is missing");
+  });
+
   it("handles an absent private schema and absent database roles without raising lookup errors", () => {
     expect(preflight).toContain("p.pronamespace = to_regnamespace('security_internal')");
     expect(preflight).toContain("FROM pg_roles r WHERE r.rolname = 'authenticated'");
