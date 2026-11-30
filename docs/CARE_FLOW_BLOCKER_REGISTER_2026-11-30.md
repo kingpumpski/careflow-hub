@@ -3,7 +3,7 @@
 **Read-only snapshot:** 2026-11-30  
 **Repository:** `kingpumpski/careflow-hub`  
 **Inspected Supabase project:** `jajfdgknctzqypdtvmxo` (project identity must still be explicitly confirmed before any production write or deployment)  
-**Main baseline:** `9c5977d4871d625095ad36f027cb520531e985a8`
+**Main baseline:** `78c65c29a7712bfefefe4b540e9381045e42ebfc`
 
 This is a release-control register, not a claim that production is ready. Repository migrations, CI success, or a merged pull request do not alter the hosted database. A blocker closes only after the exact production schema, grants, RLS, Storage, behavior and deployment evidence are independently verified.
 
@@ -61,7 +61,8 @@ The following source improvements are merged but do not clear the corresponding 
 - PR #169: forward-only ledger RLS reconciliation and protected WHT journal integrity migration plus regression test.
 - PR #170: refreshed the blocker register with latest WHT, letterhead and ledger RLS production evidence.
 - PR #171: restores facility-scoped RLS on eight core operational tables after later permission-only migrations had replaced the earlier facility policies.
-- PR #172 (open): adds a read-only legacy facility-backfill readiness diagnostic, including candidate and conflicting-parent lineage counts.
+- PR #172: adds a read-only legacy facility-backfill readiness diagnostic, including candidate and conflicting-parent lineage counts.
+- PR #173 (open): strengthens remittance and reversal authorization, locking, duplicate-reference, facility-read and reversal-exclusion SQL contracts.
 
 ## Additional read-only production evidence — 2026-11-30
 
