@@ -46,6 +46,8 @@ describe("production release preflight safety", () => {
   });
 
   it("verifies exact WHT receipt and facility letterhead RPC signatures and grants", () => {
+    expect(preflight).toContain("configured_wht_rate_rpc_contract AS (");
+    expect(preflight).toContain("public.get_configured_withholding_tax_rate(uuid)");
     expect(preflight).toContain("wht_receipt_rpc_contract AS (");
     expect(preflight).toContain("public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)");
     expect(preflight).toContain("facility_letterhead_rpc_contract AS (");
