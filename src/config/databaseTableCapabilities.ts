@@ -30,6 +30,39 @@ const RPC_CAPABILITIES: Readonly<Record<string, DatabaseCapabilityKey>> = Object
   save_facility_letterhead_settings: "facilityLetterheadSettings",
 });
 
+/**
+ * These relations have lifecycle or audit invariants enforced by transactional
+ * database functions. Generic table mutations must never bypass those RPCs.
+ * The list also includes read-only aggregate views and append-only event logs.
+ */
+const RPC_MANAGED_TABLES: ReadonlySet<string> = new Set([
+  "preauthorization_submissions",
+  "claim_cases",
+  "claim_case_events",
+  "settlement_exceptions",
+  "settlement_exception_audit_events",
+  "claims_settlement_remittances",
+  "claims_settlement_receipt_months",
+]);
+
+export function isRpcManagedTable(resource: string): boolean {
+  return RPC_MANAGED_TABLES.has(resource);
+}
+
+export class RpcManagedTableMutationError extends Error {
+  readonly resource: string;
+
+  constructor(resource: string) {
+    super(`Direct writes to ${resource} are disabled. Use its approved transactional RPC workflow.`);
+    this.name = "RpcManagedTableMutationError";
+    this.resource = resource;
+  }
+}
+
+export function assertDirectTableMutationAllowed(resource: string): void {
+  if (isRpcManagedTable(resource)) throw new RpcManagedTableMutationError(resource);
+}
+
 export function getDatabaseCapabilityForResource(resource: string): DatabaseCapabilityKey | null {
   if (Object.prototype.hasOwnProperty.call(TABLE_CAPABILITIES, resource)) return TABLE_CAPABILITIES[resource];
   if (Object.prototype.hasOwnProperty.call(RPC_CAPABILITIES, resource)) return RPC_CAPABILITIES[resource];
