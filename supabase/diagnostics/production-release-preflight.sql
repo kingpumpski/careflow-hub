@@ -346,6 +346,36 @@ facility_letterhead_rpc_contract AS (
   LEFT JOIN pg_proc get_rpc ON get_rpc.oid = target.get_oid
   LEFT JOIN pg_proc save_rpc ON save_rpc.oid = target.save_oid
 ),
+
+wht_receipt_table_contract AS (
+  SELECT
+    'WHT certificate table RLS, append-only and duplicate protection' AS check_name,
+    'RLS enabled, client writes denied, immutable trigger and unique certificate index present'::text AS expected,
+    CASE
+      WHEN c.oid IS NULL THEN 'WHT certificate table is missing'
+      WHEN NOT c.relrowsecurity THEN 'WHT certificate table does not have RLS enabled'
+      WHEN has_table_privilege('authenticated', c.oid, 'INSERT')
+        OR has_table_privilege('authenticated', c.oid, 'UPDATE')
+        OR has_table_privilege('authenticated', c.oid, 'DELETE')
+        OR has_table_privilege('anon', c.oid, 'INSERT')
+        OR has_table_privilege('anon', c.oid, 'UPDATE')
+        OR has_table_privilege('anon', c.oid, 'DELETE')
+        THEN 'direct client writes to WHT certificate rows are not fully revoked'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname = 'public' AND tablename = 'withholding_tax_receipts'
+          AND indexname = 'withholding_tax_receipts_certificate_once'
+      ) THEN 'unique facility/period/certificate reference index is missing'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE tgrelid = c.oid AND tgname = 'withholding_tax_receipts_immutable'
+          AND NOT tgisinternal AND NOT tgenabled = 'D'
+      ) THEN 'WHT certificate append-only trigger is missing or disabled'
+      ELSE 'RLS enabled, client writes denied, immutable trigger and unique certificate index present'
+    END AS observed
+  FROM (SELECT to_regclass('public.withholding_tax_receipts') AS oid) target
+  LEFT JOIN pg_class c ON c.oid = target.oid
+),
 facility_logo_bucket_contract AS (
   SELECT
     'facility logo storage bucket' AS check_name,
@@ -359,6 +389,43 @@ facility_logo_bucket_contract AS (
       ELSE 'facility-logos bucket present with 2 MB image allowlist'
     END AS observed
   FROM (SELECT id, public, file_size_limit, allowed_mime_types FROM storage.buckets WHERE id = 'facility-logos') b
+),
+
+facility_logo_policy_contract AS (
+  SELECT
+    'facility logo storage facility-scope policies' AS check_name,
+    'public read and facility-member settings.manage write policies present'::text AS expected,
+    CASE
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_public_read' AND cmd = 'SELECT'
+      ) THEN 'facility logo public-read policy is missing'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_upload' AND cmd = 'INSERT'
+          AND coalesce(with_check, '') LIKE '%user_has_facility_access%'
+          AND coalesce(with_check, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped upload policy is missing or incomplete'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_update' AND cmd = 'UPDATE'
+          AND coalesce(qual, '') LIKE '%user_has_facility_access%'
+          AND coalesce(with_check, '') LIKE '%user_has_facility_access%'
+          AND coalesce(qual, '') LIKE '%settings.manage%'
+          AND coalesce(with_check, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped update policy is missing or incomplete'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_delete' AND cmd = 'DELETE'
+          AND coalesce(qual, '') LIKE '%user_has_facility_access%'
+          AND coalesce(qual, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped delete policy is missing or incomplete'
+      ELSE 'public read and facility-member settings.manage write policies present'
+    END AS observed
 ),
 ledger_check AS (
   SELECT
@@ -393,8 +460,10 @@ FROM (
   UNION ALL SELECT * FROM receipt_month_view_contract
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
   UNION ALL SELECT * FROM wht_receipt_rpc_contract
+  UNION ALL SELECT * FROM wht_receipt_table_contract
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract
   UNION ALL SELECT * FROM facility_logo_bucket_contract
+  UNION ALL SELECT * FROM facility_logo_policy_contract
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY
