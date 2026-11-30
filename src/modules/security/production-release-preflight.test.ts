@@ -54,6 +54,13 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("anon or PUBLIC can execute facility letterhead RPC");
     expect(preflight).toContain("facility_logo_bucket_contract AS (");
     expect(preflight).toContain("facility-logos");
+    expect(preflight).toContain("wht_receipt_table_contract AS (");
+    expect(preflight).toContain("withholding_tax_receipts_immutable");
+    expect(preflight).toContain("withholding_tax_receipts_certificate_once");
+    expect(preflight).toContain("facility_logo_policy_contract AS (");
+    expect(preflight).toContain("facility_logos_member_upload");
+    expect(preflight).toContain("facility_logos_member_update");
+    expect(preflight).toContain("facility_logos_member_delete");
   });
 
   it("requires the private prepared-handoff helper to deny anon and PUBLIC execution", () => {
