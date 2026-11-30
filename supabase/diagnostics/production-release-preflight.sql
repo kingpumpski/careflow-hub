@@ -165,6 +165,34 @@ preauth_public_wrapper_security AS (
    AND pg_get_function_identity_arguments(p.oid) =
        'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
 ),
+preauth_private_finalizer_security AS (
+  SELECT
+    'pre-authorization private finalizer security and grants' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing private finalizer'
+      WHEN NOT p.prosecdef THEN 'private finalizer is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'private finalizer search_path is not empty'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_roles r
+        WHERE r.rolname = 'authenticated'
+          AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+      ) THEN 'authenticated execute is missing'
+      WHEN EXISTS (
+        SELECT 1 FROM pg_roles r
+        WHERE r.rolname = 'anon'
+          AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+      ) THEN 'anon or PUBLIC can execute private finalizer'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT 1) seed
+  LEFT JOIN pg_proc p
+    ON p.proname = 'finalize_preauthorization_handoff'
+   AND p.pronamespace = to_regnamespace('security_internal')
+   AND pg_get_function_identity_arguments(p.oid) =
+       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+),
 permission_schema_contract AS (
   SELECT
     'permission schema compatibility: public.app_permissions, role_permissions, user_permission_overrides, user_roles' AS check_name,
@@ -298,6 +326,7 @@ FROM (
   UNION ALL SELECT * FROM preauth_finalizer_contract
   UNION ALL SELECT * FROM preauth_finalizer_status_contract
   UNION ALL SELECT * FROM preauth_public_wrapper_security
+  UNION ALL SELECT * FROM preauth_private_finalizer_security
   UNION ALL SELECT * FROM permission_schema_contract
   UNION ALL SELECT * FROM receipt_month_view_contract
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
