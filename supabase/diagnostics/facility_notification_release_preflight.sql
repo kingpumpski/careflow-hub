@@ -145,13 +145,16 @@ WITH checks AS (
   UNION ALL
   SELECT 'Claims officer settlement permissions',
     CASE WHEN (
-      SELECT count(DISTINCT ap.permission_key) = 2
+      SELECT count(DISTINCT coalesce(to_jsonb(ap)->>'key', to_jsonb(ap)->>'permission_key')) = 2
       FROM public.app_permissions ap
-      JOIN public.role_permissions rp ON rp.permission_key = ap.permission_key
-      WHERE ap.permission_key = ANY(ARRAY['claims.settlement.read','claims.settlement.write'])
+      JOIN public.role_permissions rp
+        ON rp.permission_key = coalesce(to_jsonb(ap)->>'key', to_jsonb(ap)->>'permission_key')
+      WHERE coalesce(to_jsonb(ap)->>'key', to_jsonb(ap)->>'permission_key')
+        = ANY(ARRAY['claims.settlement.read','claims.settlement.write'])
         AND rp.role = 'claims_officer'::public.app_role
+        AND coalesce(to_jsonb(rp)->>'granted', 'true') = 'true'
     ) THEN 'PASS' ELSE 'BLOCKED' END,
-    'claims_officer must have scoped claims.settlement.read and claims.settlement.write grants'
+    'claims_officer must have both dedicated settlement permissions in the supported catalogue schema and enabled role grants'
 
   UNION ALL
   SELECT 'Pre-authorization prepared-handoff contract',
