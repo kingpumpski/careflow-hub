@@ -75,6 +75,10 @@ A broader read-only catalog inspection found that eight core operational tables 
 
 The read-only diagnostic `supabase/diagnostics/core-facility-backfill-readiness.sql` in PR #172 reports facility-column presence, assigned/unassigned row counts, candidate lineage from insurer/pre-authorization/claim parents, conflicting claim parent facilities, and facility/membership counts. Candidate lineage is a review aid only; it is not authorization to backfill. Tables without a verified parent mapping require an explicit data-owner decision.
 
+The new read-only backfill diagnostic was executed against the configured production project. It found zero facilities, zero memberships and zero active memberships. All eight core tables still lack `facility_id`. Current row counts are: `insurance_companies` 14; `claims` 1; `payments` 1; `withholding_tax` 1; `procedures` 1; `client_companies` 0; `doctors` 0; `patients` 0. No safe lineage candidates or conflicting parent assignments were identified because the relevant facility columns are not yet present. These are catalog/row-count findings only; no data was changed. The 14 insurer rows and the other legacy rows cannot be assigned to a facility until the data owner confirms the intended facility ownership and an authorized facility/membership bootstrap is approved.
+
+
+
 These checks are additional evidence and do not change the prior 48 BLOCKED / 16 PASS / 2 REVIEW snapshot; a new full preflight is required before publishing refreshed aggregate counts.
 
 ## Capability state
