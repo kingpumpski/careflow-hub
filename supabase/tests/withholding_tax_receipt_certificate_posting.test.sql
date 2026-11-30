@@ -50,3 +50,110 @@ BEGIN
   END IF;
 END;
 $test$;
+
+
+-- Verify execution context, facility read scope, duplicate protection and trigger events.
+DO $test$
+DECLARE
+  v_rpc regprocedure := 'public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)'::regprocedure;
+  v_proc pg_proc%ROWTYPE;
+  v_policy pg_policies%ROWTYPE;
+  v_index_definition TEXT;
+BEGIN
+  SELECT * INTO v_proc FROM pg_proc WHERE oid = v_rpc;
+  IF NOT v_proc.prosecdef
+     OR NOT coalesce(v_proc.proconfig @> ARRAY['search_path=""'], false) THEN
+    RAISE EXCEPTION 'WHT receipt RPC must be SECURITY DEFINER with an empty search_path';
+  END IF;
+
+  SELECT * INTO v_policy FROM pg_policies
+   WHERE schemaname = 'public'
+     AND tablename = 'withholding_tax_receipts'
+     AND policyname = 'withholding_tax_receipts_read';
+  IF v_policy.policyname IS NULL
+     OR v_policy.cmd <> 'SELECT'
+     OR NOT ('authenticated' = ANY(v_policy.roles))
+     OR position('user_has_facility_access' IN coalesce(v_policy.qual, '')) = 0
+     OR (
+       position('payments.read' IN coalesce(v_policy.qual, '')) = 0
+       AND position('ledger.read' IN coalesce(v_policy.qual, '')) = 0
+     ) THEN
+    RAISE EXCEPTION 'WHT receipt SELECT policy must require facility membership and an approved read permission';
+  END IF;
+
+  SELECT indexdef INTO v_index_definition FROM pg_indexes
+   WHERE schemaname = 'public'
+     AND tablename = 'withholding_tax_receipts'
+     AND indexname = 'withholding_tax_receipts_certificate_once';
+  IF v_index_definition IS NULL
+     OR position('facility_id' IN v_index_definition) = 0
+     OR position('settlement_period_id' IN v_index_definition) = 0
+     OR position('lower(btrim(certificate_reference))' IN lower(v_index_definition)) = 0 THEN
+    RAISE EXCEPTION 'Certificate reference uniqueness must be case/whitespace normalized within facility and period';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+     WHERE schemaname = 'public'
+       AND tablename = 'withholding_tax_receipts'
+       AND indexname = 'withholding_tax_receipts_journal_once'
+       AND indexdef ILIKE '%UNIQUE%'
+       AND indexdef ILIKE '%journal_entry_id%'
+  ) THEN
+    RAISE EXCEPTION 'Each certificate receipt must have a unique journal posting';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'public.withholding_tax_receipts'::regclass
+       AND tgname = 'withholding_tax_receipts_immutable'
+       AND NOT tgisinternal
+       AND tgenabled = 'O'
+       AND (tgtype & 2) = 2
+       AND (tgtype & 1) = 1
+       AND (tgtype & 8) = 8
+       AND (tgtype & 16) = 16
+  ) THEN
+    RAISE EXCEPTION 'WHT receipt immutability trigger must be enabled BEFORE UPDATE OR DELETE FOR EACH ROW';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'public.ledger_entries'::regclass
+       AND tgname = 'certified_wht_ledger_immutable'
+       AND NOT tgisinternal
+       AND tgenabled = 'O'
+       AND (tgtype & 2) = 2
+       AND (tgtype & 1) = 1
+       AND (tgtype & 8) = 8
+       AND (tgtype & 16) = 16
+  ) THEN
+    RAISE EXCEPTION 'Certified WHT journal immutability trigger must be enabled BEFORE UPDATE OR DELETE FOR EACH ROW';
+  END IF;
+END;
+$test$;
+
+-- The configured rate reader must not expose system_settings or bypass facility scope.
+DO $test$
+DECLARE
+  v_rpc regprocedure := 'public.get_configured_withholding_tax_rate(uuid)'::regprocedure;
+  v_definition TEXT;
+BEGIN
+  IF NOT has_function_privilege('authenticated', v_rpc, 'EXECUTE')
+     OR has_function_privilege('anon', v_rpc, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Configured WHT rate reader must be authenticated-only';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+     WHERE oid = v_rpc
+       AND prosecdef
+       AND coalesce(proconfig @> ARRAY['search_path=""'], false)
+  ) THEN
+    RAISE EXCEPTION 'Configured WHT rate reader must be SECURITY DEFINER with empty search_path';
+  END IF;
+  SELECT pg_get_functiondef(v_rpc) INTO v_definition;
+  IF position('configured_withholding_tax_rate' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Public configured WHT rate reader must delegate to its scoped private helper';
+  END IF;
+END;
+$test$;
