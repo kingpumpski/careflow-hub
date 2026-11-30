@@ -171,8 +171,41 @@ permission_schema_contract AS (
 permission_role_contract AS (
   SELECT
     'role permission grants: claims_officer settlement and accounts_officer payments' AS check_name,
-    'verified'::text AS expected,
-    'REVIEW: RBAC table structure is checked above; verify live catalogue and role-grant rows separately'::text AS observed
+    'present in catalogue and role grants'::text AS expected,
+    CASE
+      WHEN schema_check.observed <> 'supported RBAC relation and column contract'
+        THEN 'REVIEW: RBAC schema is incomplete; role-grant rows cannot be queried safely'
+      WHEN position(
+        '<missing_count>0</missing_count>' IN query_to_xml(
+          $permission_check$
+            SELECT count(*) AS missing_count
+            FROM (VALUES
+              ('claims_officer', 'claims.settlement.read'),
+              ('claims_officer', 'claims.settlement.write'),
+              ('accounts_officer', 'payments.read'),
+              ('accounts_officer', 'payments.write')
+            ) AS required(role_name, permission_key)
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM public.role_permissions rp
+              WHERE rp.role::text = required.role_name
+                AND rp.permission_key = required.permission_key
+                AND coalesce(to_jsonb(rp)->>'granted', 'true') = 'true'
+            )
+            OR NOT EXISTS (
+              SELECT 1
+              FROM public.app_permissions ap
+              WHERE coalesce(to_jsonb(ap)->>'key', to_jsonb(ap)->>'permission_key') = required.permission_key
+            )
+          $permission_check$,
+          false,
+          true,
+          ''
+        )::text
+      ) > 0 THEN 'present in catalogue and role grants'
+      ELSE 'missing one or more required catalogue or role-grant rows'
+    END AS observed
+  FROM permission_schema_contract schema_check
 ),
 ledger_check AS (
   SELECT
