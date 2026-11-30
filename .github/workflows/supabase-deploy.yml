@@ -43,10 +43,10 @@ jobs:
           [[ "${{ inputs.migration_ledger_reconciled }}" == "true" ]] || { echo "Migration ledger reconciliation is required before any backup or deployment work."; exit 1; }
           [[ "${{ inputs.restored_backup_tested }}" == "true" ]] || { echo "A successful restore test is required before any backup or deployment work."; exit 1; }
           [[ "${{ inputs.confirm_production_deploy }}" == "true" ]] || { echo "Explicit production deployment confirmation is required before any backup or deployment work."; exit 1; }
-          duplicate_versions="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\\n' | awk -F_ '{ count[$1]++; files[$1] = files[$1] " " $0 } END { for (version in count) if (count[version] > 1) { print version ":" files[version]; failed = 1 } exit failed }' || true)"
+          duplicate_versions="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | cut -d_ -f1 | sort | uniq -d)"
           if [[ -n "$duplicate_versions" ]]; then
             echo "::error::Duplicate Supabase migration version prefixes must be resolved before production deployment:"
-            printf '%s\\n' "$duplicate_versions"
+            printf '%s\n' "$duplicate_versions"
             exit 1
           fi
           expected_ref="$(awk -F'"' '/^project_id =/ {print $2}' supabase/config.toml)"
