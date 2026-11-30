@@ -69,9 +69,14 @@ BEGIN
   IF position('FOR UPDATE' in v_rpc_definition) = 0
      OR position('user_has_facility_access' in v_rpc_definition) = 0
      OR position('claims.settlement.write' in v_rpc_definition) = 0
-     OR position('lower(v_reference)' in v_rpc_definition) = 0
-     OR position('refresh_claims_settlement_period_totals' in v_rpc_definition) = 0 THEN
-    RAISE EXCEPTION 'Atomic remittance RPC is missing row locking, facility/permission scope, duplicate protection, or explicit approved amount aggregation';
+     OR position('lower(btrim(r.advice_reference)) = lower(v_reference)' in v_rpc_definition) = 0
+     OR position('sum(approved_gross_amount)' in v_rpc_definition) = 0
+     OR position('sum(rejected_amount)' in v_rpc_definition) = 0
+     OR position('sum(actual_withholding_tax)' in v_rpc_definition) = 0
+     OR position('sum(net_cash_received)' in v_rpc_definition) = 0
+     OR position('approved_gross_amount = v_approved' in v_rpc_definition) = 0
+     OR position('payment_received = v_net_cash' in v_rpc_definition) = 0 THEN
+    RAISE EXCEPTION 'Atomic remittance RPC is missing row locking, facility/permission scope, normalized duplicate protection, or explicit period-total aggregation';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
