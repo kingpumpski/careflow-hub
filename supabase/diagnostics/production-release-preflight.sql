@@ -12,6 +12,7 @@ required_relations(relation_name) AS (
     ('settlement_exception_audit_events'),
     ('claims_settlement_remittances'),
     ('claims_settlement_receipt_months'),
+    ('withholding_tax_receipts'),
     ('claim_cases'),
     ('claim_case_events'),
     ('claims_settlement_periods'),
@@ -35,13 +36,30 @@ required_relations(relation_name) AS (
 required_columns(table_name, column_name) AS (
   VALUES
     ('claims_settlement_periods', 'approved_gross_amount'),
-    ('claims_settlement_periods', 'actual_receipt_date')
+    ('claims_settlement_periods', 'actual_receipt_date'),
+    ('claims_settlement_receipt_months', 'facility_id'),
+    ('claims_settlement_receipt_months', 'insurance_company_id'),
+    ('claims_settlement_receipt_months', 'receipt_month'),
+    ('claims_settlement_receipt_months', 'receipt_year'),
+    ('claims_settlement_receipt_months', 'receipt_month_number'),
+    ('claims_settlement_receipt_months', 'net_cash_received'),
+    ('claims_settlement_receipt_months', 'actual_withholding_tax'),
+    ('claims_settlement_receipt_months', 'remittance_count'),
+    ('claims_outstanding_periods', 'provisional_withholding_tax_amount'),
+    ('claims_outstanding_periods', 'actual_withholding_tax_amount'),
+    ('claims_outstanding_periods', 'approved_gross_amount'),
+    ('claims_outstanding_periods', 'approval_variance'),
+    ('claims_outstanding_periods', 'approved_unpaid_balance'),
+    ('claims_outstanding_periods', 'certificate_entry_count'),
+    ('claims_outstanding_periods', 'certified_withholding_tax_amount')
 ),
 required_functions(function_name) AS (
   VALUES
     ('record_settlement_exception'),
     ('transition_settlement_exception_atomic'),
     ('record_claims_settlement_remittance'),
+    ('reverse_claims_settlement_remittance'),
+    ('record_withholding_tax_receipt'),
     ('get_report_letterhead_settings'),
     ('create_individual_claim_case'),
     ('transition_individual_claim_case'),
@@ -207,6 +225,51 @@ permission_role_contract AS (
     END AS observed
   FROM permission_schema_contract schema_check
 ),
+receipt_month_view_contract AS (
+  SELECT
+    'receipt-month view: actual receipt date, security invoker and reversal exclusion' AS check_name,
+    'verified'::text AS expected,
+    CASE
+      WHEN to_regclass('public.claims_settlement_receipt_months') IS NULL
+        THEN 'missing receipt-month view'
+      WHEN c.relkind <> 'v'
+        THEN 'receipt-month relation is not a view'
+      WHEN NOT coalesce(c.reloptions, ARRAY[]::text[]) @> ARRAY['security_invoker=true']::text[]
+        THEN 'receipt-month view is not SECURITY INVOKER'
+      WHEN position('receipt_date' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'receipt-month view does not use actual receipt date'
+      WHEN position('reversal_of_id' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('entry_source' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'receipt-month view does not exclude reversed remittances'
+      ELSE 'verified'
+    END AS observed
+  FROM (SELECT to_regclass('public.claims_settlement_receipt_months') AS relation_oid) target
+  LEFT JOIN pg_class c ON c.oid = target.relation_oid
+),
+outstanding_certificate_view_contract AS (
+  SELECT
+    'outstanding view: certificate-backed WHT credits only' AS check_name,
+    'verified'::text AS expected,
+    CASE
+      WHEN to_regclass('public.claims_outstanding_periods') IS NULL
+        THEN 'missing outstanding view'
+      WHEN c.relkind <> 'v'
+        THEN 'outstanding relation is not a view'
+      WHEN NOT coalesce(c.reloptions, ARRAY[]::text[]) @> ARRAY['security_invoker=true']::text[]
+        THEN 'outstanding view is not SECURITY INVOKER'
+      WHEN position('withholding_tax_receipts' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not join certificate receipts'
+      WHEN position('certified_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('provisional_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('actual_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not separate provisional, actual and certified WHT'
+      WHEN position('approved_gross_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not use insurer-approved gross'
+      ELSE 'verified'
+    END AS observed
+  FROM (SELECT to_regclass('public.claims_outstanding_periods') AS relation_oid) target
+  LEFT JOIN pg_class c ON c.oid = target.relation_oid
+),
 ledger_check AS (
   SELECT
     'migration ledger: supabase_migrations.schema_migrations' AS check_name,
@@ -236,6 +299,8 @@ FROM (
   UNION ALL SELECT * FROM preauth_finalizer_status_contract
   UNION ALL SELECT * FROM preauth_public_wrapper_security
   UNION ALL SELECT * FROM permission_schema_contract
+  UNION ALL SELECT * FROM receipt_month_view_contract
+  UNION ALL SELECT * FROM outstanding_certificate_view_contract
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY
