@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,8 +14,12 @@ export async function runMigrationStatementAudit(root = process.cwd(), ledgerPat
       content: await readFile(join(migrationsDir, name), "utf8"),
     })),
   );
-  const ledgerExport = JSON.parse(await readFile(resolve(ledgerPath), "utf8"));
-  return auditMigrationStatements({ migrationFiles, ledgerExport });
+  // Hash the untouched export bytes before parsing so the original evidence can
+  // be independently identified even if JSON is later reformatted.
+  const ledgerBytes = await readFile(resolve(ledgerPath));
+  const ledgerExportSha256 = createHash("sha256").update(ledgerBytes).digest("hex");
+  const ledgerExport = JSON.parse(ledgerBytes.toString("utf8"));
+  return auditMigrationStatements({ migrationFiles, ledgerExport, ledgerExportSha256 });
 }
 
 function parseArgs(args) {
@@ -25,7 +30,13 @@ function parseArgs(args) {
 function printReport(report) {
   console.log("CareFlow exact migration-statement provenance audit (read-only)");
   console.log("Matching method: SHA-256 of exact UTF-8 bytes; no SQL normalization.");
+  if (report.evidence.ledgerExportSha256) {
+    console.log(`Original ledger export SHA-256: ${report.evidence.ledgerExportSha256}`);
+  }
   for (const [key, value] of Object.entries(report.summary)) console.log(`${key}: ${value}`);
+  for (const version of report.ledgerIntegrity.duplicateVersions) {
+    console.warn(`DUPLICATE LEDGER VERSION ${version.version}: ${version.rowCount} rows`);
+  }
   for (const row of report.matched) console.log(`EXACT ${row.version} ${row.name} -> ${row.source}`);
   for (const row of report.ambiguous) console.warn(`AMBIGUOUS ${row.version} ${row.name}: ${row.candidateFiles.join(", ")}`);
   for (const row of report.unmatched) console.warn(`UNMATCHED ${row.version} ${row.name} [${row.reason}]`);
