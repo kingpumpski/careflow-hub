@@ -113,3 +113,10 @@ A targeted exact-text comparison between recorded statements and current reposit
 The first is also an exact name match; the other three are confirmed SQL-content matches despite different migration timestamps/names. In a separate exact-text check, the first eight UUID-named historical source files did **not** match their corresponding recorded production SQL statements. Therefore, the UUID separator difference is not sufficient to declare those migrations reconciled.
 
 This is a partial crosswalk, not a completed reconciliation. The remaining unmatched statements still require content-level matching or authoritative provenance, including cases where the deployed SQL may have come from an earlier branch or a migration file that no longer exists on `main`. Do not repair migration history or deploy forward migrations on the basis of this partial crosswalk.
+
+### Duplicate source-version collision evidence
+
+A focused read-only lookup of the production ledger for the six source files involved in the three duplicate-prefix groups found only one row whose `name` exactly matches a collision filename: production version `20260908182040`, name `20260907140000_preauth_versions_workflow_hardening`. No exact production ledger name was found for the other five collision filenames. Comparing the full source-file text against the stored production `statements[1]` values did not produce exact-text matches for any of the six files. The applied row's SQL preview is structurally similar to the version-workflow source, but not byte-for-byte identical.
+
+This does **not** prove the other five files were never deployed: their SQL may have been included in differently named historical migrations or modified before deployment. The three collision groups therefore remain unresolved. The production preflight introduced in PR #150 now rejects duplicate 14-digit version prefixes before the backup job can run, so this unresolved state cannot accidentally progress to production migration deployment.
+
