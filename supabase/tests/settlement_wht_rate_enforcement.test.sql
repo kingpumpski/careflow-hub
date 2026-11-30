@@ -42,6 +42,7 @@ BEGIN
   IF position('v_expected_actual_wht' IN v_rpc_definition) = 0
      OR position('v_period.withholding_tax_rate' IN v_rpc_definition) = 0
      OR position('p_approved_gross_amount' IN v_rpc_definition) = 0
+     OR position('v_approved * v_period.withholding_tax_rate' IN v_rpc_definition) = 0
      OR position('p_actual_withholding_tax' IN v_rpc_definition) = 0
      OR position('round(' IN lower(v_rpc_definition)) = 0 THEN
     RAISE EXCEPTION 'Remittance RPC must calculate and enforce actual WHT from approved gross and the period rate';
