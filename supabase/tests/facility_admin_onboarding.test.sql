@@ -33,25 +33,43 @@ BEGIN
      OR has_function_privilege('anon', v_suspend_helper, 'EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous execution of private facility helpers must remain revoked';
   END IF;
-  IF has_function_privilege('authenticated', v_create_helper, 'EXECUTE')
-     OR has_function_privilege('authenticated', v_add_helper, 'EXECUTE')
-     OR has_function_privilege('authenticated', v_suspend_helper, 'EXECUTE') THEN
-    RAISE EXCEPTION 'Private facility mutation helpers must not be directly executable by authenticated users';
+  IF NOT has_function_privilege('authenticated', v_create_helper, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_add_helper, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_suspend_helper, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated execution of guarded private helpers is required by the SECURITY INVOKER wrappers';
   END IF;
 
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (v_create_helper::regprocedure, v_add_helper::regprocedure, v_suspend_helper::regprocedure)
-      AND (NOT p.prosecdef OR NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%')
+      AND (NOT p.prosecdef OR NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[])
   ) THEN
-    RAISE EXCEPTION 'Private facility helpers must be SECURITY DEFINER with a pinned search_path';
+    RAISE EXCEPTION 'Private facility helpers must be SECURITY DEFINER with an empty search_path';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (v_create_signature::regprocedure, v_add_signature::regprocedure, v_suspend_signature::regprocedure)
-      AND (NOT p.prosecdef OR NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%')
+      AND (p.prosecdef OR NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[])
   ) THEN
-    RAISE EXCEPTION 'Public facility administration wrappers must be SECURITY DEFINER with a pinned search_path';
+    RAISE EXCEPTION 'Public facility wrappers must be SECURITY INVOKER with an empty search_path';
+  END IF;
+
+  IF position('current_user_has_any_role' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('current_user_has_permission' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('users.manage' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0
+     OR position('users.manage' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Every facility mutation helper must enforce the system-administrator role and its required application permissions';
+  END IF;
+
+  IF position('audit_logs' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('audit_logs' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('audit_logs' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Facility creation and membership mutations must emit audit events';
   END IF;
 
   IF position('A facility must retain at least one active owner' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
