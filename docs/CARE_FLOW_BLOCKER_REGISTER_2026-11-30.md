@@ -62,7 +62,7 @@ The following source improvements are merged but do not clear the corresponding 
 - PR #170: refreshed the blocker register with latest WHT, letterhead and ledger RLS production evidence.
 - PR #171: restores facility-scoped RLS on eight core operational tables after later permission-only migrations had replaced the earlier facility policies.
 - PR #172: adds a read-only legacy facility-backfill readiness diagnostic, including candidate and conflicting-parent lineage counts.
-- PR #173 (open): adds a read-only audit for SECURITY DEFINER function ownership, effective role execution, PUBLIC/anon ACLs, explicit search_path and prepared-handoff relation dependencies.
+- PR #174 (open): adds a read-only audit for SECURITY DEFINER function ownership, effective role execution, PUBLIC/anon ACLs, explicit search_path and prepared-handoff relation dependencies.
 
 ## Additional read-only production evidence — 2026-11-30
 
@@ -80,7 +80,7 @@ The new read-only backfill diagnostic was executed against the configured produc
 
 
 
-A separate read-only function audit confirmed the five public SECURITY DEFINER functions are owned by postgres, set an explicit empty search_path and deny anon execution. The private `security_internal.finalize_preauthorization_handoff(...)` helper is also SECURITY DEFINER with an empty search_path, but `has_function_privilege` confirms anon, authenticated and service_role can execute it. Its body inserts into `public.pre_auth_submissions`, which is absent; `public.preauth_submissions` exists as a different legacy queue relation, and canonical `public.preauthorization_submissions` is also absent. The public wrapper's anon denial does not protect the helper from direct invocation. PR #173 adds a repeatable read-only diagnostic; no production ACL or schema changes were made.
+A separate read-only function audit confirmed the five public SECURITY DEFINER functions are owned by postgres, set an explicit empty search_path and deny anon execution. The private `security_internal.finalize_preauthorization_handoff(...)` helper is also SECURITY DEFINER with an empty search_path, but `has_function_privilege` confirms anon, authenticated and service_role can execute it. Its body inserts into `public.pre_auth_submissions`, which is absent; `public.preauth_submissions` exists as a different legacy queue relation, and canonical `public.preauthorization_submissions` is also absent. The public wrapper's anon denial does not protect the helper from direct invocation. PR #174 adds a repeatable read-only diagnostic; no production ACL or schema changes were made.
 
 These checks are additional evidence and do not change the prior 48 BLOCKED / 16 PASS / 2 REVIEW snapshot; a new full preflight is required before publishing refreshed aggregate counts.
 
