@@ -14,7 +14,7 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("to_regclass('public.user_permission_overrides')");
     expect(preflight).toContain("to_regclass('public.user_roles')");
     expect(preflight).toContain("information_schema.columns");
-    expect(preflight).not.toMatch(/FROM public\\.(?:role_permissions|app_permissions|user_permission_overrides|user_roles)\\b/i);
+    expect(preflight).not.toMatch(/FROM public\.(?:role_permissions|app_permissions|user_permission_overrides|user_roles)\b/i);
   });
 
   it("marks live role-grant rows for review rather than crashing on a missing RBAC relation", () => {
