@@ -7,7 +7,7 @@ import { listOffline, type OfflineEntity } from "@/modules/offline/offline-store
 import { enqueueSyncOperation } from "@/modules/offline/sync-queue";
 import { isFacilityInfrastructureAvailable, isMissingSchemaError, MissingSchemaError } from "@/lib/schemaFallback";
 import { usePermissions } from "@/modules/security/usePermissions";
-import { assertDatabaseCapabilityAvailable, DatabaseCapabilityUnavailableError, isDatabaseCapabilityAvailable } from "@/config/databaseTableCapabilities";
+import { assertDatabaseCapabilityAvailable, assertDirectTableMutationAllowed, DatabaseCapabilityUnavailableError, isDatabaseCapabilityAvailable } from "@/config/databaseTableCapabilities";
 import type { Permission } from "@/modules/security";
 
 type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
@@ -110,6 +110,7 @@ export function useSupabaseInsert(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (values: Record<string, any>) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
@@ -127,6 +128,7 @@ export function useSupabaseBulkInsert(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (rows: Record<string, any>[]) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
@@ -165,6 +167,7 @@ export function useSupabaseUpdate(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async ({ id, ...values }: Record<string, any>) => {
+      assertDirectTableMutationAllowed(table);
       const targetState = table === "pre_authorizations" && (Object.prototype.hasOwnProperty.call(values, "current_state") || Object.prototype.hasOwnProperty.call(values, "status")) ? normalizePreauthTransitionState(values) : null;
       assertMutationPermission(table, permissionsLoading, can, targetState === "Approved" ? "preauth.approve" : undefined);
       const offline = getCareFlowDataMode() === "offline";
@@ -191,6 +194,7 @@ export function useSupabaseDelete(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (id: string) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
