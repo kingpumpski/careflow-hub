@@ -114,8 +114,10 @@ BEGIN
     RAISE EXCEPTION 'The settlement period does not contain a valid approved WHT rate.';
   END IF;
 
+  -- Calculate from the exact two-decimal amount that the remittance table stores.
+  v_approved := p_approved_gross_amount::NUMERIC(14,2);
   v_expected_actual_wht := round(
-    p_approved_gross_amount * v_period.withholding_tax_rate / 100,
+    v_approved * v_period.withholding_tax_rate / 100,
     2
   );
 
@@ -142,7 +144,7 @@ BEGIN
     net_cash_received, entry_source, created_by
   ) VALUES (
     p_settlement_period_id, v_reference, p_advice_date, p_receipt_date,
-    p_approved_gross_amount, p_rejected_amount, p_actual_withholding_tax,
+    v_approved, p_rejected_amount, p_actual_withholding_tax,
     p_net_cash_received, 'remittance', auth.uid()
   )
   RETURNING id INTO v_entry_id;
