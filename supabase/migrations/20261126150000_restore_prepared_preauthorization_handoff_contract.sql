@@ -256,7 +256,7 @@ CREATE OR REPLACE FUNCTION public.finalize_preauthorization_handoff(
 )
 RETURNS jsonb
 LANGUAGE sql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = ''
 AS $function$
   SELECT security_internal.finalize_preauthorization_handoff($1,$2,$3,$4,$5,$6,$7,$8);
