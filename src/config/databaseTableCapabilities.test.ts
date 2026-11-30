@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   assertDatabaseCapabilityAvailable,
+  assertDirectTableMutationAllowed,
   DatabaseCapabilityUnavailableError,
   getDatabaseCapabilityForResource,
   isDatabaseCapabilityAvailable,
   isRowInSelectedFacilityScope,
+  isRpcManagedTable,
+  RpcManagedTableMutationError,
 } from "./databaseTableCapabilities";
 import type { DatabaseCapabilities } from "./databaseCapabilities";
 
@@ -17,6 +20,8 @@ const disabled: DatabaseCapabilities = {
   claimDiagnosisDrafts: false,
   notificationEvents: false,
   documentLetterheadSettings: false,
+  withholdingTaxCertificateReceipts: false,
+  facilityLetterheadSettings: false,
 };
 const enabled: DatabaseCapabilities = {
   preAuthPreparedHandoff: true,
@@ -27,6 +32,8 @@ const enabled: DatabaseCapabilities = {
   claimDiagnosisDrafts: true,
   notificationEvents: true,
   documentLetterheadSettings: true,
+  withholdingTaxCertificateReceipts: true,
+  facilityLetterheadSettings: true,
 };
 
 describe("database table and RPC capability contracts", () => {
@@ -74,6 +81,27 @@ describe("database table and RPC capability contracts", () => {
     expect(() => assertDatabaseCapabilityAvailable("claims_settlement_periods", disabled)).not.toThrow();
     expect(isDatabaseCapabilityAvailable("claims_settlement_remittances", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("claim_diagnosis_drafts", enabled)).toBe(true);
+  });
+
+  it("requires lifecycle, audit and aggregate relations to use their approved RPC workflows", () => {
+    const rpcManaged = [
+      "preauthorization_submissions",
+      "claim_cases",
+      "claim_case_events",
+      "settlement_exceptions",
+      "settlement_exception_audit_events",
+      "claims_settlement_remittances",
+      "claims_settlement_receipt_months",
+    ];
+
+    for (const table of rpcManaged) {
+      expect(isRpcManagedTable(table)).toBe(true);
+      expect(() => assertDirectTableMutationAllowed(table)).toThrow(RpcManagedTableMutationError);
+    }
+
+    expect(isRpcManagedTable("claims_settlement_periods")).toBe(false);
+    expect(() => assertDirectTableMutationAllowed("claims_settlement_periods")).not.toThrow();
+    expect(() => assertDirectTableMutationAllowed("claims")).not.toThrow();
   });
 });
 
