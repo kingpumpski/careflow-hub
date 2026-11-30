@@ -39,8 +39,8 @@ required_functions(function_name) AS (
     ('transition_settlement_exception_atomic'),
     ('record_claims_settlement_remittance'),
     ('get_report_letterhead_settings'),
-    ('create_claim_case'),
-    ('transition_claim_case'),
+    ('create_individual_claim_case'),
+    ('transition_individual_claim_case'),
     ('finalize_preauthorization_handoff')
 ),
 relation_checks AS (
