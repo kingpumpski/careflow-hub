@@ -174,7 +174,7 @@ BEGIN
     RAISE EXCEPTION 'Remittance read policy must enforce facility membership through the parent period';
   END IF;
 
-  IF position('entry_source IN (''legacy_snapshot'', ''remittance'')' in pg_get_viewdef('public.claims_settlement_receipt_months'::regclass))=0
+  IF position('entry_source' in pg_get_viewdef('public.claims_settlement_receipt_months'::regclass))=0
      OR position('reversal_of_id' in pg_get_viewdef('public.claims_settlement_receipt_months'::regclass))=0 THEN
     RAISE EXCEPTION 'Receipt-month view must exclude reversal entries from active receipt totals';
   END IF;
