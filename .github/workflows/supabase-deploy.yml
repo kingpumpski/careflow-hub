@@ -29,7 +29,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate release approvals, source branch, and target project
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${{ github.ref }}" == "refs/heads/main" ]] || { echo "Production database releases may only run from main."; exit 1; }
+          [[ "${{ inputs.migration_ledger_reconciled }}" == "true" ]] || { echo "Migration ledger reconciliation is required before any backup or deployment work."; exit 1; }
+          [[ "${{ inputs.restored_backup_tested }}" == "true" ]] || { echo "A successful restore test is required before any backup or deployment work."; exit 1; }
+          [[ "${{ inputs.confirm_production_deploy }}" == "true" ]] || { echo "Explicit production deployment confirmation is required before any backup or deployment work."; exit 1; }
+          expected_ref="$(awk -F'"' '/^project_id =/ {print $2}' supabase/config.toml)"
+          test "$expected_ref" = "jajfdgknctzqypdtvmxo" || { echo "supabase/config.toml does not target the approved production project."; exit 1; }
+
   backup:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 180
     environment:
