@@ -25,7 +25,7 @@ This is a read-only release assessment. It does not authorize or perform product
   - `20260907144000`: `preauth_document_integrity`, `preauth_document_lifecycle`
   - `20260907145000`: `preauth_audit_events`, `preauth_workflow_transitions`
 
-The 28 unmatched production ledger names include ten early UUID-named migrations whose separator formatting differs from source filenames, plus historical rename/alias candidates such as `20260908182009_preauth_complete_fingerprint_name_compat`, `20260908183358_restore_preauth_rpc_execute_grants`, `20260908194924_fix_preauth_document_hash_schema`, `20260908195225_harden_preauth_document_handoff_idempotency`, `20260908220926_add_missing_preauth_foreign_key_indexes`, `20260909075750_harden_masterdata_rls_permissions_v2`, `20260909160047_restore_preauth_rls_helper_execution`, `20260909200454_expose_preauth_transition_rpc_safely`, `20260911134711_relax_insurer_read_policy_for_operational_readers`, `20260911134721_remove_redundant_insurer_select_policy`, and `20260921160938_fix_facility_policy_recursion_runtime`.
+The 28 unmatched production ledger names include ten early UUID-named migrations whose ledger naming uses underscore-separated UUIDs while the current repository filenames use hyphens, plus historical rename/alias candidates such as `20260908182009_preauth_complete_fingerprint_name_compat`, `20260908183358_restore_preauth_rpc_execute_grants`, `20260908194924_fix_preauth_document_hash_schema`, `20260908195225_harden_preauth_document_handoff_idempotency`, `20260908220926_add_missing_preauth_foreign_key_indexes`, `20260909075750_harden_masterdata_rls_permissions_v2`, `20260909160047_restore_preauth_rls_helper_execution`, `20260909200454_expose_preauth_transition_rpc_safely`, `20260911134711_relax_insurer_read_policy_for_operational_readers`, `20260911134721_remove_redundant_insurer_select_policy`, and `20260921160938_fix_facility_policy_recursion_runtime`.
 
 **Required to clear:** recover the authoritative deployed migration bundle or equivalent source provenance; map each production ledger row to exact SQL content and checksum; resolve aliases and duplicate source timestamps; build a single ordered forward-only release plan; replay it against a restored production copy and verify schema, policies, grants, and data invariants. Filename similarity alone is not sufficient evidence to repair migration history.
 
@@ -91,3 +91,21 @@ The production Supabase workflow is manual and requires explicit migration-ledge
 - No feature flags were enabled.
 - Backup feature development remains on hold.
 - PR #128, `Fix backup Session Pooler URI parsing`, remains open and unmerged.
+
+
+### Additional migration statement evidence — read-only
+
+The production `supabase_migrations.schema_migrations` table also stores a `statements` array. The read-only catalog/query check found one recorded SQL statement per each of the 74 ledger rows, together with the stored `version` and `name`. This is a stronger provenance source than the migration API's name-only summary.
+
+A targeted exact-text comparison between recorded statements and current repository SQL files identified these source-to-ledger matches:
+
+| Repository migration file | Production ledger version | Production ledger name |
+|---|---:|---|
+| `20260909081000_remove_duplicate_insurance_select_policy.sql` | `20260909075805` | `remove_duplicate_insurance_select_policy` |
+| `20260909104500_optimize_preauthorization_rls_auth_initplans.sql` | `20260909141006` | `optimize_preauthorization_rls_auth_initplans` |
+| `20260910242000_harden_remaining_sensitive_rls.sql` | `20260911002855` | `harden_remaining_sensitive_rls` |
+| `20260911135000_align_insurer_read_access.sql` | `20260911134735` | `align_insurer_read_access` |
+
+The first is also an exact name match; the other three are confirmed SQL-content matches despite different migration timestamps/names. In a separate exact-text check, the first eight UUID-named historical source files did **not** match their corresponding recorded production SQL statements. Therefore, the UUID separator difference is not sufficient to declare those migrations reconciled.
+
+This is a partial crosswalk, not a completed reconciliation. The remaining unmatched statements still require content-level matching or authoritative provenance, including cases where the deployed SQL may have come from an earlier branch or a migration file that no longer exists on `main`. Do not repair migration history or deploy forward migrations on the basis of this partial crosswalk.
