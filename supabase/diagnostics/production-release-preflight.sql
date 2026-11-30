@@ -123,7 +123,7 @@ preauth_finalizer_status_contract AS (
   FROM (SELECT 1) seed
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
-   AND p.pronamespace = 'security_internal'::regnamespace
+   AND p.pronamespace = to_regnamespace('security_internal')
    AND pg_get_function_identity_arguments(p.oid) =
        'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
 ),
