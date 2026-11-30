@@ -23,7 +23,7 @@ These are diagnostic checks, not 48 separate root causes. They group into the re
 
 | ID | Area | Status | Latest evidence | Required closure evidence |
 |---|---|---|---|---|
-| CF-DB-01 | Migration provenance and release sequence | **BLOCKED** | Production migration ledger has 74 rows and ends at `20260921160938`; repository contains 150 migration SQL files. Three duplicate source-version groups remain: `20260907140000`, `20260907144000`, `20260907145000`. Name-based comparisons are not proof of applied/unapplied SQL. | Export the full production `schema_migrations(version,name,statements)` ledger; run the exact statement-provenance audit; resolve all ambiguous historical SQL and duplicate versions from authoritative evidence; rehearse the reviewed forward-only sequence on a restored copy. |
+| CF-DB-01 | Migration provenance and release sequence | **BLOCKED — export received; exact crosswalk pending** | The supplied production export contains 74 ledger rows, each with exactly one SQL statement; version values and ledger names are unique, and the last version is `20260921160938`. The repository currently contains 150 migration SQL files, including duplicate source timestamp groups `20260907140000`, `20260907144000`, and `20260907145000`. The export confirms naming drift in pre-authorization SQL: historical statements refer to `preauth_submissions` and later `pre_auth_submissions`; `preauthorization_submissions` is absent from the exported ledger SQL. | Run the repository SHA-256 exact-byte statement audit against the received export; disposition every unmatched/ambiguous row using Git history and deployed catalog evidence; resolve duplicate source timestamps without rewriting applied history; rehearse a reviewed forward-only sequence on a restored copy. Do not infer non-application from an exact-byte mismatch. |
 | CF-OPS-01 | Backup and restore prerequisite | **BLOCKED — feature development paused** | No verified backup plus separate-project restoration rehearsal has been accepted as release evidence. | Keep backup feature development paused. Before production schema release, obtain a verified encrypted backup and complete a separate-project restore rehearsal. Do not merge or use PR #128 to bypass this gate. |
 | CF-SET-01 | Claims settlement periods | **BLOCKED** | Live `claims_settlement_periods` lacks `approved_gross_amount` and `actual_receipt_date`. | Reconcile and release the additive schema safely; verify actual insurer-approved gross, receipt date, rejected amount, variance and same-claims-cycle matching with controlled advice cases. |
 | CF-SET-02 | Remittance ledger and receipt-month view | **BLOCKED** | `claims_settlement_remittances` and `claims_settlement_receipt_months` are missing; required receipt-month output columns and record/reversal RPCs are missing. | Release the remittance/reversal contract after migration reconciliation; verify idempotency, reversal exclusion, actual receipt-date grouping, facility/insurer scoping and REST response shape. |
@@ -60,17 +60,17 @@ Keep all production-dependent feature flags disabled until the matching database
 
 The source features are retained for reintegration; they are not deprecated. WHT certificate capture and facility letterhead are important capabilities but cannot safely be activated against missing or semantically incompatible production objects.
 
-## Required operator-supplied evidence
+## Received production migration-ledger evidence
 
-The next useful non-destructive step is to export the production migration ledger, including its stored SQL statements, using the read-only query below in the Supabase SQL editor and provide the JSON/CSV export for the repository audit:
+The read-only `schema_migrations(version, name, statements)` JSON export has been received and structurally inspected:
 
-```sql
-SELECT version, name, statements
-FROM supabase_migrations.schema_migrations
-ORDER BY version;
-```
+- 74 rows; every row contains exactly one SQL statement string.
+- All 74 version identifiers and all 74 ledger names are unique; the final version is `20260921160938`.
+- No empty statement payloads were found.
+- The export's SQL does not contain `withholding_tax_receipts`, `claims_settlement_remittances`, `claims_settlement_receipt_months`, `settlement_exceptions`, `claim_cases`, or the `facility-logos` bucket contract.
+- Pre-authorization naming drift is evidenced in the exported SQL: `preauth_submissions` and `pre_auth_submissions` occur, while canonical `preauthorization_submissions` does not. Later finalizer SQL also retains legacy `queued` status semantics.
 
-Run the repository audit as documented in [MIGRATION_STATEMENT_PROVENANCE_AUDIT.md](MIGRATION_STATEMENT_PROVENANCE_AUDIT.md). Do not infer equivalence from filenames or timestamps.
+The exact SHA-256 crosswalk has **not** yet been executed. Run the repository audit against the received export as documented in [MIGRATION_STATEMENT_PROVENANCE_AUDIT.md](MIGRATION_STATEMENT_PROVENANCE_AUDIT.md). A non-match is unresolved provenance, not proof that SQL was never applied. Do not infer equivalence from filenames or timestamps.
 
 ## Safety boundary
 
