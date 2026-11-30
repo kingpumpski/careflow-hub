@@ -3,7 +3,7 @@
 **Evidence snapshot:** 2026-11-30 10:15 UTC  
 **Repository:** `kingpumpski/careflow-hub`  
 **Production Supabase project:** `jajfdgknctzqypdtvmxo`  
-**Repository main at inspection:** `d7c749f9f293f2eb9ae8d86965c479416e568ea0`
+**Repository main after the application safety-gate merge:** `4ae066418c98aa514079d8328a0c72f44f16480f`
 
 This is a read-only release assessment. It does not authorize or perform production DDL, migration repair, data writes, grants, Auth changes, Edge Function deployment, or feature-flag enablement.
 
@@ -51,6 +51,10 @@ The current read-only catalog inspection reconfirmed the absence of:
 
 The live `claims_settlement_periods` table still lacks `approved_gross_amount` and `actual_receipt_date`.
 
+## Application release gates tightened in PR #149 (merged)
+
+PR #149 was merged after CI, CareFlow Quality Gate, Dependency Security Audit, and Disposable PostgreSQL Migration Tests all passed. Merge commit: `4ae066418c98aa514079d8328a0c72f44f16480f`.
+
 ## Application release gates tightened in this tranche
 
 - `VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED` is explicitly pinned to `false` in the GitHub Pages build workflow.
@@ -84,7 +88,7 @@ Before enabling facility-specific letterhead saving:
 
 ## Deployment safety
 
-The production Supabase workflow is manual and requires explicit migration-ledger, restore-test, and production-deploy inputs plus the protected production database environment. Do not dispatch it while the evidence above is unresolved. The workflow's backup/restore job is a release prerequisite; it is not permission to resume backup feature development.
+The production Supabase workflow is manual and requires explicit migration-ledger, restore-test, and production-deploy inputs plus the protected production database environment. The follow-up workflow hardening in PR #150 adds a preflight that validates all approvals, restricts dispatch to `main`, and checks the configured project reference before starting the backup job. Do not dispatch it while the evidence above is unresolved. The preflight also rejects any duplicate 14-digit migration version prefixes. The repository currently has three documented legacy collisions (`20260907140000`, `20260907144000`, and `20260907145000`), so this gate will deliberately stop a production release until those filenames and their deployed provenance are reconciled. Disposable migration replay currently normalizes those collisions for testing; that test accommodation is not evidence that production `supabase db push` can safely apply them. The workflow's backup/restore job is a release prerequisite; it is not permission to resume backup feature development.
 
 - No production migrations, DDL, migration repair, data writes, grants, Auth settings, or Edge Function deployments were performed during this assessment.
 - No production records were created or changed.
@@ -109,3 +113,10 @@ A targeted exact-text comparison between recorded statements and current reposit
 The first is also an exact name match; the other three are confirmed SQL-content matches despite different migration timestamps/names. In a separate exact-text check, the first eight UUID-named historical source files did **not** match their corresponding recorded production SQL statements. Therefore, the UUID separator difference is not sufficient to declare those migrations reconciled.
 
 This is a partial crosswalk, not a completed reconciliation. The remaining unmatched statements still require content-level matching or authoritative provenance, including cases where the deployed SQL may have come from an earlier branch or a migration file that no longer exists on `main`. Do not repair migration history or deploy forward migrations on the basis of this partial crosswalk.
+
+### Duplicate source-version collision evidence
+
+A focused read-only lookup of the production ledger for the six source files involved in the three duplicate-prefix groups found only one row whose `name` exactly matches a collision filename: production version `20260908182040`, name `20260907140000_preauth_versions_workflow_hardening`. No exact production ledger name was found for the other five collision filenames. Comparing the full source-file text against the stored production `statements[1]` values did not produce exact-text matches for any of the six files. The applied row's SQL preview is structurally similar to the version-workflow source, but not byte-for-byte identical.
+
+This does **not** prove the other five files were never deployed: their SQL may have been included in differently named historical migrations or modified before deployment. The three collision groups therefore remain unresolved. The production preflight introduced in PR #150 now rejects duplicate 14-digit version prefixes before the backup job can run, so this unresolved state cannot accidentally progress to production migration deployment.
+
