@@ -26,6 +26,25 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'");
   });
 
+  it("checks receipt-month reporting and reversal exclusion before enabling remittance reporting", () => {
+    expect(preflight).toContain("receipt_month_view_contract AS (");
+    expect(preflight).toContain("security_invoker=true");
+    expect(preflight).toContain("receipt-month view does not use actual receipt date");
+    expect(preflight).toContain("receipt-month view does not exclude reversed remittances");
+    expect(preflight).toContain("('claims_settlement_receipt_months', 'remittance_count')");
+    expect(preflight).toContain("('reverse_claims_settlement_remittance')");
+  });
+
+  it("requires certificate-backed WHT in the outstanding view before that report is considered ready", () => {
+    expect(preflight).toContain("outstanding_certificate_view_contract AS (");
+    expect(preflight).toContain("withholding_tax_receipts");
+    expect(preflight).toContain("certified_withholding_tax_amount");
+    expect(preflight).toContain("outstanding view does not join certificate receipts");
+    expect(preflight).toContain("('record_withholding_tax_receipt')");
+    expect(preflight).toContain("('withholding_tax_receipts')");
+    expect(preflight).toContain("('claims_outstanding_periods', 'certificate_entry_count')");
+  });
+
   it("handles an absent private schema and absent database roles without raising lookup errors", () => {
     expect(preflight).toContain("p.pronamespace = to_regnamespace('security_internal')");
     expect(preflight).toContain("FROM pg_roles r WHERE r.rolname = 'authenticated'");
