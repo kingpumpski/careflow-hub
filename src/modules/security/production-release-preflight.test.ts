@@ -45,6 +45,17 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("('claims_outstanding_periods', 'certificate_entry_count')");
   });
 
+  it("verifies exact WHT receipt and facility letterhead RPC signatures and grants", () => {
+    expect(preflight).toContain("wht_receipt_rpc_contract AS (");
+    expect(preflight).toContain("public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)");
+    expect(preflight).toContain("facility_letterhead_rpc_contract AS (");
+    expect(preflight).toContain("public.get_facility_letterhead_settings(uuid)");
+    expect(preflight).toContain("public.save_facility_letterhead_settings(uuid,jsonb)");
+    expect(preflight).toContain("anon or PUBLIC can execute facility letterhead RPC");
+    expect(preflight).toContain("facility_logo_bucket_contract AS (");
+    expect(preflight).toContain("facility-logos");
+  });
+
   it("requires the private prepared-handoff helper to deny anon and PUBLIC execution", () => {
     expect(preflight).toContain("preauth_private_finalizer_security AS (");
     expect(preflight).toContain("private finalizer is not SECURITY DEFINER");
