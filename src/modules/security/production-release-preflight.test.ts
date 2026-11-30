@@ -14,11 +14,15 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("to_regclass('public.user_permission_overrides')");
     expect(preflight).toContain("to_regclass('public.user_roles')");
     expect(preflight).toContain("information_schema.columns");
-    expect(preflight).not.toMatch(/FROM public\.(?:role_permissions|app_permissions|user_permission_overrides|user_roles)\b/i);
+    expect(preflight).toContain("query_to_xml(");
+    expect(preflight).toContain("FROM public.role_permissions rp");
+    expect(preflight).toContain("FROM public.app_permissions ap");
   });
 
-  it("marks live role-grant rows for review rather than crashing on a missing RBAC relation", () => {
-    expect(preflight).toContain("REVIEW: RBAC table structure is checked above");
+  it("guards dynamic role-grant verification on the complete RBAC schema contract", () => {
+    expect(preflight).toContain("schema_check.observed <> 'supported RBAC relation and column contract'");
+    expect(preflight).toContain("REVIEW: RBAC schema is incomplete");
+    expect(preflight).toContain("coalesce(to_jsonb(rp)->>'granted', 'true') = 'true'");
     expect(preflight).toContain("WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'");
   });
 
