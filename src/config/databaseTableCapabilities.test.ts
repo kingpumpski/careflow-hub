@@ -46,6 +46,7 @@ describe("database table and RPC capability contracts", () => {
     expect(getDatabaseCapabilityForResource("claims_settlement_remittances")).toBe("settlementRemittanceLedger");
     expect(getDatabaseCapabilityForResource("claims_settlement_receipt_months")).toBe("settlementRemittanceLedger");
     expect(getDatabaseCapabilityForResource("claim_diagnosis_drafts")).toBe("claimDiagnosisDrafts");
+    expect(getDatabaseCapabilityForResource("withholding_tax_receipts")).toBe("withholdingTaxCertificateReceipts");
   });
 
   it("maps privileged RPCs to the same capability as their tables", () => {
@@ -61,6 +62,9 @@ describe("database table and RPC capability contracts", () => {
     expect(getDatabaseCapabilityForResource("deactivate_facility_member")).toBe("facilityAdministration");
     expect(getDatabaseCapabilityForResource("set_facility_provisional_wht_rate")).toBe("facilityAdministration");
     expect(getDatabaseCapabilityForResource("get_report_letterhead_settings")).toBe("documentLetterheadSettings");
+    expect(getDatabaseCapabilityForResource("get_facility_letterhead_settings")).toBe("facilityLetterheadSettings");
+    expect(getDatabaseCapabilityForResource("save_facility_letterhead_settings")).toBe("facilityLetterheadSettings");
+    expect(getDatabaseCapabilityForResource("record_withholding_tax_receipt")).toBe("withholdingTaxCertificateReceipts");
   });
 
   it("keeps base tables available while optional database capabilities are disabled", () => {
@@ -73,6 +77,14 @@ describe("database table and RPC capability contracts", () => {
     expect(isDatabaseCapabilityAvailable("create_facility_with_owner", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", enabled)).toBe(true);
+    expect(isDatabaseCapabilityAvailable("withholding_tax_receipts", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("record_withholding_tax_receipt", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("get_facility_letterhead_settings", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("save_facility_letterhead_settings", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("withholding_tax_receipts", enabled)).toBe(true);
+    expect(isDatabaseCapabilityAvailable("record_withholding_tax_receipt", enabled)).toBe(true);
+    expect(isDatabaseCapabilityAvailable("get_facility_letterhead_settings", enabled)).toBe(true);
+    expect(isDatabaseCapabilityAvailable("save_facility_letterhead_settings", enabled)).toBe(true);
   });
 
   it("throws a typed error instead of permitting an unreleased mutation", () => {
