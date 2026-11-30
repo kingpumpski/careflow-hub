@@ -104,6 +104,7 @@ describe("database table and RPC capability contracts", () => {
       "settlement_exception_audit_events",
       "claims_settlement_remittances",
       "claims_settlement_receipt_months",
+      "withholding_tax_receipts",
     ];
 
     for (const table of rpcManaged) {
