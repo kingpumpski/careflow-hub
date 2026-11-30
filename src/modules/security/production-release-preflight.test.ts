@@ -8,7 +8,7 @@ const preflight = readFileSync(
 );
 
 describe("production release preflight safety", () => {
-  it("checks RBAC object and column presence without statically querying optional tables", () => {
+  it("checks RBAC object and column presence before dynamically querying optional tables", () => {
     expect(preflight).toContain("to_regclass('public.app_permissions')");
     expect(preflight).toContain("to_regclass('public.role_permissions')");
     expect(preflight).toContain("to_regclass('public.user_permission_overrides')");
