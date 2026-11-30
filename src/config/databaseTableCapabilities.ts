@@ -45,6 +45,7 @@ const RPC_MANAGED_TABLES: ReadonlySet<string> = new Set([
   "settlement_exception_audit_events",
   "claims_settlement_remittances",
   "claims_settlement_receipt_months",
+  "withholding_tax_receipts",
 ]);
 
 export function isRpcManagedTable(resource: string): boolean {
