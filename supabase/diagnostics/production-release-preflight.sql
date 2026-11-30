@@ -369,7 +369,7 @@ wht_receipt_table_contract AS (
       WHEN NOT EXISTS (
         SELECT 1 FROM pg_trigger
         WHERE tgrelid = c.oid AND tgname = 'withholding_tax_receipts_immutable'
-          AND NOT tgisinternal AND NOT tgenabled = 'D'
+          AND NOT tgisinternal AND tgenabled <> 'D'
       ) THEN 'WHT certificate append-only trigger is missing or disabled'
       ELSE 'RLS enabled, client writes denied, immutable trigger and unique certificate index present'
     END AS observed
