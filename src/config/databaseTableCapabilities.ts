@@ -26,6 +26,7 @@ const RPC_CAPABILITIES: Readonly<Record<string, DatabaseCapabilityKey>> = Object
   add_facility_member_by_email: "facilityAdministration",
   deactivate_facility_member: "facilityAdministration",
   set_facility_provisional_wht_rate: "facilityAdministration",
+  get_configured_withholding_tax_rate: "facilityAdministration",
   record_withholding_tax_receipt: "withholdingTaxCertificateReceipts",
   get_report_letterhead_settings: "documentLetterheadSettings",
   get_facility_letterhead_settings: "facilityLetterheadSettings",
