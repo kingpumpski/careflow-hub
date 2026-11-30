@@ -26,8 +26,15 @@ function validateLedgerRows(value) {
  * byte-for-byte UTF-8 content hashes. No whitespace normalization or SQL
  * canonicalization is performed: transformed SQL is not provenance proof.
  */
-export function auditMigrationStatements({ migrationFiles, ledgerExport }) {
+export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerExportSha256 = null }) {
   const ledgerRows = validateLedgerRows(ledgerExport);
+  const versionCounts = new Map();
+  for (const row of ledgerRows) versionCounts.set(row.version, (versionCounts.get(row.version) ?? 0) + 1);
+  const duplicateVersions = [...versionCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([version, rowCount]) => ({ version, rowCount }))
+    .sort((a, b) => a.version.localeCompare(b.version));
+
   const sources = migrationFiles
     .filter((file) => file.name.endsWith(".sql"))
     .map((file) => ({ name: file.name, sha256: sha256(file.content) }))
@@ -76,6 +83,8 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport }) {
 
   return {
     method: "sha256-exact-utf8-bytes-no-normalization",
+    evidence: { ledgerExportSha256 },
+    ledgerIntegrity: { duplicateVersions },
     summary: {
       ledgerRows: ledgerRows.length,
       sourceFiles: sources.length,
@@ -83,6 +92,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport }) {
       ambiguousContentMatches: ambiguous.length,
       ledgerRowsWithoutExactContentMatch: unmatched.length,
       sourceFilesWithoutExactContentMatch: sources.filter((source) => !matchedSourceNames.has(source.name)).length,
+      duplicateLedgerVersions: duplicateVersions.length,
     },
     matched,
     ambiguous,
@@ -92,6 +102,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport }) {
       "A non-match does not prove that a migration was not applied; deployed SQL may have been transformed, split, renamed, or sourced from an unavailable historical revision.",
       "A match proves byte-identical content only, not that the migration is safe to replay or that its effects remain present.",
       "Rows with multiple recorded statements are not reconstructed or concatenated because statement boundaries and original file bytes cannot be inferred safely.",
+      "Duplicate ledger versions are reported as integrity exceptions and require human review; this tool does not repair or reorder them.",
       "This report is evidence for human review only and never authorizes migration repair, production DDL, or deployment.",
     ],
   };
