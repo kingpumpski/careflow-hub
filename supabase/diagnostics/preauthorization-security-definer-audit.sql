@@ -70,13 +70,10 @@ SELECT
     ELSE 'SECURITY_INVOKER'
   END AS assessment,
   (f.definition ILIKE '%pre_auth_submissions%') AS references_legacy_misspelled_relation,
-  (f.definition ILIKE '%preauth_submissions%') AS references_legacy_queue_relation
+  (f.definition ILIKE '%preauth_submissions%') AS references_legacy_queue_relation,
+  to_regclass('public.preauth_submissions') IS NOT NULL AS legacy_preauth_submissions_exists,
+  to_regclass('public.pre_auth_submissions') IS NOT NULL AS misspelled_pre_auth_submissions_exists,
+  to_regclass('public.preauthorization_submissions') IS NOT NULL AS canonical_prepared_submissions_exists
 FROM target_functions f
 LEFT JOIN function_acl a ON a.oid = f.oid
 ORDER BY f.nspname, f.proname, f.identity_arguments;
-
--- Relation contract used by the live prepared-handoff helper.
-SELECT
-  to_regclass('public.preauth_submissions') IS NOT NULL AS legacy_preauth_submissions_exists,
-  to_regclass('public.pre_auth_submissions') IS NOT NULL AS misspelled_pre_auth_submissions_exists,
-  to_regclass('public.preauthorization_submissions') IS NOT NULL AS canonical_prepared_submissions_exists;
