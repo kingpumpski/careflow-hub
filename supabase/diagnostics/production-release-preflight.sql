@@ -61,6 +61,8 @@ required_functions(function_name) AS (
     ('reverse_claims_settlement_remittance'),
     ('record_withholding_tax_receipt'),
     ('get_report_letterhead_settings'),
+    ('get_facility_letterhead_settings'),
+    ('save_facility_letterhead_settings'),
     ('create_individual_claim_case'),
     ('transition_individual_claim_case'),
     ('finalize_preauthorization_handoff')
@@ -298,6 +300,66 @@ outstanding_certificate_view_contract AS (
   FROM (SELECT to_regclass('public.claims_outstanding_periods') AS relation_oid) target
   LEFT JOIN pg_class c ON c.oid = target.relation_oid
 ),
+
+wht_receipt_rpc_contract AS (
+  SELECT
+    'WHT certificate RPC signature and security' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact record_withholding_tax_receipt signature'
+      WHEN NOT p.prosecdef THEN 'WHT receipt RPC is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'WHT receipt RPC search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute WHT receipt RPC'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
+facility_letterhead_rpc_contract AS (
+  SELECT
+    'facility letterhead RPC signatures and security' AS check_name,
+    'both SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN get_rpc.oid IS NULL OR save_rpc.oid IS NULL
+        THEN 'missing exact facility letterhead RPC signature'
+      WHEN NOT get_rpc.prosecdef OR NOT save_rpc.prosecdef
+        THEN 'facility letterhead RPC is not SECURITY DEFINER'
+      WHEN NOT coalesce(get_rpc.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        OR NOT coalesce(save_rpc.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'facility letterhead RPC search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', get_rpc.oid, 'EXECUTE')
+        OR NOT has_function_privilege('authenticated', save_rpc.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', get_rpc.oid, 'EXECUTE')
+        OR has_function_privilege('anon', save_rpc.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute facility letterhead RPC'
+      ELSE 'both SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT
+    to_regprocedure('public.get_facility_letterhead_settings(uuid)') AS get_oid,
+    to_regprocedure('public.save_facility_letterhead_settings(uuid,jsonb)') AS save_oid
+  ) target
+  LEFT JOIN pg_proc get_rpc ON get_rpc.oid = target.get_oid
+  LEFT JOIN pg_proc save_rpc ON save_rpc.oid = target.save_oid
+),
+facility_logo_bucket_contract AS (
+  SELECT
+    'facility logo storage bucket' AS check_name,
+    'facility-logos bucket present with 2 MB image allowlist'::text AS expected,
+    CASE
+      WHEN b.id IS NULL THEN 'facility-logos bucket is missing'
+      WHEN b.public IS DISTINCT FROM true THEN 'facility-logos bucket is not public-read'
+      WHEN b.file_size_limit IS DISTINCT FROM 2097152
+        OR b.allowed_mime_types IS DISTINCT FROM ARRAY['image/png','image/jpeg','image/webp']::text[]
+        THEN 'facility-logos bucket limits or MIME allowlist differ'
+      ELSE 'facility-logos bucket present with 2 MB image allowlist'
+    END AS observed
+  FROM (SELECT id, public, file_size_limit, allowed_mime_types FROM storage.buckets WHERE id = 'facility-logos') b
+),
 ledger_check AS (
   SELECT
     'migration ledger: supabase_migrations.schema_migrations' AS check_name,
@@ -330,6 +392,9 @@ FROM (
   UNION ALL SELECT * FROM permission_schema_contract
   UNION ALL SELECT * FROM receipt_month_view_contract
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
+  UNION ALL SELECT * FROM wht_receipt_rpc_contract
+  UNION ALL SELECT * FROM facility_letterhead_rpc_contract
+  UNION ALL SELECT * FROM facility_logo_bucket_contract
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY
