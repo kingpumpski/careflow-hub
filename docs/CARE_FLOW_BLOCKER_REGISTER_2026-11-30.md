@@ -1,0 +1,82 @@
+# CareFlow Hub — production blocker register
+
+**Read-only snapshot:** 2026-11-30  
+**Repository:** `kingpumpski/careflow-hub`  
+**Inspected Supabase project:** `jajfdgknctzqypdtvmxo` (project identity must still be explicitly confirmed before any production write or deployment)  
+**Main baseline:** `582c024def86c0a50a34279bb50a38a2f077a21c`
+
+This is a release-control register, not a claim that production is ready. Repository migrations, CI success, or a merged pull request do not alter the hosted database. A blocker closes only after the exact production schema, grants, RLS, Storage, behavior and deployment evidence are independently verified.
+
+## Current preflight result
+
+The latest execution of `supabase/diagnostics/production-release-preflight.sql` against the connected project returned:
+
+| Result | Checks |
+|---|---:|
+| BLOCKED | 48 |
+| PASS | 16 |
+| REVIEW | 2 |
+
+These are diagnostic checks, not 48 separate root causes. They group into the release blockers below. The preflight is read-only.
+
+## Blocker register
+
+| ID | Area | Status | Latest evidence | Required closure evidence |
+|---|---|---|---|---|
+| CF-DB-01 | Migration provenance and release sequence | **BLOCKED** | Production migration ledger has 74 rows and ends at `20260921160938`; repository contains 150 migration SQL files. Three duplicate source-version groups remain: `20260907140000`, `20260907144000`, `20260907145000`. Name-based comparisons are not proof of applied/unapplied SQL. | Export the full production `schema_migrations(version,name,statements)` ledger; run the exact statement-provenance audit; resolve all ambiguous historical SQL and duplicate versions from authoritative evidence; rehearse the reviewed forward-only sequence on a restored copy. |
+| CF-OPS-01 | Backup and restore prerequisite | **BLOCKED — feature development paused** | No verified backup plus separate-project restoration rehearsal has been accepted as release evidence. | Keep backup feature development paused. Before production schema release, obtain a verified encrypted backup and complete a separate-project restore rehearsal. Do not merge or use PR #128 to bypass this gate. |
+| CF-SET-01 | Claims settlement periods | **BLOCKED** | Live `claims_settlement_periods` lacks `approved_gross_amount` and `actual_receipt_date`. | Reconcile and release the additive schema safely; verify actual insurer-approved gross, receipt date, rejected amount, variance and same-claims-cycle matching with controlled advice cases. |
+| CF-SET-02 | Remittance ledger and receipt-month view | **BLOCKED** | `claims_settlement_remittances` and `claims_settlement_receipt_months` are missing; required receipt-month output columns and record/reversal RPCs are missing. | Release the remittance/reversal contract after migration reconciliation; verify idempotency, reversal exclusion, actual receipt-date grouping, facility/insurer scoping and REST response shape. |
+| CF-SET-03 | Settlement exception lifecycle | **BLOCKED** | `settlement_exceptions`, `settlement_exception_audit_events`, `record_settlement_exception` and `transition_settlement_exception_atomic` are missing. | Release the scoped lifecycle schema/RPCs; verify atomic transitions, audit immutability, permission boundaries and retry behavior. |
+| CF-SET-04 | Settlement role permissions | **BLOCKED** | Required claims-officer settlement and accounts-officer payment permission catalogue/grant rows are incomplete. | Apply compatible permission catalogue/grant release; verify actual role identities, RLS and read/write authorization without broadening policies. |
+| CF-WHT-01 | WHT certificate register and RPC | **BLOCKED** | `withholding_tax_receipts` and exact `record_withholding_tax_receipt` RPC are missing. | Release the append-only facility-scoped receipt table/RPC; verify authenticated-only execute, RLS, duplicate protection, immutable receipt records and balanced journal posting. |
+| CF-WHT-02 | Facility WHT rate reader | **BLOCKED** | Exact `get_configured_withholding_tax_rate(uuid)` is missing. | Release and verify facility membership checks, facility-rate preference, global fallback, 0–100 validation, empty search path and authenticated-only execution. |
+| CF-WHT-03 | Certificate-backed outstanding view | **BLOCKED** | Existing `claims_outstanding_periods` does not join certificate receipts and lacks approved-gross, provisional/actual/certified WHT, certificate count and approved-unpaid-balance columns. | Replace the view only through the reviewed migration release. Verify only received certificate amounts reduce Accounts Receivable; provisional and advice-only actual WHT must not be treated as certificate-backed credits. |
+| CF-CASE-01 | Individual claim-case lifecycle | **BLOCKED** | `claim_cases`, `claim_case_events`, `create_individual_claim_case` and `transition_individual_claim_case` are missing. | Release facility-scoped relations/RPCs; verify atomic lifecycle, audit events, permissions and cross-facility isolation. |
+| CF-PREAUTH-01 | Prepared-document handoff | **BLOCKED — source correction merged, production unreleased** | Live `preauthorization_submissions` is missing. The legacy `preauth_submissions` queue relation exists and must not be reused; live finalizer references the misspelled `pre_auth_submissions` and legacy `queued` semantics. Live public wrapper was SECURITY DEFINER and private helper was executable by anon/PUBLIC. PR #161 now corrects the pending source migration so the public wrapper is SECURITY INVOKER; it does not change production. | Reconcile migration history and restore gate; release canonical prepared-only relation and corrected helper/wrapper; verify wrapper invoker mode, empty search path, authenticated-only path, private helper ACL, immutable snapshot, idempotency and prepared-only status. The module prepares an officer-reviewed package only; it must not submit to insurers or imply delivery/approval. |
+| CF-LETTER-01 | Facility-specific letterhead | **BLOCKED — source available, production unreleased** | Facility get/save RPCs and the `facility-logos` bucket are missing. Live production has zero facility and facility-membership rows, so facility isolation cannot be exercised end-to-end. | Release exact RPC signatures, membership and `settings.manage` checks, scoped Storage policies and bucket constraints; verify one facility cannot read or overwrite another facility's settings/logo. |
+| CF-LETTER-02 | Report letterhead | **BLOCKED** | `get_report_letterhead_settings` is missing. | Release and verify allowlisted settings access, correct security mode, permissions and generated report/PDF output. Keep report and facility-specific letterhead as independent capabilities. |
+| CF-DIAG-01 | Claim diagnosis draft persistence | **BLOCKED** | `claim_diagnosis_drafts` is missing. | Release facility-scoped persistence with save/reload and cross-facility isolation tests. |
+| CF-SEC-01 | Security review | **REVIEW REQUIRED** | Live security advisor reports five authenticated-callable SECURITY DEFINER functions: four RBAC helpers and the pre-authorization wrapper. Leaked-password protection is disabled. Some RBAC helpers may intentionally require SECURITY DEFINER to avoid RLS recursion. | Review each function body, callers, RLS recursion dependency, search path and grants individually. Do not indiscriminately revoke RBAC helpers or change Auth settings without explicit approval and recovery testing. PR #161 addresses only the prepared-handoff wrapper in source. |
+| CF-NOTIFY-01 | Notification fan-out | **BLOCKED / verify current catalog** | Earlier production inspection found the legacy notification shape without the new audit-driven fan-out triggers and metadata. | Re-run current notification-specific catalog/behavior checks; verify idempotent fan-out, recipient isolation, event routing and audit redaction before enabling the capability. |
+
+## Source work merged since the prior 2026-11-28 register
+
+The following source improvements are merged but do not clear the corresponding production blockers:
+
+- PR #148: WHT certificate accounting, statement and document workflows.
+- PR #149: fail-closed reporting while certificate-backed outstanding balances are unreleased.
+- PR #150: production database workflow release preflight and duplicate migration-version guard.
+- PR #151: RPC-only writes for lifecycle/audit relations.
+- PR #152: exact SQL migration statement provenance audit tooling.
+- PR #153–#158: canonical claim-case RPC checks, safe missing-RBAC preflight, settlement/WHT view checks, pre-authorization security preflight, WHT/letterhead capability gates and append-only WHT receipt access.
+- PR #159: non-destructive versioned letterhead logo replacement.
+- PR #160: complete independent database capability release map.
+- PR #161: public prepared-handoff wrapper corrected to SECURITY INVOKER in the pending source migration.
+
+## Capability state
+
+Keep all production-dependent feature flags disabled until the matching database objects and behavior are released and verified. This includes prepared handoff, claim cases, settlement exceptions, remittances, facility administration, claim-diagnosis drafts, notification events, report letterhead, WHT certificate capture and facility-specific letterhead. The exact flag names and per-capability prerequisites are documented in [PRODUCTION_DATABASE_CAPABILITIES.md](PRODUCTION_DATABASE_CAPABILITIES.md).
+
+The source features are retained for reintegration; they are not deprecated. WHT certificate capture and facility letterhead are important capabilities but cannot safely be activated against missing or semantically incompatible production objects.
+
+## Required operator-supplied evidence
+
+The next useful non-destructive step is to export the production migration ledger, including its stored SQL statements, using the read-only query below in the Supabase SQL editor and provide the JSON/CSV export for the repository audit:
+
+```sql
+SELECT version, name, statements
+FROM supabase_migrations.schema_migrations
+ORDER BY version;
+```
+
+Run the repository audit as documented in [MIGRATION_STATEMENT_PROVENANCE_AUDIT.md](MIGRATION_STATEMENT_PROVENANCE_AUDIT.md). Do not infer equivalence from filenames or timestamps.
+
+## Safety boundary
+
+- This snapshot used read-only production inspection. No production DDL, migrations, data writes, grants, RLS, Auth settings, Storage objects, Edge Functions or feature flags were changed.
+- The production project identity must be explicitly confirmed before any production write or deployment.
+- Do not run `supabase db push --linked`, edit the production migration ledger, arbitrarily rename duplicate migrations, or seed test facilities/claims.
+- Do not create a paid Supabase branch/project.
+- Backup feature development remains paused; PR #128 remains open and intentionally untouched.
+- Preserve the claims accounting boundary: submitted/provisional WHT, insurer-advice actual WHT and certificate-backed WHT credits are distinct. Only a received certificate may reduce Accounts Receivable as a WHT credit.
