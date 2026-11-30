@@ -42,16 +42,48 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (v_create_helper::regprocedure, v_add_helper::regprocedure, v_suspend_helper::regprocedure)
-      AND (NOT p.prosecdef OR NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%')
+      AND (NOT p.prosecdef OR NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[])
   ) THEN
-    RAISE EXCEPTION 'Private facility helpers must be SECURITY DEFINER with a pinned search_path';
+    RAISE EXCEPTION 'Private facility helpers must be SECURITY DEFINER with an empty search_path';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (v_create_signature::regprocedure, v_add_signature::regprocedure, v_suspend_signature::regprocedure)
-      AND (NOT p.prosecdef OR NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%')
+      AND (NOT p.prosecdef OR NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[])
   ) THEN
-    RAISE EXCEPTION 'Public facility administration wrappers must be SECURITY DEFINER with a pinned search_path';
+    RAISE EXCEPTION 'Public facility wrappers must be SECURITY DEFINER with an empty search_path';
+  END IF;
+
+  IF position('current_user_has_any_role' in pg_get_functiondef(v_create_signature::regprocedure)) = 0
+     OR position('superuser' in pg_get_functiondef(v_create_signature::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_add_signature::regprocedure)) = 0
+     OR position('superuser' in pg_get_functiondef(v_add_signature::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_suspend_signature::regprocedure)) = 0
+     OR position('superuser' in pg_get_functiondef(v_suspend_signature::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Public facility administration wrappers must enforce the superuser-only control-plane boundary';
+  END IF;
+
+  IF position('security_internal.create_facility_with_owner' in pg_get_functiondef(v_create_signature::regprocedure)) = 0
+     OR position('security_internal.add_facility_member_by_email' in pg_get_functiondef(v_add_signature::regprocedure)) = 0
+     OR position('security_internal.deactivate_facility_member' in pg_get_functiondef(v_suspend_signature::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Public facility wrappers must delegate to the guarded private mutation helpers';
+  END IF;
+
+  IF position('current_user_has_any_role' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('users.manage' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('current_user_has_any_role' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0
+     OR position('settings.manage' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0
+     OR position('users.manage' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Private facility helpers must retain their role and permission checks';
+  END IF;
+
+  IF position('audit_logs' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
+     OR position('audit_logs' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
+     OR position('audit_logs' in pg_get_functiondef(v_suspend_helper::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Facility creation and membership mutations must emit audit events';
   END IF;
 
   IF position('A facility must retain at least one active owner' in pg_get_functiondef(v_add_helper::regprocedure)) = 0
