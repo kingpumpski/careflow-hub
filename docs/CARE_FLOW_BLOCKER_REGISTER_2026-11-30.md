@@ -3,7 +3,7 @@
 **Read-only snapshot:** 2026-11-30  
 **Repository:** `kingpumpski/careflow-hub`  
 **Inspected Supabase project:** `jajfdgknctzqypdtvmxo` (project identity must still be explicitly confirmed before any production write or deployment)  
-**Main baseline:** `582c024def86c0a50a34279bb50a38a2f077a21c`
+**Main baseline:** `fecf8db6feb503d121cdd88d31a3b38201c4056f`
 
 This is a release-control register, not a claim that production is ready. Repository migrations, CI success, or a merged pull request do not alter the hosted database. A blocker closes only after the exact production schema, grants, RLS, Storage, behavior and deployment evidence are independently verified.
 
@@ -32,6 +32,7 @@ These are diagnostic checks, not 48 separate root causes. They group into the re
 | CF-WHT-01 | WHT certificate register and RPC | **BLOCKED** | `withholding_tax_receipts` and exact `record_withholding_tax_receipt` RPC are missing. | Release the append-only facility-scoped receipt table/RPC; verify authenticated-only execute, RLS, duplicate protection, immutable receipt records and balanced journal posting. |
 | CF-WHT-02 | Facility WHT rate reader | **BLOCKED** | Exact `get_configured_withholding_tax_rate(uuid)` is missing. | Release and verify facility membership checks, facility-rate preference, global fallback, 0–100 validation, empty search path and authenticated-only execution. |
 | CF-WHT-03 | Certificate-backed outstanding view | **BLOCKED** | Existing `claims_outstanding_periods` does not join certificate receipts and lacks approved-gross, provisional/actual/certified WHT, certificate count and approved-unpaid-balance columns. | Replace the view only through the reviewed migration release. Verify only received certificate amounts reduce Accounts Receivable; provisional and advice-only actual WHT must not be treated as certificate-backed credits. |
+| CF-LEDGER-01 | Facility-scoped ledger RLS and protected WHT journals | **BLOCKED — source correction merged; production unreleased** | Read-only catalog inspection confirms `ledger_entries` has RLS enabled but no `facility_id` column and still has the four permission-only policies `ledger_read_permission`, `ledger_insert_permission`, `ledger_update_permission`, and `ledger_delete_admin`. The existing audit trigger is present. These policies can coexist permissively with later facility-scoped policies unless explicitly removed. PR #169 adds a forward-only cleanup, facility-scoped insert policy, and exclusion of certificate receipt/provisional-reversal journal types from direct authenticated inserts. | On a restored copy, apply the reviewed migration; verify only the intended facility-scoped policies remain, cross-facility reads/writes/deletes are denied, direct users cannot manufacture protected WHT journal types, and protected journal rows cannot be updated/deleted or promoted from ordinary rows. |
 | CF-CASE-01 | Individual claim-case lifecycle | **BLOCKED** | `claim_cases`, `claim_case_events`, `create_individual_claim_case` and `transition_individual_claim_case` are missing. | Release facility-scoped relations/RPCs; verify atomic lifecycle, audit events, permissions and cross-facility isolation. |
 | CF-PREAUTH-01 | Prepared-document handoff | **BLOCKED — source correction merged, production unreleased** | Fresh read-only catalog inspection confirms `preauth_submissions` exists (legacy queue), while `pre_auth_submissions` and the separate prepared-only `preauthorization_submissions` relation are absent. The live public wrapper is still SECURITY DEFINER (empty search_path; anon execute denied; authenticated execute allowed). The private SECURITY DEFINER helper is still executable by anon and authenticated. Its body inserts into the absent misspelled `pre_auth_submissions` relation with `queued` status. PR #161 corrects the pending source migration and ACLs only; production remains unchanged. | Release the new prepared-only relation and corrected invoker wrapper after migration provenance/restore gates. Verify public wrapper SECURITY INVOKER, private helper SECURITY DEFINER with anon denied, both empty search paths, authenticated-only execution, prepared-only status constraint, immutable snapshot and idempotency. Use `supabase/diagnostics/preauthorization-handoff-release-check.sql` for read-only catalog verification. The module prepares an officer-reviewed package only; it must not submit to insurers or imply delivery/approval. |
 | CF-LETTER-01 | Facility-specific letterhead | **BLOCKED — source available, production unreleased** | Facility get/save RPCs and the `facility-logos` bucket are missing. Live production has zero facility and facility-membership rows, so facility isolation cannot be exercised end-to-end. | Release exact RPC signatures, membership and `settings.manage` checks, scoped Storage policies and bucket constraints; verify one facility cannot read or overwrite another facility's settings/logo. |
@@ -53,6 +54,20 @@ The following source improvements are merged but do not clear the corresponding 
 - PR #159: non-destructive versioned letterhead logo replacement.
 - PR #160: complete independent database capability release map.
 - PR #161: public prepared-handoff wrapper corrected to SECURITY INVOKER in the pending source migration.
+- PR #164: prepared pre-authorization release catalog diagnostic merged.
+- PR #166: read-only WHT certificate/facility-letterhead production diagnostic and evidence record merged.
+- PR #167: stronger disposable SQL contracts for WHT receipt, certificate-backed outstanding view, facility letterhead and logo Storage security.
+- PR #169: forward-only ledger RLS reconciliation and protected WHT journal integrity migration plus regression test.
+
+## Additional read-only production evidence — 2026-11-30
+
+The targeted WHT/facility-letterhead diagnostic in PR #166 executed successfully. It reconfirmed that the following production objects are absent: `withholding_tax_receipts`, its required columns and duplicate-protection indexes, the receipt read policy, `record_withholding_tax_receipt(...)`, `get_configured_withholding_tax_rate(uuid)`, the receipt immutability trigger, both facility letterhead RPCs, the `facility-logos` bucket and all four expected Storage policies. The report letterhead RPC is also absent.
+
+The existing `claims_outstanding_periods` view is SECURITY INVOKER, but its definition does not join `withholding_tax_receipts`; it is not a safe certificate-backed WHT balance source. Keep the view/reporting capability withheld until the corrected view is released and verified.
+
+A separate read-only catalog inspection of `public.ledger_entries` found RLS enabled, no `facility_id` column, four legacy permission-only policies (`ledger_read_permission`, `ledger_insert_permission`, `ledger_update_permission`, `ledger_delete_admin`), and the existing audit trigger. The facility-scoped ledger migration has not been applied to production. PR #169 corrects the source migration chain but does not change the live database.
+
+These checks are additional evidence and do not change the prior 48 BLOCKED / 16 PASS / 2 REVIEW snapshot; a new full preflight is required before publishing refreshed aggregate counts.
 
 ## Capability state
 
@@ -75,7 +90,7 @@ The exact SHA-256 crosswalk has **not** yet been completed; initial exact-byte c
 ## Safety boundary
 
 - This snapshot used read-only production inspection. No production DDL, migrations, data writes, grants, RLS, Auth settings, Storage objects, Edge Functions or feature flags were changed.
-- The production project identity must be explicitly confirmed before any production write or deployment.
+- The configured project ref is `jajfdgknctzqypdtvmxo`; retain the explicit production-write/deployment approval gate and verify the target ref in the protected release workflow immediately before any change.
 - Do not run `supabase db push --linked`, edit the production migration ledger, arbitrarily rename duplicate migrations, or seed test facilities/claims.
 - Do not create a paid Supabase branch/project.
 - Backup feature development remains paused; PR #128 remains open and intentionally untouched.
