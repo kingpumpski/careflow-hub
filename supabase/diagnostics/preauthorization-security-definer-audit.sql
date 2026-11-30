@@ -49,15 +49,17 @@ SELECT
     WHERE setting = 'search_path=""'
   )) AS explicit_empty_search_path,
   CASE
-    WHEN f.prosecdef AND (
-      (has_function_privilege('anon', f.oid, 'EXECUTE') AND has_schema_privilege('anon', f.nspname, 'USAGE'))
-      OR (COALESCE(a.public_execute_acl, false) AND has_schema_privilege('authenticated', f.nspname, 'USAGE'))
-      OR NOT (f.proconfig IS NOT NULL AND EXISTS (
-        SELECT 1 FROM unnest(f.proconfig) setting
-        WHERE setting = 'search_path=""'
-      ))
-    ) THEN 'BLOCKED_REVIEW_SECURITY_DEFINER_ACL_OR_SEARCH_PATH'
-    WHEN COALESCE(a.public_execute_acl, false) THEN 'REVIEW_PUBLIC_EXECUTE_SCHEMA_USAGE_LIMITS_REACHABILITY'
+    WHEN f.prosecdef
+      AND has_function_privilege('anon', f.oid, 'EXECUTE')
+      AND has_schema_privilege('anon', f.nspname, 'USAGE')
+      THEN 'BLOCKED_ANON_CAN_REACH_SECURITY_DEFINER'
+    WHEN f.prosecdef AND COALESCE(a.public_execute_acl, false)
+      AND has_schema_privilege('authenticated', f.nspname, 'USAGE')
+      THEN 'REVIEW_PUBLIC_EXECUTE_AUTHENTICATED_SCHEMA_ACCESS'
+    WHEN f.prosecdef AND NOT (f.proconfig IS NOT NULL AND EXISTS (
+      SELECT 1 FROM unnest(f.proconfig) setting
+      WHERE setting = 'search_path=""'
+    )) THEN 'REVIEW_NONEMPTY_SEARCH_PATH_AND_CALL_CONTEXT'
     WHEN f.prosecdef THEN 'REVIEW_SECURITY_DEFINER_BODY_AND_CALLERS'
     ELSE 'SECURITY_INVOKER'
   END AS assessment,
