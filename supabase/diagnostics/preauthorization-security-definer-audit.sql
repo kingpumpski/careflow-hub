@@ -15,19 +15,8 @@ WITH target_functions AS (
     pg_get_functiondef(p.oid) AS definition
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
-  WHERE (n.nspname = 'public' AND p.proname IN (
-    'current_user_has_any_role',
-    'current_user_has_permission',
-    'get_my_permissions',
-    'user_has_facility_access',
-    'finalize_preauthorization_handoff'
-  ))
-  OR (n.nspname = 'security_internal' AND p.proname IN (
-    'current_user_has_any_role',
-    'current_user_has_permission',
-    'user_has_facility_access',
-    'finalize_preauthorization_handoff'
-  ))
+  WHERE p.prosecdef
+    AND n.nspname IN ('public', 'security_internal')
 ),
 function_acl AS (
   SELECT
@@ -53,19 +42,22 @@ SELECT
   has_function_privilege('anon', f.oid, 'EXECUTE') AS anon_effective_execute,
   has_function_privilege('authenticated', f.oid, 'EXECUTE') AS authenticated_effective_execute,
   has_function_privilege('service_role', f.oid, 'EXECUTE') AS service_role_effective_execute,
+  has_schema_privilege('anon', f.nspname, 'USAGE') AS anon_schema_usage,
+  has_schema_privilege('authenticated', f.nspname, 'USAGE') AS authenticated_schema_usage,
   (f.proconfig IS NOT NULL AND EXISTS (
     SELECT 1 FROM unnest(f.proconfig) setting
     WHERE setting = 'search_path=""'
   )) AS explicit_empty_search_path,
   CASE
     WHEN f.prosecdef AND (
-      has_function_privilege('anon', f.oid, 'EXECUTE')
-      OR COALESCE(a.public_execute_acl, false)
+      (has_function_privilege('anon', f.oid, 'EXECUTE') AND has_schema_privilege('anon', f.nspname, 'USAGE'))
+      OR (COALESCE(a.public_execute_acl, false) AND has_schema_privilege('authenticated', f.nspname, 'USAGE'))
       OR NOT (f.proconfig IS NOT NULL AND EXISTS (
         SELECT 1 FROM unnest(f.proconfig) setting
         WHERE setting = 'search_path=""'
       ))
     ) THEN 'BLOCKED_REVIEW_SECURITY_DEFINER_ACL_OR_SEARCH_PATH'
+    WHEN COALESCE(a.public_execute_acl, false) THEN 'REVIEW_PUBLIC_EXECUTE_SCHEMA_USAGE_LIMITS_REACHABILITY'
     WHEN f.prosecdef THEN 'REVIEW_SECURITY_DEFINER_BODY_AND_CALLERS'
     ELSE 'SECURITY_INVOKER'
   END AS assessment,
