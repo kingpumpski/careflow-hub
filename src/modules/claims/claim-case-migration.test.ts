@@ -99,7 +99,7 @@ describe("individual claim case migration contract", () => {
   });
  
   it("checks the canonical public claim-case RPC names in the production release preflight", () => {
-    const requiredFunctions = releasePreflight.match(/required_functions\\(function_name\\) AS \\([\\s\\S]*?\\),\\nrelation_checks/);
+    const requiredFunctions = releasePreflight.match(/required_functions\(function_name\) AS \([\s\S]*?\),\nrelation_checks/);
     expect(requiredFunctions?.[0]).toContain("('create_individual_claim_case')");
     expect(requiredFunctions?.[0]).toContain("('transition_individual_claim_case')");
     expect(requiredFunctions?.[0]).not.toContain("('create_claim_case')");
