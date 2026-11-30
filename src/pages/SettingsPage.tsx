@@ -152,6 +152,8 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
       return;
     }
     setUploading(true);
+    let uploadedObject: { bucket: string; path: string } | null = null;
+    let settingsSaved = false;
     try {
       if (letterheadOnly && !databaseCapabilities.facilityLetterheadSettings) {
         throw new Error("Company-specific logo uploads are disabled until the facility letterhead database migration is released.");
@@ -162,18 +164,31 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
       const facilityScoped = databaseCapabilities.facilityLetterheadSettings;
       if (facilityScoped && !facilityId) throw new Error("Select an active company/facility before uploading its logo.");
       const bucket = facilityScoped ? "facility-logos" : "logos";
-      const path = facilityScoped ? `${facilityId}/company-logo.${ext}` : `company-logo.${ext}`;
-      await supabase.storage.from(bucket).remove([path]);
-      const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true, contentType: file.type });
+      // Upload to a new object first. Replacing the currently referenced object before
+      // the settings write succeeds can permanently remove the active logo on failure.
+      const fileVersion = `${Date.now()}-${crypto.randomUUID()}`;
+      const path = facilityScoped
+        ? `${facilityId}/company-logo-${fileVersion}.${ext}`
+        : `company-logo-${fileVersion}.${ext}`;
+      const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type });
       if (error) throw error;
+      uploadedObject = { bucket, path };
       const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(path);
       const url = urlData.publicUrl + "?t=" + Date.now();
       if (!(await saveLetterheadSettings([{ key: "logo_url", value: url }]))) return;
+      settingsSaved = true;
       setLogoUrl(url);
       toast({ title: "Logo uploaded successfully" });
     } catch (err: any) {
       toast({ title: "Upload failed", description: err.message, variant: "destructive" });
     } finally {
+      if (uploadedObject && !settingsSaved) {
+        try {
+          await supabase.storage.from(uploadedObject.bucket).remove([uploadedObject.path]);
+        } catch {
+          // Preserve the original upload/save error; an orphan can be cleaned up later.
+        }
+      }
       setUploading(false);
     }
   };
