@@ -62,6 +62,9 @@ WITH checks AS (
     CASE
       WHEN p.policyname IS NULL THEN 'BLOCKED_MISSING'
       WHEN p.cmd <> 'SELECT' OR NOT ('authenticated' = ANY(p.roles)) THEN 'BLOCKED_INCOMPATIBLE'
+      WHEN position('user_has_facility_access' IN coalesce(p.qual, '')) = 0 THEN 'BLOCKED_FACILITY_SCOPE'
+      WHEN position('payments.read' IN coalesce(p.qual, '')) = 0
+       AND position('ledger.read' IN coalesce(p.qual, '')) = 0 THEN 'BLOCKED_PERMISSION_SCOPE'
       ELSE 'PASS'
     END,
     coalesce(p.cmd || ' TO ' || array_to_string(p.roles, ','), 'missing')
@@ -122,6 +125,9 @@ WITH checks AS (
     CASE
       WHEN t.oid IS NULL THEN 'BLOCKED_MISSING'
       WHEN t.tgenabled <> 'O' THEN 'BLOCKED_TRIGGER_DISABLED'
+      WHEN position('UPDATE' IN upper(pg_get_triggerdef(t.oid, true))) = 0
+        OR position('DELETE' IN upper(pg_get_triggerdef(t.oid, true))) = 0
+        THEN 'BLOCKED_TRIGGER_EVENT_SCOPE'
       ELSE 'PASS'
     END,
     coalesce(pg_get_triggerdef(t.oid, true), 'missing')
@@ -206,6 +212,12 @@ WITH checks AS (
         AND (p.cmd <> 'SELECT' OR NOT ('public' = ANY(p.roles))) THEN 'BLOCKED_INCOMPATIBLE'
       WHEN required.policy_name <> 'facility_logos_public_read'
         AND (p.cmd <> required.expected_command OR NOT ('authenticated' = ANY(p.roles))) THEN 'BLOCKED_INCOMPATIBLE'
+      WHEN required.policy_name <> 'facility_logos_public_read'
+        AND position('user_has_facility_access' IN coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '')) = 0
+        THEN 'BLOCKED_FACILITY_SCOPE'
+      WHEN required.policy_name <> 'facility_logos_public_read'
+        AND position('settings.manage' IN coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '')) = 0
+        THEN 'BLOCKED_SETTINGS_PERMISSION'
       ELSE 'PASS'
     END,
     coalesce(p.cmd || ' TO ' || array_to_string(p.roles, ','), 'missing')
@@ -219,6 +231,29 @@ WITH checks AS (
     ON p.schemaname = 'storage'
    AND p.tablename = 'objects'
    AND p.policyname = required.policy_name
+
+  UNION ALL
+
+  SELECT
+    'Certificate-backed outstanding view',
+    'public.claims_outstanding_periods',
+    'SECURITY INVOKER view joins received certificates and separates provisional, actual and certified WHT',
+    CASE
+      WHEN c.oid IS NULL THEN 'BLOCKED_MISSING'
+      WHEN c.relkind <> 'v' THEN 'BLOCKED_NOT_VIEW'
+      WHEN NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false) THEN 'BLOCKED_NOT_SECURITY_INVOKER'
+      WHEN position('withholding_tax_receipts' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'BLOCKED_CERTIFICATE_JOIN_MISSING'
+      WHEN position('certified_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('provisional_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('actual_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('approved_gross_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'BLOCKED_WHT_SEMANTICS'
+      ELSE 'PASS'
+    END,
+    CASE WHEN c.oid IS NULL THEN 'missing' ELSE coalesce(c.reloptions::text, '(no reloptions)') END
+  FROM (SELECT to_regclass('public.claims_outstanding_periods') AS oid) target
+  LEFT JOIN pg_class c ON c.oid = target.oid
 
   UNION ALL
 
