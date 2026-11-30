@@ -40,8 +40,8 @@ export default function ScheduleGenerator() {
   const { can } = usePermissions();
   const canReadSchedule = can("claims.read") && can("payments.read");
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: canReadSchedule });
-  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: canReadSchedule });
-  const canGenerateSchedule = canReadSchedule && !outstandingPeriodsError;
+  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: canReadSchedule && databaseCapabilities.withholdingTaxCertificateReceipts });
+  const canGenerateSchedule = canReadSchedule && databaseCapabilities.withholdingTaxCertificateReceipts && !outstandingPeriodsError;
   const periodRows = useMemo(() => (outstandingPeriods || []) as unknown as ScheduleOutstandingRow[], [outstandingPeriods]);
   const { data: settings } = useDocumentLetterheadSettings({ canReadDocument: can("reports.read"), canManageSettings: can("settings.manage") });
 
@@ -148,7 +148,7 @@ export default function ScheduleGenerator() {
 
       {!canReadSchedule && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">This schedule requires both claims.read and payments.read. Ask an administrator for the appropriate facility-scoped report access.</div>}
       {outstandingPeriodsError && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">The claims-period data source is unavailable. Schedule generation is disabled rather than showing misleading zero balances.</div>}
-      {!databaseCapabilities.withholdingTaxCertificateReceipts && <div role="status" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">The WHT certificate register is not yet enabled in this production environment. The WHT Credit Received column will include only certificate credits recorded after the database release; advice-only WHT does not reduce outstanding.</div>}
+      {!databaseCapabilities.withholdingTaxCertificateReceipts && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">Schedule generation is temporarily disabled. The production outstanding view has not yet been replaced with the certificate-backed calculation, so it cannot safely provide official WHT credit or outstanding figures.</div>}
 
       <div className="stat-card grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
@@ -179,12 +179,12 @@ export default function ScheduleGenerator() {
         <div className="md:col-span-4 flex flex-wrap gap-2">
           <Button onClick={() => setGenerated(true)} className="gap-2" disabled={!canGenerateSchedule}><ClipboardList className="w-4 h-4" />Generate Schedule</Button>
           <Button variant="outline" disabled={!generated || !canGenerateSchedule} onClick={() => void previewPdf()} className="gap-2"><FileDown className="w-4 h-4" />Preview PDF</Button>
-          <Button variant="outline" disabled={!generated || !canReadSchedule} onClick={() => exportReportExcel(title, excelRows(), "Schedule")} className="gap-2"><FileSpreadsheet className="w-4 h-4" />Export Excel</Button>
+          <Button variant="outline" disabled={!generated || !canGenerateSchedule} onClick={() => exportReportExcel(title, excelRows(), "Schedule")} className="gap-2"><FileSpreadsheet className="w-4 h-4" />Export Excel</Button>
            
         </div>
       </div>
 
-      {generated && (
+      {generated && canGenerateSchedule && (
         <div className="stat-card overflow-x-auto">
           <h3 className="font-heading font-semibold mb-1">{insurerName}</h3>
           <p className="text-xs text-muted-foreground mb-4">{MONTHS[Number(fromMonth) - 1]} – {MONTHS[Number(toMonth) - 1]} {year} · Outstanding = Approved Gross − Cash Received − WHT Certificate Credits · Rejection Rate = Rejected / Submitted × 100</p>
