@@ -29,6 +29,9 @@ jobs:
       VITE_CAREFLOW_CLAIM_DIAGNOSIS_DRAFTS_ENABLED: ${{ vars.CARE_FLOW_CLAIM_DIAGNOSIS_DRAFTS_ENABLED }}
       VITE_CAREFLOW_NOTIFICATION_EVENTS_ENABLED: ${{ vars.CARE_FLOW_NOTIFICATION_EVENTS_ENABLED }}
       VITE_CAREFLOW_DOCUMENT_LETTERHEAD_ENABLED: ${{ vars.CARE_FLOW_DOCUMENT_LETTERHEAD_ENABLED }}
+      # Keep these release-critical capabilities explicitly off until production DDL and verification are complete.
+      VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED: "false"
+      VITE_CAREFLOW_FACILITY_LETTERHEAD_ENABLED: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
