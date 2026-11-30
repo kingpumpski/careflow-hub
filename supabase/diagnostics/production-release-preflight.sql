@@ -301,6 +301,25 @@ outstanding_certificate_view_contract AS (
   LEFT JOIN pg_class c ON c.oid = target.relation_oid
 ),
 
+
+configured_wht_rate_rpc_contract AS (
+  SELECT
+    'facility configured WHT rate reader security' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact get_configured_withholding_tax_rate(uuid) signature'
+      WHEN NOT p.prosecdef THEN 'configured WHT rate reader is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'configured WHT rate reader search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute configured WHT rate reader'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.get_configured_withholding_tax_rate(uuid)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
 wht_receipt_rpc_contract AS (
   SELECT
     'WHT certificate RPC signature and security' AS check_name,
@@ -459,6 +478,7 @@ FROM (
   UNION ALL SELECT * FROM permission_schema_contract
   UNION ALL SELECT * FROM receipt_month_view_contract
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
+  UNION ALL SELECT * FROM configured_wht_rate_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_table_contract
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract

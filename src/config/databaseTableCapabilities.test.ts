@@ -61,6 +61,7 @@ describe("database table and RPC capability contracts", () => {
     expect(getDatabaseCapabilityForResource("add_facility_member_by_email")).toBe("facilityAdministration");
     expect(getDatabaseCapabilityForResource("deactivate_facility_member")).toBe("facilityAdministration");
     expect(getDatabaseCapabilityForResource("set_facility_provisional_wht_rate")).toBe("facilityAdministration");
+    expect(getDatabaseCapabilityForResource("get_configured_withholding_tax_rate")).toBe("facilityAdministration");
     expect(getDatabaseCapabilityForResource("get_report_letterhead_settings")).toBe("documentLetterheadSettings");
     expect(getDatabaseCapabilityForResource("get_facility_letterhead_settings")).toBe("facilityLetterheadSettings");
     expect(getDatabaseCapabilityForResource("save_facility_letterhead_settings")).toBe("facilityLetterheadSettings");
@@ -75,6 +76,8 @@ describe("database table and RPC capability contracts", () => {
     expect(isDatabaseCapabilityAvailable("claim_diagnosis_drafts", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("settlement_exceptions", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("create_facility_with_owner", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("get_configured_withholding_tax_rate", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("get_configured_withholding_tax_rate", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("withholding_tax_receipts", disabled)).toBe(false);
@@ -104,6 +107,7 @@ describe("database table and RPC capability contracts", () => {
       "settlement_exception_audit_events",
       "claims_settlement_remittances",
       "claims_settlement_receipt_months",
+      "withholding_tax_receipts",
     ];
 
     for (const table of rpcManaged) {

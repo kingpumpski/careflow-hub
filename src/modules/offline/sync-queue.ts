@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getStoredFacilityId } from "@/features/preauth/services/preauthFacility.service";
 import { putManyOffline, putOffline, type OfflineEntity } from "./offline-store";
-import { assertDatabaseCapabilityAvailable, isDatabaseCapabilityAvailable, isRowInSelectedFacilityScope } from "@/config/databaseTableCapabilities";
+import { assertDatabaseCapabilityAvailable, assertDirectTableMutationAllowed, isDatabaseCapabilityAvailable, isRowInSelectedFacilityScope } from "@/config/databaseTableCapabilities";
 
 export type SyncOperationType = "insert" | "update" | "delete" | "rpc";
 export type SyncOperationStatus = "pending" | "failed" | "blocked";
@@ -181,6 +181,7 @@ function withBaseVersion<T extends { eq: (column: string, value: string | number
 }
 
 async function applyOperation(operation: SyncOperation): Promise<void> {
+  if (operation.type !== "rpc") assertDirectTableMutationAllowed(operation.table);
   assertDatabaseCapabilityAvailable(operation.type === "rpc" ? operation.rpcName ?? "" : operation.table);
   if (operation.type === "rpc") {
     if (!operation.rpcName) throw new Error(`Sync operation ${operation.id} has no RPC name.`);
