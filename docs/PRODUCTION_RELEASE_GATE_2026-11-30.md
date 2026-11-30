@@ -3,7 +3,7 @@
 **Evidence snapshot:** 2026-11-30 10:15 UTC  
 **Repository:** `kingpumpski/careflow-hub`  
 **Production Supabase project:** `jajfdgknctzqypdtvmxo`  
-**Repository main at inspection:** `d7c749f9f293f2eb9ae8d86965c479416e568ea0`
+**Repository main after the application safety-gate merge:** `4ae066418c98aa514079d8328a0c72f44f16480f`
 
 This is a read-only release assessment. It does not authorize or perform production DDL, migration repair, data writes, grants, Auth changes, Edge Function deployment, or feature-flag enablement.
 
@@ -51,6 +51,10 @@ The current read-only catalog inspection reconfirmed the absence of:
 
 The live `claims_settlement_periods` table still lacks `approved_gross_amount` and `actual_receipt_date`.
 
+## Application release gates tightened in PR #149 (merged)
+
+PR #149 was merged after CI, CareFlow Quality Gate, Dependency Security Audit, and Disposable PostgreSQL Migration Tests all passed. Merge commit: `4ae066418c98aa514079d8328a0c72f44f16480f`.
+
 ## Application release gates tightened in this tranche
 
 - `VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED` is explicitly pinned to `false` in the GitHub Pages build workflow.
@@ -84,7 +88,7 @@ Before enabling facility-specific letterhead saving:
 
 ## Deployment safety
 
-The production Supabase workflow is manual and requires explicit migration-ledger, restore-test, and production-deploy inputs plus the protected production database environment. Do not dispatch it while the evidence above is unresolved. The workflow's backup/restore job is a release prerequisite; it is not permission to resume backup feature development.
+The production Supabase workflow is manual and requires explicit migration-ledger, restore-test, and production-deploy inputs plus the protected production database environment. The follow-up workflow hardening in PR #150 adds a preflight that validates all approvals, restricts dispatch to `main`, and checks the configured project reference before starting the backup job. Do not dispatch it while the evidence above is unresolved. The workflow's backup/restore job is a release prerequisite; it is not permission to resume backup feature development.
 
 - No production migrations, DDL, migration repair, data writes, grants, Auth settings, or Edge Function deployments were performed during this assessment.
 - No production records were created or changed.
