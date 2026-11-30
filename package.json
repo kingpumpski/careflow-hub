@@ -15,7 +15,9 @@
     "verify:migrations": "node scripts/check-migration-versions.mjs",
     "test:backup": "node --test scripts/tests/backup-restore.test.mjs",
     "audit:migrations": "node scripts/audit-migration-reconciliation.mjs",
-    "test:migration-audit": "node --test scripts/tests/migration-audit.test.mjs"
+    "test:migration-audit": "node --test scripts/tests/migration-audit.test.mjs",
+    "audit:migration-statements": "node scripts/audit-migration-statements.mjs",
+    "test:migration-statement-audit": "node --test scripts/tests/migration-statement-audit.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
