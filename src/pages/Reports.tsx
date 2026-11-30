@@ -49,6 +49,10 @@ export default function Reports() {
   const { can } = usePermissions();
   const missingReportPermissions = (REPORT_SOURCE_PERMISSIONS[activeReport] || []).filter((permission) => !can(permission));
   const reportSourceAccessMissing = missingReportPermissions.length > 0;
+  // Never consume the legacy view for official receivable/aging figures: it
+  // deducts advice/provisional WHT and has no certificate-receipt fields.
+  const certificateOutstandingUnavailable = !databaseCapabilities.withholdingTaxCertificateReceipts
+    && ["balance", "receivables", "aging"].includes(activeReport);
 
   const { data: claims } = useSupabaseQuery("claims", { enabled: can("claims.read") });
   const canReadAudit = can("audit.read");
@@ -56,7 +60,7 @@ export default function Reports() {
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: can("claims.read") || can("payments.read") });
   const { data: payments } = useSupabaseQuery("payments", { enabled: can("payments.read") });
   const { data: withholdingTax, error: withholdingTaxError } = useSupabaseQuery("withholding_tax", { enabled: can("ledger.read") || can("reports.read"), missingSchemaBehavior: "error" });
-  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: can("claims.read") && can("payments.read"), missingSchemaBehavior: "error" });
+  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: can("claims.read") && can("payments.read") && databaseCapabilities.withholdingTaxCertificateReceipts, missingSchemaBehavior: "error" });
   const { data: settlementPeriods, error: settlementPeriodsError } = useSupabaseQuery("claims_settlement_periods", { enabled: (activeReport === "settlement" || activeReport === "operations") && can("payments.read"), missingSchemaBehavior: "error" });
   const { data: auditLogs, error: auditLogsError } = useSupabaseQuery("audit_logs", { enabled: activeReport === "operations" && canReadAudit, orderBy: "changed_at", limit: 1000, missingSchemaBehavior: "error" });
   const { data: profiles } = useSupabaseQuery("profiles", { select: "id,full_name", enabled: activeReport === "operations" && canReadAudit });
@@ -301,7 +305,7 @@ export default function Reports() {
     : null;
 
   const handlePrint = (title: string) => {
-    if (reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
+    if (reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
     const source = document.getElementById("report-content");
     if (!source) return;
     const printable = source.cloneNode(true) as HTMLElement;
@@ -341,7 +345,7 @@ export default function Reports() {
   };
 
   const handleExportPDF = async () => {
-    if (reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
+    if (reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
     const reportName = activeReport === "balance" ? "Account Balance" : activeReport === "income" ? "Income Statement" : activeReport === "receivables" ? "Outstanding Receivables" : activeReport === "tax" ? "Tax Liability" : activeReport === "receipts" ? "Cash Receipts by Month" : activeReport === "settlement" ? "Settlement Reconciliation" : activeReport === "operations" ? "Operational Performance" : "Claim Aging";
     const title = `${periodLabel} — ${reportName}`;
     let data: (string | number)[][] = [];
@@ -425,7 +429,7 @@ export default function Reports() {
   };
 
   const handleExportExcel = () => {
-    if (reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
+    if (reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)) return;
     const reportName = activeReport === "balance" ? "Account Balance" : activeReport === "income" ? "Income Statement" : activeReport === "receivables" ? "Outstanding Receivables" : activeReport === "tax" ? "Tax Liability" : activeReport === "receipts" ? "Cash Receipts by Month" : activeReport === "settlement" ? "Settlement Reconciliation" : activeReport === "operations" ? "Operational Performance" : "Claim Aging";
     let rows: Record<string, string | number | null>[] = [];
     if (activeReport === "income") {
@@ -505,9 +509,9 @@ export default function Reports() {
       <div className="page-header flex items-start justify-between">
         <div><h1 className="page-title flex items-center gap-2"><BarChart3 className="w-6 h-6 text-primary" />Financial &amp; Operational Reports</h1><p className="page-description">Generate financial statements, claims-cycle reconciliations and operational performance reports</p></div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => handlePrint(periodLabel)} disabled={reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; printing is disabled to prevent incomplete financial figures." : undefined}><Printer className="w-4 h-4" />Print</Button>
-          <Button variant="outline" size="sm" className="gap-2" onClick={handleExportPDF} disabled={reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={reportSourceAccessMissing ? "Additional source permissions are required before this report can be exported." : settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; PDF export is disabled." : undefined}><Download className="w-4 h-4" />PDF</Button>
-          <Button variant="outline" size="sm" className="gap-2" onClick={handleExportExcel} disabled={reportSourceAccessMissing || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={reportSourceAccessMissing ? "Additional source permissions are required before this report can be exported." : settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; Excel export is disabled." : undefined}><Download className="w-4 h-4" />Excel</Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => handlePrint(periodLabel)} disabled={reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={certificateOutstandingUnavailable ? "Certificate-backed outstanding view is not yet released." : settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; printing is disabled to prevent incomplete financial figures." : undefined}><Printer className="w-4 h-4" />Print</Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={handleExportPDF} disabled={reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={reportSourceAccessMissing ? "Additional source permissions are required before this report can be exported." : certificateOutstandingUnavailable ? "Certificate-backed outstanding view is not yet released." : settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; PDF export is disabled." : undefined}><Download className="w-4 h-4" />PDF</Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={handleExportExcel} disabled={reportSourceAccessMissing || certificateOutstandingUnavailable || settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable)} title={reportSourceAccessMissing ? "Additional source permissions are required before this report can be exported." : certificateOutstandingUnavailable ? "Certificate-backed outstanding view is not yet released." : settlementReportUnavailable || (activeReport === "settlement" && settlementCycleReportUnavailable) ? "The selected report source is unavailable; Excel export is disabled." : undefined}><Download className="w-4 h-4" />Excel</Button>
         </div>
       </div>
 
@@ -544,6 +548,11 @@ export default function Reports() {
             <h2 className="font-semibold text-destructive">Report data access is incomplete</h2>
             <p className="mt-1 text-muted-foreground">This report requires additional source permissions. No claims or financial rows are exposed by weakening database security, and exports are disabled until access is granted.</p>
             <p className="mt-2 font-medium">Required permissions: {missingReportPermissions.join(", ")}</p>
+          </div>
+        ) : certificateOutstandingUnavailable ? (
+          <div role="alert" className="mt-4 rounded-md border border-warning/30 bg-warning/5 p-4 text-sm text-warning">
+            <h2 className="font-semibold">Certificate-backed receivables are not yet available</h2>
+            <p className="mt-1">The production outstanding view still subtracts WHT without requiring a received tax certificate. No balance or aging figures are shown until the corrected database view and receipt schema are released and verified.</p>
           </div>
         ) : (
           <div id="report-content" className="mt-4">
