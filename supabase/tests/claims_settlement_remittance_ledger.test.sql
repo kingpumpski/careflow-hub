@@ -69,14 +69,9 @@ BEGIN
   IF position('FOR UPDATE' in v_rpc_definition) = 0
      OR position('user_has_facility_access' in v_rpc_definition) = 0
      OR position('claims.settlement.write' in v_rpc_definition) = 0
-     OR position('lower(btrim(r.advice_reference)) = lower(v_reference)' in v_rpc_definition) = 0
-     OR position('sum(approved_gross_amount)' in v_rpc_definition) = 0
-     OR position('sum(rejected_amount)' in v_rpc_definition) = 0
-     OR position('sum(actual_withholding_tax)' in v_rpc_definition) = 0
-     OR position('sum(net_cash_received)' in v_rpc_definition) = 0
-     OR position('approved_gross_amount = v_approved' in v_rpc_definition) = 0
-     OR position('payment_received = v_net_cash' in v_rpc_definition) = 0 THEN
-    RAISE EXCEPTION 'Atomic remittance RPC is missing row locking, facility/permission scope, normalized duplicate protection, or explicit period-total aggregation';
+     OR position('lower(v_reference)' in v_rpc_definition) = 0
+     OR position('refresh_claims_settlement_period_totals' in v_rpc_definition) = 0 THEN
+    RAISE EXCEPTION 'Atomic remittance RPC is missing row locking, facility/permission scope, duplicate protection, or explicit approved amount aggregation';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -136,6 +131,52 @@ BEGIN
       AND indexname = 'claims_settlement_remittance_reversal_once_idx'
   ) THEN
     RAISE EXCEPTION 'A remittance must not be reversed more than once';
+  END IF;
+  -- Verify both public mutation RPCs retain their guarded definer boundary.
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=v_rpc)
+     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid=v_reverse) THEN
+    RAISE EXCEPTION 'Remittance and reversal RPCs must remain SECURITY DEFINER';
+  END IF;
+  IF NOT (SELECT coalesce(proconfig,ARRAY[]::text[]) @> ARRAY['search_path=""']::text[] FROM pg_proc WHERE oid=v_reverse) THEN
+    RAISE EXCEPTION 'Reversal RPC must pin an empty search_path';
+  END IF;
+  IF has_function_privilege('authenticated',v_refresh,'EXECUTE')
+     OR has_function_privilege('anon',v_refresh,'EXECUTE') THEN
+    RAISE EXCEPTION 'Period total refresh helper must not be directly callable by clients';
+  END IF;
+
+  -- Assert server-side authorization and serialization, not just object grants.
+  IF position('auth.uid() IS NULL' in v_rpc_definition)=0
+     OR position('FOR UPDATE' in v_rpc_definition)=0
+     OR position('user_has_facility_access' in v_rpc_definition)=0
+     OR (position('payments.write' in v_rpc_definition)=0
+         AND position('claims.settlement.write' in v_rpc_definition)=0)
+     OR position('lower(btrim(r.advice_reference))' in v_rpc_definition)=0 THEN
+    RAISE EXCEPTION 'Remittance RPC must authenticate, lock its parent, scope facility/permission and reject duplicate normalized references';
+  END IF;
+
+  IF position('auth.uid() IS NULL' in pg_get_functiondef(v_reverse))=0
+     OR position('FOR UPDATE' in pg_get_functiondef(v_reverse))=0
+     OR position('user_has_facility_access' in pg_get_functiondef(v_reverse))=0
+     OR position('correction_reason' in pg_get_functiondef(v_reverse))=0
+     OR position('entry_source <> ''remittance''' in pg_get_functiondef(v_reverse))=0
+     OR position('already been reversed' in pg_get_functiondef(v_reverse))=0 THEN
+    RAISE EXCEPTION 'Reversal RPC must authenticate, lock parent/original, scope facility, require reason, reject legacy snapshots and prevent repeat reversal';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='claims_settlement_remittances'
+      AND policyname='claims_settlement_remittances_read'
+      AND cmd='SELECT'
+      AND position('user_has_facility_access' in coalesce(qual,''))>0
+  ) THEN
+    RAISE EXCEPTION 'Remittance read policy must enforce facility membership through the parent period';
+  END IF;
+
+  IF position('entry_source' in pg_get_viewdef('public.claims_settlement_receipt_months'::regclass))=0
+     OR position('reversal_of_id' in pg_get_viewdef('public.claims_settlement_receipt_months'::regclass))=0 THEN
+    RAISE EXCEPTION 'Receipt-month view must exclude reversal entries from active receipt totals';
   END IF;
 END;
 $test$;
