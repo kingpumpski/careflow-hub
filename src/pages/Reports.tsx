@@ -265,8 +265,10 @@ export default function Reports() {
 
   const taxLiabilityData = useMemo(() => {
     const filteredLedger = filterByPeriod((ledger || []).filter((entry) => selectedCompanyId === "all" || entry.insurance_company_id === selectedCompanyId), "claim_year", "claim_month");
-    return calculateWhtReportSummary(sortedReport, filteredLedger, selectedCompanyId);
-  }, [ledger, sortedReport, selectedCompanyId, filterByPeriod]);
+    // Summary totals are order-independent; use the already available source
+    // rows rather than the display-sorted rows declared later in this render.
+    return calculateWhtReportSummary(reportData, filteredLedger, selectedCompanyId);
+  }, [ledger, reportData, selectedCompanyId, filterByPeriod]);
 
   // Aging uses the same authoritative outstanding-period view as the balance
   // report, so approved gross and actual-vs-provisional WHT stay consistent.
