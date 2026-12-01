@@ -76,6 +76,9 @@ DECLARE
   v_tax numeric;
   v_count integer;
   v_rejected boolean := false;
+  v_period uuid;
+  v_receipt uuid;
+  v_balance numeric;
 BEGIN
   v_first := public.submit_monthly_claim_atomic(
     current_setting('test.monthly_wht_insurer')::uuid,
@@ -169,6 +172,62 @@ BEGIN
        )
   ) THEN
     RAISE EXCEPTION 'New monthly submission created a provisional WHT expense/payable journal';
+  END IF;
+
+  SELECT settlement_period_id INTO v_period
+    FROM public.monthly_claim_submissions
+   WHERE claim_id=v_claim;
+
+  -- Continue the new submission through advice and certificate receipt. The
+  -- advice-confirmed WHT remains outstanding until the certificate is received.
+  PERFORM public.record_claims_settlement_remittance(
+    v_period,'MONTHLY-WHT-ADVICE-001','2026-04-02','2026-04-03',
+    900.00,100.00,67.50,832.50
+  );
+
+  SELECT outstanding_amount INTO v_balance
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
+     AND period_year=2026 AND period_month=3;
+  IF v_balance <> 67.50 THEN
+    RAISE EXCEPTION 'Advice-only WHT must remain outstanding before certificate; got %',v_balance;
+  END IF;
+
+  v_receipt := public.record_withholding_tax_receipt(
+    v_period,'MONTHLY-WHT-CERT-001','2026-04-02','2026-04-10',
+    67.50,'Full certificate for newly submitted claim'
+  );
+  IF v_receipt IS NULL THEN
+    RAISE EXCEPTION 'Certificate receipt was not recorded for the new monthly submission';
+  END IF;
+
+  SELECT outstanding_amount INTO v_balance
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
+     AND period_year=2026 AND period_month=3;
+  IF v_balance <> 0 THEN
+    RAISE EXCEPTION 'Certificate-backed WHT should clear the remaining WHT balance; got %',v_balance;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_entries
+     WHERE facility_id=current_setting('test.monthly_wht_facility')::uuid
+       AND entry_type='withholding_tax_provisional_reversal'
+       AND reference='WHT-PROVISIONAL-REVERSAL:'||v_period::text
+  ) THEN
+    RAISE EXCEPTION 'New estimate-only submission must not create a legacy provisional-journal reversal';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.ledger_entries
+     WHERE facility_id=current_setting('test.monthly_wht_facility')::uuid
+       AND insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
+       AND entry_type='withholding_tax_receipt'
+       AND account_debit='Withholding Tax Receivable'
+       AND account_credit='Accounts Receivable'
+       AND amount=67.50
+  ) THEN
+    RAISE EXCEPTION 'Received certificate did not create the recognized WHT tax-credit journal';
   END IF;
 END
 $submit$;
