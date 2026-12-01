@@ -148,12 +148,25 @@ describe("certificate-backed schedule source readiness", () => {
   });
 
   it("accepts a complete certificate-backed row including zero certificate credits", async () => {
-    const { hasCompleteCertificateBackedScheduleSource } = await import("./claimsReportCalculations");
-    expect(hasCompleteCertificateBackedScheduleSource([{
+    const { hasCompleteCertificateBackedScheduleSource, calculateCertificateBackedOutstanding } = await import("./claimsReportCalculations");
+    const rows = [{
       approved_gross_amount: 900,
       certified_withholding_tax_amount: 0,
       certificate_entry_count: 0,
       outstanding_amount: 300,
-    }])).toBe(true);
+    }];
+    expect(hasCompleteCertificateBackedScheduleSource(rows)).toBe(true);
+    expect(calculateCertificateBackedOutstanding(rows)).toBe(300);
+  });
+
+  it("sums only complete certificate-backed rows and rejects malformed amounts", async () => {
+    const { calculateCertificateBackedOutstanding } = await import("./claimsReportCalculations");
+    expect(calculateCertificateBackedOutstanding([
+      { approved_gross_amount: 900, certified_withholding_tax_amount: 0, certificate_entry_count: 0, outstanding_amount: 300 },
+      { approved_gross_amount: 500, certified_withholding_tax_amount: 20, certificate_entry_count: 1, outstanding_amount: 180 },
+    ])).toBe(480);
+    expect(calculateCertificateBackedOutstanding([
+      { approved_gross_amount: "unknown", certified_withholding_tax_amount: 0, certificate_entry_count: 0, outstanding_amount: 300 },
+    ])).toBeNull();
   });
 });

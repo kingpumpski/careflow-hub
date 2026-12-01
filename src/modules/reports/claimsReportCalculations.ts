@@ -112,12 +112,23 @@ export interface CertificateBackedScheduleSourceRow {
 export function hasCompleteCertificateBackedScheduleSource(
   rows: readonly CertificateBackedScheduleSourceRow[],
 ): boolean {
+  const isFiniteNonNegative = (value: number | string | null | undefined) =>
+    value != null && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
   return rows.length > 0 && rows.every((row) =>
-    row.approved_gross_amount != null
+    isFiniteNonNegative(row.approved_gross_amount)
     && "certified_withholding_tax_amount" in row
-    && row.certified_withholding_tax_amount != null
+    && isFiniteNonNegative(row.certified_withholding_tax_amount)
     && "certificate_entry_count" in row
     && row.certificate_entry_count != null
-    && row.outstanding_amount != null
+    && Number.isInteger(Number(row.certificate_entry_count))
+    && Number(row.certificate_entry_count) >= 0
+    && isFiniteNonNegative(row.outstanding_amount)
   );
+}
+
+export function calculateCertificateBackedOutstanding(
+  rows: readonly CertificateBackedScheduleSourceRow[],
+): number | null {
+  if (!hasCompleteCertificateBackedScheduleSource(rows)) return null;
+  return rows.reduce((sum, row) => sum + Number(row.outstanding_amount), 0);
 }
