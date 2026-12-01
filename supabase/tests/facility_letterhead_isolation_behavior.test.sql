@@ -157,7 +157,7 @@ BEGIN
   IF NOT security_internal.current_user_has_permission('settings.manage') THEN
     RAISE EXCEPTION 'Storage fixture lacks settings.manage permission for Facility A';
   END IF;
-  IF storage.foldername(v_facility_a || '/company-logo-owned.png')[1] IS DISTINCT FROM v_facility_a THEN
+  IF (storage.foldername(v_facility_a || '/company-logo-owned.png'))[1] IS DISTINCT FROM v_facility_a THEN
     RAISE EXCEPTION 'Storage folder parser did not return the expected facility folder: %',
       storage.foldername(v_facility_a || '/company-logo-owned.png');
   END IF;
