@@ -304,6 +304,108 @@ BEGIN
 END
 $certificate$;
 
+-- Full certificate correction is append-only, restores AR and permits a replacement
+-- certificate under a new reference. The original receipt/journal remain immutable.
+DO $correction$
+DECLARE
+  v_period uuid := current_setting('test.wht_period_a2')::uuid;
+  v_receipt uuid;
+  v_correction uuid;
+  v_original_journal uuid;
+  v_correction_journal uuid;
+  v_remittance uuid;
+  v_outstanding numeric;
+  v_certified numeric;
+  v_debit text;
+  v_credit text;
+  v_entry_type text;
+  v_rejected boolean;
+BEGIN
+  v_receipt := public.record_withholding_tax_receipt(
+    v_period,'CERT-CORRECT-001','2026-03-01','2026-03-12',10.00,'Certificate submitted in error'
+  );
+  SELECT journal_entry_id INTO v_original_journal
+    FROM public.withholding_tax_receipts WHERE id=v_receipt;
+
+  SELECT outstanding_amount,certified_withholding_tax_amount
+    INTO v_outstanding,v_certified
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=2;
+  IF v_outstanding <> 50.00 OR v_certified <> 10.00 THEN
+    RAISE EXCEPTION 'Original certificate should reduce the receivable by 10; found outstanding %, certified %',v_outstanding,v_certified;
+  END IF;
+
+  v_correction := public.correct_withholding_tax_receipt(v_receipt,'The insurer confirmed this certificate was issued against the wrong tax period.');
+  SELECT journal_entry_id INTO v_correction_journal
+    FROM public.withholding_tax_receipt_corrections WHERE id=v_correction;
+  SELECT account_debit,account_credit,entry_type
+    INTO v_debit,v_credit,v_entry_type
+    FROM public.ledger_entries WHERE id=v_correction_journal;
+  IF v_debit <> 'Accounts Receivable'
+     OR v_credit <> 'Withholding Tax Receivable'
+     OR v_entry_type <> 'withholding_tax_receipt_correction' THEN
+    RAISE EXCEPTION 'Correction must restore AR with Dr Accounts Receivable / Cr Withholding Tax Receivable';
+  END IF;
+
+  SELECT outstanding_amount,certified_withholding_tax_amount
+    INTO v_outstanding,v_certified
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=2;
+  IF v_outstanding <> 60.00 OR v_certified <> 0 THEN
+    RAISE EXCEPTION 'Full correction must restore the receivable; found outstanding %, certified %',v_outstanding,v_certified;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.withholding_tax_receipts
+     WHERE id=v_receipt AND journal_entry_id=v_original_journal AND tax_amount=10.00
+       AND certificate_reference='CERT-CORRECT-001'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.ledger_entries
+     WHERE id=v_original_journal AND entry_type='withholding_tax_receipt' AND amount=10.00
+  ) THEN
+    RAISE EXCEPTION 'Original certificate evidence or its journal was modified or removed';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    PERFORM public.correct_withholding_tax_receipt(v_receipt,'Attempt duplicate correction');
+  EXCEPTION WHEN unique_violation THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'A certificate must not be corrected more than once';
+  END IF;
+
+  SELECT id INTO v_remittance
+    FROM public.claims_settlement_remittances
+   WHERE settlement_period_id=v_period AND entry_source='remittance'
+   ORDER BY created_at DESC LIMIT 1;
+  v_rejected := false;
+  BEGIN
+    PERFORM public.reverse_claims_settlement_remittance(v_remittance,'Attempt advice reversal after certificate correction');
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Advice reversal must remain blocked after a certificate correction';
+  END IF;
+
+  PERFORM public.record_withholding_tax_receipt(
+    v_period,'CERT-CORRECT-REPLACEMENT-001','2026-03-02','2026-03-13',10.00,'Replacement certificate'
+  );
+  SELECT outstanding_amount,certified_withholding_tax_amount
+    INTO v_outstanding,v_certified
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=2;
+  IF v_outstanding <> 50.00 OR v_certified <> 10.00 THEN
+    RAISE EXCEPTION 'Replacement certificate under a new reference must reduce AR once; found outstanding %, certified %',v_outstanding,v_certified;
+  END IF;
+END
+$correction$;
+
 -- Facility B cannot read Facility A's receipt or record a receipt against its period.
 SELECT set_config('request.jwt.claim.sub',current_setting('test.wht_user_b'),true);
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.wht_user_b'),'role','authenticated')::text,true);
