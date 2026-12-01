@@ -261,12 +261,8 @@ export default function Reports() {
 
   const taxLiabilityData = useMemo(() => {
     const filteredLedger = filterByPeriod((ledger || []).filter((entry) => selectedCompanyId === "all" || entry.insurance_company_id === selectedCompanyId), "claim_year", "claim_month");
-    const whtPayable = filteredLedger.filter((e: any) => e.account_credit === "WHT Payable").reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-    const whtReversals = filteredLedger.filter((e: any) => e.account_debit === "WHT Payable").reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-    const taxCreditDebits = filteredLedger.filter((e) => e.account_debit === "Withholding Tax Receivable").reduce((s: number, e) => s + Number(e.amount || 0), 0);
-    const taxCreditCredits = filteredLedger.filter((e) => e.account_credit === "Withholding Tax Receivable").reduce((s: number, e) => s + Number(e.amount || 0), 0);
-    return { whtPayable, whtReversals, netLiability: whtPayable - whtReversals, taxCreditReceivable: taxCreditDebits - taxCreditCredits };
-  }, [ledger, selectedCompanyId, filterByPeriod]);
+    return calculateWhtReportSummary(sortedReport, filteredLedger, selectedCompanyId);
+  }, [ledger, sortedReport, selectedCompanyId, filterByPeriod]);
 
   // Aging uses the same authoritative outstanding-period view as the balance
   // report, so approved gross and actual-vs-provisional WHT stay consistent.
@@ -368,10 +364,9 @@ export default function Reports() {
     } else if (activeReport === "tax") {
       columns = ["Company / Summary", "WHT Basis", "Tax Base (GHS)", "WHT Rate", "Provisional WHT (GHS)", "Actual WHT (GHS)", "WHT Credit Received (GHS)"];
       data = [
-        ["WHT Payable", "—", "—", "—", "—", "—", taxLiabilityData.whtPayable],
-        ["WHT Reversals", "—", "—", "—", "—", "—", taxLiabilityData.whtReversals],
-        ["Net Tax Liability", "—", "—", "—", "—", "—", taxLiabilityData.netLiability],
-        ["WHT Tax Credit Receivable", "Certificate-backed asset", "—", "—", "—", "—", taxLiabilityData.taxCreditReceivable],
+        ["Provisional WHT Estimate (memo only)", "Submitted claims estimate", "—", "—", taxLiabilityData.provisionalEstimate, "—", "—"],
+        ["Advice-confirmed WHT (certificate pending)", "Insurer payment advice", "—", "—", "—", taxLiabilityData.adviceConfirmedPendingCertificate, "—"],
+        ["WHT Tax Credit Receivable", "Received certificate-backed asset", "—", "—", "—", "—", taxLiabilityData.taxCreditReceivable],
         ...sortedReport.filter((row) => row.provisionalTax > 0 || row.actualTax > 0).map((row) => [
           row.company,
           row.taxBasisLabel,
@@ -446,10 +441,9 @@ export default function Reports() {
       rows.push({ "Company": "Grand Total", "Net Claim": grandNet, "Paid": grandPaid, "WHT Credit Received": grandTax, "Outstanding": grandOutstanding, "Collected %": grandNet > 0 ? Number((((grandPaid + grandTax) / grandNet) * 100).toFixed(1)) : null });
     } else if (activeReport === "tax") {
       rows = [
-        { "Company / Summary": "WHT Payable", "WHT Basis": "—", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.whtPayable },
-        { "Company / Summary": "WHT Reversals", "WHT Basis": "—", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.whtReversals },
-        { "Company / Summary": "Net Tax Liability", "WHT Basis": "—", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.netLiability },
-        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
+        { "Company / Summary": "Provisional WHT Estimate (memo only)", "WHT Basis": "Submitted claims estimate", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": taxLiabilityData.provisionalEstimate, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "Advice-confirmed WHT (certificate pending)", "WHT Basis": "Insurer payment advice", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": taxLiabilityData.adviceConfirmedPendingCertificate, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Received certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
         ...sortedReport.filter((row) => row.tax > 0).map((row) => ({
           "Company / Summary": row.company,
           "WHT Basis": row.taxBasisLabel,
@@ -654,12 +648,12 @@ export default function Reports() {
           <TabsContent value="tax">
             <div className="stat-card">
               <h3 className="font-heading font-semibold mb-4">{periodLabel} — Tax Liability Report</h3>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
-                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading text-warning">GH¢ {taxLiabilityData.whtPayable.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">WHT Payable</p></div>
-                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading text-success">GH¢ {taxLiabilityData.whtReversals.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">WHT Reversals</p></div>
-                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading">GH¢ {taxLiabilityData.netLiability.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">Net Tax Liability</p></div>
-                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading text-primary">GH¢ {taxLiabilityData.taxCreditReceivable.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">WHT Tax Credit Receivable</p></div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading">GH¢ {taxLiabilityData.provisionalEstimate.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">Provisional WHT Estimate · Memo only</p></div>
+                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading text-warning">GH¢ {taxLiabilityData.adviceConfirmedPendingCertificate.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">Advice-confirmed · Certificate pending</p></div>
+                <div className="stat-card text-center"><p className="text-2xl font-bold font-heading text-primary">GH¢ {taxLiabilityData.taxCreditReceivable.toLocaleString()}</p><p className="text-xs text-muted-foreground mt-1">Certificate-backed WHT Tax Credit</p></div>
               </div>
+              <p className="text-xs text-muted-foreground mb-4">Provisional estimates and advice-only WHT are shown for reconciliation. Neither is treated as a tax liability or a receivable credit here; only recorded tax certificates create WHT tax-credit assets.</p>
               <table className="data-table">
                 <thead><tr><th>Company</th><th>WHT Basis</th><th>Tax Base (GHS)</th><th>WHT Rate</th><th>Provisional WHT (GHS)</th><th>Actual WHT (GHS)</th><th>WHT Credit Received (GHS)</th></tr></thead>
                 <tbody>
