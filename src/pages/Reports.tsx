@@ -69,7 +69,7 @@ export default function Reports() {
     || !Array.isArray(outstandingPeriods)
     || outstandingPeriods.length === 0
   ) && ["balance", "receivables", "aging"].includes(activeReport);
-  const { data: settlementPeriods, error: settlementPeriodsError } = useSupabaseQuery("claims_settlement_periods", { enabled: (activeReport === "settlement" || activeReport === "operations") && can("payments.read"), missingSchemaBehavior: "error" });
+  const { data: settlementPeriods, error: settlementPeriodsError } = useSupabaseQuery("claims_settlement_periods", { enabled: (activeReport === "settlement" || activeReport === "operations" || activeReport === "tax") && can("payments.read"), missingSchemaBehavior: "error" });
   const { data: auditLogs, error: auditLogsError } = useSupabaseQuery("audit_logs", { enabled: activeReport === "operations" && canReadAudit, orderBy: "changed_at", limit: 1000, missingSchemaBehavior: "error" });
   const { data: profiles } = useSupabaseQuery("profiles", { select: "id,full_name", enabled: activeReport === "operations" && canReadAudit });
   const { data: ledger } = useSupabaseQuery("ledger_entries", { enabled: can("ledger.read") });
@@ -206,6 +206,17 @@ export default function Reports() {
       const approvalVariance = authoritative.length > 0 && approvalVarianceRows.length === authoritative.length
         ? approvalVarianceRows.reduce((sum, period) => sum + Number(period.approval_variance || 0), 0)
         : null;
+      const insurerSettlementRows = settlementCycleRows.filter((row) => row.insuranceCompanyId === ins.id);
+      const settlementApprovedGrossRows = insurerSettlementRows.filter((row) => row.approvedGross !== null);
+      const expectedWhtRows = insurerSettlementRows.filter((row) => row.expectedActualWht !== null);
+      const expectedActualWht = settlementApprovedGrossRows.length > 0 && expectedWhtRows.length === settlementApprovedGrossRows.length
+        ? expectedWhtRows.reduce((sum, row) => sum + Number(row.expectedActualWht || 0), 0)
+        : null;
+      const actualWhtRows = insurerSettlementRows.filter((row) => row.actualWht !== null);
+      const varianceRows = insurerSettlementRows.filter((row) => row.actualWhtVariance !== null);
+      const actualWhtVariance = actualWhtRows.length > 0 && varianceRows.length === actualWhtRows.length
+        ? varianceRows.reduce((sum, row) => sum + Number(row.actualWhtVariance || 0), 0)
+        : null;
       const netClaim = authoritative.length
         ? authoritative.reduce((sum, period) => sum + Number(period.net_claim_amount || 0), 0)
         : fallbackClaimTotals.netClaim;
@@ -246,10 +257,10 @@ export default function Reports() {
         hasProvisionalApplied,
         hasTaxData,
       });
-      return { id: ins.id, company: ins.company_name, submitted, rejected, netClaim, paid, tax, provisionalTax, actualTax, approvedGross, approvalVariance, outstanding, ...taxBasis, color: ins.color };
+      return { id: ins.id, company: ins.company_name, submitted, rejected, netClaim, paid, tax, provisionalTax, actualTax, expectedActualWht, actualWhtVariance, approvedGross, approvalVariance, outstanding, ...taxBasis, color: ins.color };
     }).filter((row) => row.submitted > 0 || row.paid > 0 || row.rejected > 0 || row.netClaim > 0 || row.outstanding > 0)
       .filter((row) => selectedCompanyId === "all" || row.id === selectedCompanyId);
-  }, [claims, insurers, payments, withholdingTax, outstandingPeriods, selectedCompanyId, filterByPeriod]);
+  }, [claims, insurers, payments, withholdingTax, outstandingPeriods, settlementCycleRows, selectedCompanyId, filterByPeriod]);
 
   // Ledger-based reports
   const incomeData = useMemo(() => {
@@ -368,18 +379,20 @@ export default function Reports() {
       data = receivables.map((row) => [row.company, row.netClaim, row.paid, row.tax, row.outstanding, row.netClaim > 0 ? `${(((row.paid + row.tax) / row.netClaim) * 100).toFixed(1)}%` : "—"]);
       data.push(["Grand Total", grandNet, grandPaid, grandTax, grandOutstanding, grandNet > 0 ? `${(((grandPaid + grandTax) / grandNet) * 100).toFixed(1)}%` : "—"]);
     } else if (activeReport === "tax") {
-      columns = ["Company / Summary", "WHT Basis", "Tax Base (GHS)", "WHT Rate", "Provisional WHT (GHS)", "Actual WHT (GHS)", "WHT Credit Received (GHS)"];
+      columns = ["Company / Summary", "WHT Basis", "Tax Base (GHS)", "WHT Rate", "Provisional WHT (GHS)", "Expected WHT (GHS)", "Actual WHT (GHS)", "Actual − Expected (GHS)", "WHT Credit Received (GHS)"];
       data = [
-        ["Provisional WHT Estimate (memo only)", "Submitted claims estimate", "—", "—", taxLiabilityData.provisionalEstimate, "—", "—"],
-        ["Advice-confirmed WHT (certificate pending)", "Insurer payment advice", "—", "—", "—", taxLiabilityData.adviceConfirmedPendingCertificate, "—"],
-        ["WHT Tax Credit Receivable", "Received certificate-backed asset", "—", "—", "—", "—", taxLiabilityData.taxCreditReceivable],
-        ...sortedReport.filter((row) => row.provisionalTax > 0 || row.actualTax > 0).map((row) => [
+        ["Provisional WHT Estimate (memo only)", "Submitted claims estimate", "—", "—", taxLiabilityData.provisionalEstimate, "—", "—", "—", "—"],
+        ["Advice-confirmed WHT (certificate pending)", "Insurer payment advice", "—", "—", "—", "—", taxLiabilityData.adviceConfirmedPendingCertificate, "—", "—"],
+        ["WHT Tax Credit Receivable", "Received certificate-backed asset", "—", "—", "—", "—", "—", "—", taxLiabilityData.taxCreditReceivable],
+        ...sortedReport.filter((row) => row.provisionalTax > 0 || row.actualTax > 0 || row.tax > 0).map((row) => [
           row.company,
           row.taxBasisLabel,
           row.taxBasisAmount ?? "—",
           row.taxRate == null ? "—" : `${(row.taxRate * 100).toFixed(2)}%`,
           row.provisionalTax,
+          row.expectedActualWht ?? "—",
           row.actualTax,
+          row.actualWhtVariance ?? "—",
           row.tax,
         ]),
       ];
@@ -447,16 +460,18 @@ export default function Reports() {
       rows.push({ "Company": "Grand Total", "Net Claim": grandNet, "Paid": grandPaid, "WHT Credit Received": grandTax, "Outstanding": grandOutstanding, "Collected %": grandNet > 0 ? Number((((grandPaid + grandTax) / grandNet) * 100).toFixed(1)) : null });
     } else if (activeReport === "tax") {
       rows = [
-        { "Company / Summary": "Provisional WHT Estimate (memo only)", "WHT Basis": "Submitted claims estimate", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": taxLiabilityData.provisionalEstimate, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": null },
-        { "Company / Summary": "Advice-confirmed WHT (certificate pending)", "WHT Basis": "Insurer payment advice", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": taxLiabilityData.adviceConfirmedPendingCertificate, "WHT Credit Received (GHS)": null },
-        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Received certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
-        ...sortedReport.filter((row) => row.tax > 0).map((row) => ({
+        { "Company / Summary": "Provisional WHT Estimate (memo only)", "WHT Basis": "Submitted claims estimate", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": taxLiabilityData.provisionalEstimate, "Expected WHT (GHS)": null, "Actual WHT (GHS)": null, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "Advice-confirmed WHT (certificate pending)", "WHT Basis": "Insurer payment advice", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Expected WHT (GHS)": null, "Actual WHT (GHS)": taxLiabilityData.adviceConfirmedPendingCertificate, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Received certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Expected WHT (GHS)": null, "Actual WHT (GHS)": null, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
+        ...sortedReport.filter((row) => row.provisionalTax > 0 || row.actualTax > 0 || row.tax > 0).map((row) => ({
           "Company / Summary": row.company,
           "WHT Basis": row.taxBasisLabel,
           "Tax Base (GHS)": row.taxBasisAmount,
           "WHT Rate": row.taxRate == null ? "—" : `${(row.taxRate * 100).toFixed(2)}%`,
           "Provisional WHT (GHS)": row.provisionalTax,
+          "Expected WHT (GHS)": row.expectedActualWht,
           "Actual WHT (GHS)": row.actualTax,
+          "Actual − Expected (GHS)": row.actualWhtVariance,
           "WHT Credit Received (GHS)": row.tax,
         })),
       ];
@@ -661,24 +676,27 @@ export default function Reports() {
               </div>
               <p className="text-xs text-muted-foreground mb-4">Provisional estimates and advice-only WHT are shown for reconciliation. Neither is treated as a tax liability or a receivable credit here; only recorded tax certificates create WHT tax-credit assets.</p>
               <table className="data-table">
-                <thead><tr><th>Company</th><th>WHT Basis</th><th>Tax Base (GHS)</th><th>WHT Rate</th><th>Provisional WHT (GHS)</th><th>Actual WHT (GHS)</th><th>WHT Credit Received (GHS)</th></tr></thead>
+                <thead><tr><th>Company</th><th>WHT Basis</th><th>Tax Base (GHS)</th><th>WHT Rate</th><th>Provisional WHT (GHS)</th><th>Expected WHT (GHS)</th><th>Actual WHT (GHS)</th><th>Actual − Expected (GHS)</th><th>WHT Credit Received (GHS)</th></tr></thead>
                 <tbody>
-                  {settlementReportUnavailable && <tr><td colSpan={7} className="text-center text-muted-foreground py-6">Company-level WHT reconciliation is unavailable because the claims settlement source is missing.</td></tr>}
-                  {sortedReport.filter(r => r.tax > 0).map((r) => (
+                  {settlementPeriodsError && <tr><td colSpan={9} className="text-center text-muted-foreground py-4">Expected WHT and variance are unavailable because the settlement-period source could not be loaded.</td></tr>}
+                  {settlementReportUnavailable && <tr><td colSpan={9} className="text-center text-muted-foreground py-6">Company-level WHT reconciliation is unavailable because the claims settlement source is missing.</td></tr>}
+                  {sortedReport.filter(r => r.provisionalTax > 0 || r.actualTax > 0 || r.tax > 0).map((r) => (
                     <tr key={r.company} className="hover:bg-muted/50 transition-colors">
                       <td className="font-medium"><div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: r.color || "#3b82f6" }} />{r.company}</div></td>
                       <td>{r.taxBasisLabel}</td>
                       <td>{r.taxBasisAmount == null ? "—" : `GH¢ ${r.taxBasisAmount.toLocaleString()}`}</td>
                       <td>{r.taxRate == null ? "—" : `${(r.taxRate * 100).toFixed(2)}%`}</td>
                       <td>GH¢ {r.provisionalTax.toLocaleString()}</td>
+                      <td>{r.expectedActualWht == null ? "—" : `GH¢ ${r.expectedActualWht.toLocaleString()}`}</td>
                       <td>GH¢ {r.actualTax.toLocaleString()}</td>
+                      <td>{r.actualWhtVariance == null ? "—" : `GH¢ ${r.actualWhtVariance.toLocaleString()}`}</td>
                       <td className="font-semibold text-warning">GH¢ {r.tax.toLocaleString()}</td>
                     </tr>
                   ))}
-                  {!settlementReportUnavailable && sortedReport.filter(r => r.tax > 0).length === 0 && <tr><td colSpan={7} className="text-center text-muted-foreground py-6">No withholding tax data for the selected period.</td></tr>}
+                  {!settlementReportUnavailable && sortedReport.filter(r => r.tax > 0).length === 0 && <tr><td colSpan={9} className="text-center text-muted-foreground py-6">No withholding tax data for the selected period.</td></tr>}
                 </tbody>
                 {sortedReport.filter(r => r.tax > 0).length > 0 && (
-                  <tfoot><tr className="font-bold bg-muted/30"><td>Total</td><td>—</td><td>—</td><td>—</td><td>GH¢ {sortedReport.reduce((sum, row) => sum + row.provisionalTax, 0).toLocaleString()}</td><td>GH¢ {sortedReport.reduce((sum, row) => sum + row.actualTax, 0).toLocaleString()}</td><td className="text-warning">GH¢ {grandTax.toLocaleString()}</td></tr></tfoot>
+                  <tfoot><tr className="font-bold bg-muted/30"><td>Total</td><td>—</td><td>—</td><td>—</td><td>GH¢ {sortedReport.reduce((sum, row) => sum + row.provisionalTax, 0).toLocaleString()}</td><td>{(() => { const rows = sortedReport.filter((row) => row.approvedGross != null); return rows.length > 0 && rows.every((row) => row.expectedActualWht != null) ? `GH¢ ${rows.reduce((sum, row) => sum + Number(row.expectedActualWht || 0), 0).toLocaleString()}` : "—"; })()}</td><td>GH¢ {sortedReport.reduce((sum, row) => sum + row.actualTax, 0).toLocaleString()}</td><td>{(() => { const rows = sortedReport.filter((row) => row.actualTax > 0); return rows.length > 0 && rows.every((row) => row.actualWhtVariance != null) ? `GH¢ ${rows.reduce((sum, row) => sum + Number(row.actualWhtVariance || 0), 0).toLocaleString()}` : "—"; })()}</td><td className="text-warning">GH¢ {grandTax.toLocaleString()}</td></tr></tfoot>
                 )}
               </table>
             </div>
