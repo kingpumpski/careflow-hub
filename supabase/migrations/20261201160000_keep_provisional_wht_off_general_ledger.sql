@@ -196,8 +196,8 @@ BEGIN
     p_claim_amount, v_tax_rate, v_tax_amount, false
   );
 
-  -- Preserve the submitted claim receivable and revenue posting. Only the
-  -- provisional WHT expense/payable journal is intentionally omitted.
+  -- Preserve the submitted claim receivable and revenue posting. The
+  -- provisional estimate remains outside the general ledger.
   INSERT INTO public.ledger_entries (
     facility_id, account_debit, account_credit, amount, reference, description,
     insurance_company_id, claim_month, claim_year, entry_type
