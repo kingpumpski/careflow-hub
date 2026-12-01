@@ -15,7 +15,7 @@ import { toast } from "@/hooks/use-toast";
 import { usePermissions } from "@/modules/security/usePermissions";
 import { isFullCalendarMonth } from "@/features/settlements/domain/settlement";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
-import { hasCompleteCertificateBackedScheduleSource } from "@/modules/reports/claimsReportCalculations";
+import { calculateCertificateBackedOutstanding } from "@/modules/reports/claimsReportCalculations";
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type PaymentImportRow = {
@@ -116,11 +116,8 @@ export default function Payments() {
       0,
     );
     const insurerCertificateRows = (certificateOutstandingPeriods || []).filter((period: any) => period.insurance_company_id === ins.id);
-    const certificateSourceComplete = !certificateOutstandingError
-      && databaseCapabilities.withholdingTaxCertificateReceipts
-      && hasCompleteCertificateBackedScheduleSource(insurerCertificateRows);
-    const outstanding = certificateSourceComplete
-      ? insurerCertificateRows.reduce((sum: number, period: any) => sum + Number(period.outstanding_amount), 0)
+    const outstanding = !certificateOutstandingError && databaseCapabilities.withholdingTaxCertificateReceipts
+      ? calculateCertificateBackedOutstanding(insurerCertificateRows)
       : null;
     const variance = outstanding;
     const refMap: Record<string, number> = {};
