@@ -53,6 +53,8 @@ jobs:
         run: npm run test:migration-statement-audit
       - name: SQL token provenance candidate tests
         run: npm run test:migration-token-provenance
+      - name: Migration provenance crosswalk tests
+        run: npm run test:migration-provenance
 
       - name: Typecheck
         run: npx tsc --noEmit
