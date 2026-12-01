@@ -174,10 +174,12 @@ WITH checks AS (
         THEN 'BLOCKED_READ_GRANT'
       ELSE 'PASS'
     END,
-    'authenticated SELECT=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'SELECT')::text
-      || '; INSERT=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'INSERT')::text
-      || '; UPDATE=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'UPDATE')::text
-      || '; DELETE=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'DELETE')::text
+    CASE WHEN to_regclass('public.withholding_tax_receipts') IS NULL THEN 'relation missing' ELSE
+      'authenticated SELECT=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'SELECT')::text
+        || '; INSERT=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'INSERT')::text
+        || '; UPDATE=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'UPDATE')::text
+        || '; DELETE=' || has_table_privilege('authenticated', 'public.withholding_tax_receipts', 'DELETE')::text
+    END
 
   UNION ALL
 
