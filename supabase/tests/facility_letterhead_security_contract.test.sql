@@ -82,3 +82,70 @@ BEGIN
   END LOOP;
 END;
 $test$;
+
+
+-- Assert the policy boundary independently for each Storage operation. Combining
+-- USING and WITH CHECK into one string can hide a missing UPDATE postcondition.
+DO $storage_policy_boundaries$
+DECLARE
+  v_upload pg_policies%ROWTYPE;
+  v_update pg_policies%ROWTYPE;
+  v_delete pg_policies%ROWTYPE;
+  v_public_read pg_policies%ROWTYPE;
+  v_using text;
+  v_check text;
+BEGIN
+  SELECT * INTO v_upload FROM pg_policies
+   WHERE schemaname = 'storage' AND tablename = 'objects'
+     AND policyname = 'facility_logos_member_upload';
+  SELECT * INTO v_update FROM pg_policies
+   WHERE schemaname = 'storage' AND tablename = 'objects'
+     AND policyname = 'facility_logos_member_update';
+  SELECT * INTO v_delete FROM pg_policies
+   WHERE schemaname = 'storage' AND tablename = 'objects'
+     AND policyname = 'facility_logos_member_delete';
+  SELECT * INTO v_public_read FROM pg_policies
+   WHERE schemaname = 'storage' AND tablename = 'objects'
+     AND policyname = 'facility_logos_public_read';
+
+  IF v_upload.cmd <> 'INSERT' OR v_update.cmd <> 'UPDATE'
+     OR v_delete.cmd <> 'DELETE' OR v_public_read.cmd <> 'SELECT' THEN
+    RAISE EXCEPTION 'Facility logo policies must use INSERT, UPDATE, DELETE and SELECT respectively';
+  END IF;
+
+  v_check := coalesce(v_upload.with_check, '');
+  IF position('bucket_id' IN v_check) = 0
+     OR position('facility-logos' IN v_check) = 0
+     OR position('foldername' IN v_check) = 0
+     OR position('user_has_facility_access' IN v_check) = 0
+     OR position('settings.manage' IN v_check) = 0 THEN
+    RAISE EXCEPTION 'Logo upload must validate the destination facility folder, active membership and settings permission';
+  END IF;
+
+  v_using := coalesce(v_update.qual, '');
+  v_check := coalesce(v_update.with_check, '');
+  IF position('facility-logos' IN v_using) = 0
+     OR position('foldername' IN v_using) = 0
+     OR position('user_has_facility_access' IN v_using) = 0
+     OR position('settings.manage' IN v_using) = 0
+     OR position('facility-logos' IN v_check) = 0
+     OR position('foldername' IN v_check) = 0
+     OR position('user_has_facility_access' IN v_check) = 0
+     OR position('settings.manage' IN v_check) = 0 THEN
+    RAISE EXCEPTION 'Logo update must validate both the existing object and the resulting object path';
+  END IF;
+
+  v_using := coalesce(v_delete.qual, '');
+  IF position('facility-logos' IN v_using) = 0
+     OR position('foldername' IN v_using) = 0
+     OR position('user_has_facility_access' IN v_using) = 0
+     OR position('settings.manage' IN v_using) = 0 THEN
+    RAISE EXCEPTION 'Logo deletion must be restricted to the member facility folder';
+  END IF;
+
+  IF position('facility-logos' IN coalesce(v_public_read.qual, '')) = 0
+     OR position('facility-logos' IN coalesce(v_public_read.with_check, '')) > 0 THEN
+    RAISE EXCEPTION 'Public logo reads must be limited to the public logo bucket and must not create a write path';
+  END IF;
+END;
+$storage_policy_boundaries$;
