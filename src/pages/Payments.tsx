@@ -41,6 +41,13 @@ type PaymentSettlementPeriod = {
   provisional_withholding_tax: number | null;
   actual_withholding_tax: number | null;
 };
+type PaymentCertificateOutstandingPeriod = {
+  insurance_company_id: string;
+  approved_gross_amount: number | string | null;
+  certified_withholding_tax_amount: number | string | null;
+  certificate_entry_count: number | string | null;
+  outstanding_amount: number | string | null;
+};
 
 export default function Payments() {
   const { can } = usePermissions();
@@ -115,7 +122,8 @@ export default function Payments() {
       (sum, tax) => sum + (tax.hasActual ? tax.actual : tax.provisional),
       0,
     );
-    const insurerCertificateRows = (certificateOutstandingPeriods || []).filter((period: any) => period.insurance_company_id === ins.id);
+    const certificateRows = (certificateOutstandingPeriods || []) as unknown as PaymentCertificateOutstandingPeriod[];
+    const insurerCertificateRows = certificateRows.filter((period) => period.insurance_company_id === ins.id);
     const outstanding = !certificateOutstandingError && databaseCapabilities.withholdingTaxCertificateReceipts
       ? calculateCertificateBackedOutstanding(insurerCertificateRows)
       : null;
