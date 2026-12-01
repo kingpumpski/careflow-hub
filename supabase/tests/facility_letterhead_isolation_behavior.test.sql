@@ -1,11 +1,14 @@
 -- Behavioral tests for facility-scoped letterhead settings RPCs.
 -- Runs only in disposable PostgreSQL migration replay; all fixtures roll back.
+-- A separate system superuser provisions both facilities; facility users remain
+-- ordinary scoped members so global-admin bypass cannot mask isolation defects.
 BEGIN;
 
 DO $setup$
 DECLARE
   v_user_a UUID := '8a7b1c2d-3e4f-4051-8123-400000000001';
   v_user_b UUID := '8a7b1c2d-3e4f-4051-8123-400000000002';
+  v_admin UUID := '8a7b1c2d-3e4f-4051-8123-400000000003';
   v_facility_a UUID;
   v_facility_b UUID;
 BEGIN
@@ -14,25 +17,44 @@ BEGIN
     raw_app_meta_data,raw_user_meta_data,created_at,updated_at
   ) VALUES
     (v_user_a,'authenticated','authenticated','letterhead-a@example.invalid','test-hash',now(),'{}','{}',now(),now()),
-    (v_user_b,'authenticated','authenticated','letterhead-b@example.invalid','test-hash',now(),'{}','{}',now(),now())
+    (v_user_b,'authenticated','authenticated','letterhead-b@example.invalid','test-hash',now(),'{}','{}',now(),now()),
+    (v_admin,'authenticated','authenticated','letterhead-admin@example.invalid','test-hash',now(),'{}','{}',now(),now())
   ON CONFLICT (id) DO NOTHING;
 
-  UPDATE public.user_roles SET role='superuser'::public.app_role
+  -- Ordinary facility users must not have the global superuser/admin bypass.
+  UPDATE public.user_roles SET role='claims_officer'::public.app_role
    WHERE user_id IN (v_user_a,v_user_b);
+  UPDATE public.user_roles SET role='superuser'::public.app_role
+   WHERE user_id = v_admin;
 
-  PERFORM set_config('request.jwt.claim.sub',v_user_a::text,true);
-  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_user_a,'role','authenticated')::text,true);
+  PERFORM set_config('request.jwt.claim.sub',v_admin::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_admin,'role','authenticated')::text,true);
+
   SELECT x.facility_id INTO v_facility_a
     FROM public.create_facility_with_owner(
       'LTRHD-A','Letterhead Isolation A','GH','Africa/Accra','GHS','DD/MM/YYYY'
     ) x;
-
-  PERFORM set_config('request.jwt.claim.sub',v_user_b::text,true);
-  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_user_b,'role','authenticated')::text,true);
   SELECT x.facility_id INTO v_facility_b
     FROM public.create_facility_with_owner(
       'LTRHD-B','Letterhead Isolation B','GH','Africa/Accra','GHS','DD/MM/YYYY'
     ) x;
+
+  -- The superuser provisions distinct ordinary owners; the owners themselves
+  -- do not receive cross-facility authority.
+  PERFORM * FROM public.add_facility_member_by_email(
+    v_facility_a,'letterhead-a@example.invalid','owner'
+  );
+  PERFORM * FROM public.add_facility_member_by_email(
+    v_facility_b,'letterhead-b@example.invalid','owner'
+  );
+
+  -- Grant only the letterhead settings permission needed by these test users.
+  INSERT INTO public.user_permission_overrides(user_id,permission_key,granted)
+  VALUES
+    (v_user_a,'settings.manage',true),
+    (v_user_b,'settings.manage',true)
+  ON CONFLICT (user_id,permission_key)
+  DO UPDATE SET granted=EXCLUDED.granted,updated_at=now();
 
   IF v_facility_a IS NULL OR v_facility_b IS NULL OR v_facility_a = v_facility_b THEN
     RAISE EXCEPTION 'Two distinct facility fixtures are required';
