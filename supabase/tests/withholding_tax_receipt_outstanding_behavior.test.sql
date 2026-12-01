@@ -98,6 +98,12 @@ DECLARE
   v_entry uuid;
   v_period public.claims_settlement_periods%ROWTYPE;
   v_balance numeric;
+  v_net_claim numeric;
+  v_approval_variance numeric;
+  v_approved_unpaid numeric;
+  v_certified numeric;
+  v_actual numeric;
+  v_provisional numeric;
 BEGIN
   v_entry := public.record_claims_settlement_remittance(
     current_setting('test.wht_period_a')::uuid,
@@ -117,12 +123,18 @@ BEGIN
     RAISE EXCEPTION 'Advice figures were not correctly persisted to the settlement period';
   END IF;
 
-  SELECT outstanding_amount INTO v_balance
+  SELECT outstanding_amount,net_claim_amount,approval_variance,approved_unpaid_balance,
+         withholding_tax_amount,actual_withholding_tax_amount,provisional_withholding_tax_amount
+    INTO v_balance,v_net_claim,v_approval_variance,v_approved_unpaid,
+         v_certified,v_actual,v_provisional
     FROM public.claims_outstanding_periods
    WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
      AND period_year=2026 AND period_month=1;
-  IF v_balance <> 67.50 THEN
-    RAISE EXCEPTION 'Advice-only WHT must not reduce outstanding; expected 67.50, got %',v_balance;
+  IF v_balance <> 67.50 OR v_net_claim <> 900.00
+     OR v_approval_variance <> 0 OR v_approved_unpaid <> 67.50
+     OR v_certified <> 0 OR v_actual <> 67.50 OR v_provisional <> 75.00 THEN
+    RAISE EXCEPTION 'Advice-only WHT must not reduce receivables and the view must expose approved, actual, provisional and certified values; outstanding %, net %, approval variance %, approved unpaid %, certified %, actual %, provisional %',
+      v_balance,v_net_claim,v_approval_variance,v_approved_unpaid,v_certified,v_actual,v_provisional;
   END IF;
 END
 $advice$;
@@ -134,6 +146,9 @@ DECLARE
   v_certified numeric;
   v_provisional numeric;
   v_actual numeric;
+  v_net_claim numeric;
+  v_approval_variance numeric;
+  v_approved_unpaid numeric;
   v_journal uuid;
   v_reversal_count integer;
   v_reversal_amount numeric;
@@ -148,15 +163,19 @@ BEGIN
   IF v_receipt IS NULL THEN RAISE EXCEPTION 'Partial certificate receipt was not created'; END IF;
 
   SELECT outstanding_amount,certified_withholding_tax_amount,
-         provisional_withholding_tax_amount,actual_withholding_tax_amount
-    INTO v_balance,v_certified,v_provisional,v_actual
+         provisional_withholding_tax_amount,actual_withholding_tax_amount,
+         net_claim_amount,approval_variance,approved_unpaid_balance
+    INTO v_balance,v_certified,v_provisional,v_actual,
+         v_net_claim,v_approval_variance,v_approved_unpaid
     FROM public.claims_outstanding_periods
    WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
      AND period_year=2026 AND period_month=1;
   IF v_balance <> 37.50 OR v_certified <> 30.00
-     OR v_provisional <> 75.00 OR v_actual <> 67.50 THEN
-    RAISE EXCEPTION 'Partial certificate balance mismatch: outstanding %, certified %, provisional %, actual %',
-      v_balance,v_certified,v_provisional,v_actual;
+     OR v_provisional <> 75.00 OR v_actual <> 67.50
+     OR v_net_claim <> 900.00 OR v_approval_variance <> 0
+     OR v_approved_unpaid <> 37.50 THEN
+    RAISE EXCEPTION 'Partial certificate balance mismatch: outstanding %, certified %, provisional %, actual %, net claim %, approval variance %, approved unpaid %',
+      v_balance,v_certified,v_provisional,v_actual,v_net_claim,v_approval_variance,v_approved_unpaid;
   END IF;
 
   SELECT journal_entry_id INTO v_journal
@@ -208,7 +227,7 @@ BEGIN
   PERFORM public.record_claims_settlement_remittance(
     current_setting('test.wht_period_a2')::uuid,
     'ADVICE-WHT-002','2026-03-05','2026-03-06',
-    900.00,100.00,67.50,832.50
+    850.00,100.00,60.00,790.00
   );
   BEGIN
     PERFORM public.record_withholding_tax_receipt(
@@ -219,6 +238,24 @@ BEGIN
     RAISE EXCEPTION 'A certificate reference was reused across settlement periods in one facility';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
+
+  -- A second claims month with an approval shortfall must preserve the
+  -- submitted/approved/rejected reconciliation and must not credit advice WHT
+  -- before a certificate is received.
+  SELECT outstanding_amount,net_claim_amount,approval_variance,
+         approved_unpaid_balance,withholding_tax_amount,
+         actual_withholding_tax_amount,provisional_withholding_tax_amount
+    INTO v_balance,v_net_claim,v_approval_variance,v_approved_unpaid,
+         v_certified,v_actual,v_provisional
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=2;
+  IF v_balance <> 60.00 OR v_net_claim <> 850.00
+     OR v_approval_variance <> 50.00 OR v_approved_unpaid <> 60.00
+     OR v_certified <> 0 OR v_actual <> 60.00 OR v_provisional <> 75.00 THEN
+    RAISE EXCEPTION 'Approval shortfall or advice-only WHT was misreported: outstanding %, net %, approval variance %, approved unpaid %, certified %, actual %, provisional %',
+      v_balance,v_net_claim,v_approval_variance,v_approved_unpaid,v_certified,v_actual,v_provisional;
+  END IF;
 
   -- Normalized duplicate certificate references must fail.
   BEGIN
