@@ -173,3 +173,19 @@ The settlement exception detector uses the insurer-stated approved gross amount 
 The checks are not combined. A period with an approval variance and an unpaid approved balance can raise both exceptions. The detector does not infer approved gross from submitted less rejected, or from cash plus WHT. Legacy advice rows with no captured approved gross remain marked as incomplete and do not receive fabricated approval/payment variance calculations.
 
 Online and offline exception detection now pass the same approved-gross input. The existing database exception type constraints already permit both exception types, so this correction does not require a schema migration. Regression tests cover separate variance detection and the legacy unknown-approved case.
+
+
+## WHT posting and certificate recognition update — 2026-12-01
+
+Provisional WHT remains calculated from submitted gross at the facility-approved rate and stored for reconciliation. It is not a general-ledger expense, payable, cash receipt or tax-credit asset. New monthly submissions post only the submitted claim's Accounts Receivable / Claims Revenue journal; they do not post WHT Expense / WHT Payable.
+
+When insurer advice arrives, actual WHT is recorded as advice-confirmed but remains pending certificate evidence. It does not reduce outstanding receivables by itself. A received certificate creates the Withholding Tax Receivable / Accounts Receivable journal and reduces the outstanding amount by the certified amount.
+
+The certificate workflow retains a one-time reversal for legacy periods that actually contain the old provisional WHT journal. It must not create a reversal for new estimate-only periods. This distinction is covered by the new disposable PostgreSQL monthly-submission lifecycle test in PR #207.
+
+The report presentation follows the same recognition boundaries:
+- provisional WHT — memo-only estimate;
+- advice-confirmed WHT — pending certificate evidence;
+- certificate-backed WHT — recognized tax-credit receivable.
+
+This is source-repository behavior only. Production release remains blocked by migration provenance, verified backup/restore, production schema preflight and explicit release approval.
