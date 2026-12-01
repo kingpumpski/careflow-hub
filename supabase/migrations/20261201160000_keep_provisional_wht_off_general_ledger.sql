@@ -196,6 +196,17 @@ BEGIN
     p_claim_amount, v_tax_rate, v_tax_amount, false
   );
 
+  -- Preserve the submitted claim receivable and revenue posting. Only the
+  -- provisional WHT expense/payable journal is intentionally omitted.
+  INSERT INTO public.ledger_entries (
+    facility_id, account_debit, account_credit, amount, reference, description,
+    insurance_company_id, claim_month, claim_year, entry_type
+  ) VALUES (
+    p_facility_id, 'Accounts Receivable', 'Claims Revenue', p_claim_amount,
+    'Claim ' || p_claim_month::TEXT || '/' || p_claim_year::TEXT,
+    'Monthly claim submission', p_insurance_company_id, p_claim_month, p_claim_year, 'claim_submission'
+  );
+
   -- Provisional WHT is retained as a tax-reconciliation estimate in
   -- public.withholding_tax and monthly_claim_submissions. It is not a recognized
   -- expense, liability, cash receipt or receivable credit. Only a received
