@@ -8,6 +8,7 @@ DECLARE
   fa uuid;
   ia uuid;
   pa uuid;
+  legacy_period uuid;
   legacy_id uuid;
 BEGIN
   INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
@@ -31,14 +32,21 @@ BEGIN
     fa,ia,'2026-03-01','2026-03-31','month',1000,7.5,'awaiting_payment',a
   ) RETURNING id INTO pa;
 
-  -- Historical snapshots are immutable evidence but must never be reversible
-  -- through the correction RPC intended for newly recorded advice events.
+  -- Keep the legacy snapshot in a separate period: an unknown legacy approved
+  -- gross must not contaminate the active-remittance totals under test.
+  INSERT INTO public.claims_settlement_periods(
+    facility_id,insurance_company_id,period_start,period_end,period_type,
+    total_claims_submitted,withholding_tax_rate,settlement_status,created_by
+  ) VALUES (
+    fa,ia,'2026-02-01','2026-02-28','month',500,7.5,'awaiting_payment',a
+  ) RETURNING id INTO legacy_period;
+
   INSERT INTO public.claims_settlement_remittances(
     settlement_period_id,advice_reference,advice_date,receipt_date,
     approved_gross_amount,rejected_amount,actual_withholding_tax,
     net_cash_received,entry_source,created_by
   ) VALUES (
-    pa,'LEGACY-REVERSAL-GUARD','2026-03-01',NULL,
+    legacy_period,'LEGACY-REVERSAL-GUARD','2026-02-01',NULL,
     NULL,0,0,0,'legacy_snapshot',a
   ) RETURNING id INTO legacy_id;
 
