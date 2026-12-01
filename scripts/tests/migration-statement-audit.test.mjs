@@ -15,7 +15,7 @@ test("matches exact single-statement SQL content independent of ledger filename"
 test("does not normalize whitespace or infer a content match", () => {
   const report = auditMigrationStatements({
     migrationFiles: [{ name: "20260101000000_source.sql", content: "SELECT 1;" }],
-    ledgerExport: [{ version: "20260102000000", name: "renamed", statements: ["SELECT 1;\n"] }],
+    ledgerExport: [{ version: "20260102000000", name: "renamed", statements: ["SELECT 1;\\n"] }],
   });
   assert.equal(report.summary.exactContentMatches, 0);
   assert.equal(report.unmatched[0].reason, "no-byte-identical-source-file");
@@ -35,7 +35,7 @@ test("reports duplicate identical source files as ambiguous", () => {
 
 test("does not concatenate multiple ledger statements into an invented source file", () => {
   const report = auditMigrationStatements({
-    migrationFiles: [{ name: "20260101000000_source.sql", content: "CREATE TABLE x (id int);\nCREATE INDEX x_id ON x(id);" }],
+    migrationFiles: [{ name: "20260101000000_source.sql", content: "CREATE TABLE x (id int);\\nCREATE INDEX x_id ON x(id);" }],
     ledgerExport: [{ version: "20260102000000", name: "split", statements: ["CREATE TABLE x (id int);", "CREATE INDEX x_id ON x(id);"] }],
   });
   assert.equal(report.unmatched[0].reason, "multiple-recorded-statements-not-compared-as-one-file");
@@ -55,4 +55,20 @@ test("rejects malformed ledger export rows", () => {
     migrationFiles: [],
     ledgerExport: [{ version: 123, name: "bad", statements: [] }],
   }), /must contain string version and name/);
+});
+
+test("reports duplicate ledger versions without silently deduplicating rows", () => {
+  const report = auditMigrationStatements({
+    migrationFiles: [],
+    ledgerExport: [
+      { version: "20260102000000", name: "first", statements: [] },
+      { version: "20260102000000", name: "second", statements: [] },
+    ],
+    ledgerExportSha256: "a".repeat(64),
+  });
+  assert.equal(report.summary.duplicateLedgerVersions, 1);
+  assert.deepEqual(report.ledgerIntegrity.duplicateVersions, [
+    { version: "20260102000000", rowCount: 2 },
+  ]);
+  assert.equal(report.evidence.ledgerExportSha256, "a".repeat(64));
 });
