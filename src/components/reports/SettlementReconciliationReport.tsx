@@ -37,7 +37,7 @@ export default function SettlementReconciliationReport({ periods, insurers }: {
       ].map(([label, value]) => <div className="stat-card" key={String(label)}><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold">{value}</p></div>)}
     </div>
     <div className="overflow-x-auto rounded-md border">
-      <table className="data-table min-w-[1250px]">
+      <table className="data-table min-w-[1500px]">
         <thead><tr>
           <th>Claims cycle</th><th>Insurer</th><th>Status</th><th>Submitted</th><th>Approved gross</th><th>Rejected</th><th>Approval variance</th><th>Provisional WHT</th><th>Expected WHT</th><th>Actual WHT</th><th>Actual − Expected</th><th>Cash received</th><th>Approved unpaid</th><th>Advice reference</th><th>Advice date</th><th>Receipt date</th>
         </tr></thead>
@@ -47,7 +47,8 @@ export default function SettlementReconciliationReport({ periods, insurers }: {
             <td>{names.get(row.insuranceCompanyId) || "Unknown insurer"}</td>
             <td><Badge variant={row.status === "reconciled" ? "default" : row.status === "awaiting_payment" ? "secondary" : "outline"}>{row.status.replaceAll("_", " ")}</Badge></td>
             <td>{money(row.submitted)}</td><td>{money(row.approvedGross)}</td><td>{money(row.rejected)}</td>
-            <td>{money(row.approvalVariance)}</td><td>{money(row.provisionalWht)}</td><td>{money(row.actualWht)}</td>
+            <td>{money(row.approvalVariance)}</td><td>{money(row.provisionalWht)}</td><td>{money(row.expectedActualWht)}</td>
+            <td>{money(row.actualWht)}</td><td>{money(row.actualWhtVariance)}</td>
             <td>{money(row.cashReceived)}</td><td>{money(row.approvedUnpaid)}</td>
             <td>{row.adviceReference || "—"}</td><td>{row.adviceDate || "—"}</td><td>{row.receiptDate || "—"}</td>
           </tr>)}
