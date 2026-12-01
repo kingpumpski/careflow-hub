@@ -253,22 +253,8 @@ export default function Reports() {
   }, [ledger, selectedCompanyId, filterByPeriod]);
 
   const taxLiabilityData = useMemo(() => {
-    // Provisional and advice-confirmed amounts are reconciliation disclosures,
-    // not tax liabilities or receivable credits. Only certificate-backed ledger
-    // postings are recognized as WHT tax-credit assets.
-    const filteredRows = sortedReport.filter((row) =>
-      selectedCompanyId === "all" || row.id === selectedCompanyId
-    );
-    const provisionalEstimate = filteredRows.reduce((sum, row) => sum + Number(row.provisionalTax || 0), 0);
-    const adviceConfirmedPendingCertificate = filteredRows.reduce((sum, row) => sum + Number(row.actualTax || 0), 0);
     const filteredLedger = filterByPeriod((ledger || []).filter((entry) => selectedCompanyId === "all" || entry.insurance_company_id === selectedCompanyId), "claim_year", "claim_month");
-    const taxCreditDebits = filteredLedger.filter((e) => e.account_debit === "Withholding Tax Receivable").reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const taxCreditCredits = filteredLedger.filter((e) => e.account_credit === "Withholding Tax Receivable").reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    return {
-      provisionalEstimate,
-      adviceConfirmedPendingCertificate,
-      taxCreditReceivable: taxCreditDebits - taxCreditCredits,
-    };
+    return calculateWhtReportSummary(sortedReport, filteredLedger, selectedCompanyId);
   }, [ledger, sortedReport, selectedCompanyId, filterByPeriod]);
 
   // Aging uses the same authoritative outstanding-period view as the balance
