@@ -1,16 +1,19 @@
-  "#>>", "->>", "!~~*", "~~*", "!~~", "~~", "::", ":=", "->", "#>", "<=", ">=", "<>", "!=", "||", "&&", "<<", ">>", "**",
-];
+const OPERATOR_CHARS = "~!@#%^&|" + String.fromCharCode(96) + "?+-*/<>=";
 
 function readQuoted(sql, start, quote, backslashEscapes = false) {
   let i = start + 1;
   while (i < sql.length) {
+    if (backslashEscapes && sql[i] === "\\" && i + 1 < sql.length) {
+      i += 2;
+      continue;
+    }
     if (sql[i] === quote) {
       if (sql[i + 1] === quote) { i += 2; continue; }
       return i + 1;
     }
     i++;
   }
-  throw new Error(`Unterminated SQL quoted value at offset ${start}.`);
+  throw new Error("Unterminated SQL quoted value at offset " + start + ".");
 }
 
 function readDollarQuoted(sql, start) {
@@ -18,14 +21,13 @@ function readDollarQuoted(sql, start) {
   if (!match) return null;
   const delimiter = match[0];
   const end = sql.indexOf(delimiter, start + delimiter.length);
-  if (end < 0) throw new Error(`Unterminated SQL dollar-quoted value at offset ${start}.`);
+  if (end < 0) throw new Error("Unterminated SQL dollar-quoted value at offset " + start + ".");
   return end + delimiter.length;
 }
 
 /**
- * Lex SQL into comparison tokens. Whitespace and comments are ignored;
- * string/dollar-quoted values and quoted identifiers remain byte-sensitive.
- * This is a candidate-generation aid, not a PostgreSQL parser.
+ * Lex SQL into comparison tokens. This is a deliberately limited lexical
+ * comparator, not a PostgreSQL parser or semantic equivalence checker.
  */
 export function tokenizeSql(sql) {
   if (typeof sql !== "string") throw new TypeError("SQL input must be a string.");
@@ -48,9 +50,10 @@ export function tokenizeSql(sql) {
         else if (sql.startsWith("*/", i)) { depth--; i += 2; }
         else i++;
       }
-      if (depth !== 0) throw new Error(`Unterminated SQL block comment at offset ${start}.`);
+      if (depth !== 0) throw new Error("Unterminated SQL block comment at offset " + start + ".");
       continue;
     }
+    // E strings have backslash escapes; ordinary standard-conforming strings do not.
     if ((ch === "E" || ch === "e") && sql[i + 1] === "'") {
       const end = readQuoted(sql, i + 1, "'", true);
       tokens.push({ type: "escape-string", value: sql.slice(i, end) });
@@ -67,7 +70,7 @@ export function tokenizeSql(sql) {
       const end = readDollarQuoted(sql, i);
       if (end !== null) {
         const delimiter = sql.slice(i).match(/^\$[A-Za-z_][A-Za-z_0-9]*\$|^\$\$/)[0];
-        tokens.push({ type: "dollar-string", value: delimiter + sql.slice(i + delimiter.length, end - delimiter.length) + delimiter });
+        tokens.push({ type: "dollar-string", value: sql.slice(i, end) });
         i = end;
         continue;
       }
@@ -84,15 +87,13 @@ export function tokenizeSql(sql) {
       i += match.length;
       continue;
     }
-    // Preserve maximal PostgreSQL operator runs, including user-defined operators.
-    if ("~!@#%^&|`?+-*/<>=".includes(ch)) {
+    if (OPERATOR_CHARS.includes(ch)) {
       const start = i++;
-      while (i < sql.length && "~!@#%^&|`?+-*/<>=".includes(sql[i])) i++;
+      while (i < sql.length && OPERATOR_CHARS.includes(sql[i])) i++;
       tokens.push({ type: "operator", value: sql.slice(start, i) });
       continue;
     }
     tokens.push({ type: "punctuation", value: ch });
-    i++;
     i++;
   }
   return tokens;
