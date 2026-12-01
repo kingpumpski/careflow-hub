@@ -207,12 +207,14 @@ export default function Reports() {
         ? approvalVarianceRows.reduce((sum, period) => sum + Number(period.approval_variance || 0), 0)
         : null;
       const insurerSettlementRows = settlementCycleRows.filter((row) => row.insuranceCompanyId === ins.id);
+      const approvedGrossRows = insurerSettlementRows.filter((row) => row.approvedGross !== null);
       const expectedWhtRows = insurerSettlementRows.filter((row) => row.expectedActualWht !== null);
-      const expectedActualWht = expectedWhtRows.length
+      const expectedActualWht = approvedGrossRows.length > 0 && expectedWhtRows.length === approvedGrossRows.length
         ? expectedWhtRows.reduce((sum, row) => sum + Number(row.expectedActualWht || 0), 0)
         : null;
+      const actualWhtRows = insurerSettlementRows.filter((row) => row.actualWht !== null);
       const varianceRows = insurerSettlementRows.filter((row) => row.actualWhtVariance !== null);
-      const actualWhtVariance = varianceRows.length > 0 && varianceRows.length === insurerSettlementRows.filter((row) => row.actualWht !== null).length
+      const actualWhtVariance = actualWhtRows.length > 0 && varianceRows.length === actualWhtRows.length
         ? varianceRows.reduce((sum, row) => sum + Number(row.actualWhtVariance || 0), 0)
         : null;
       const netClaim = authoritative.length
@@ -458,16 +460,18 @@ export default function Reports() {
       rows.push({ "Company": "Grand Total", "Net Claim": grandNet, "Paid": grandPaid, "WHT Credit Received": grandTax, "Outstanding": grandOutstanding, "Collected %": grandNet > 0 ? Number((((grandPaid + grandTax) / grandNet) * 100).toFixed(1)) : null });
     } else if (activeReport === "tax") {
       rows = [
-        { "Company / Summary": "Provisional WHT Estimate (memo only)", "WHT Basis": "Submitted claims estimate", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": taxLiabilityData.provisionalEstimate, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": null },
-        { "Company / Summary": "Advice-confirmed WHT (certificate pending)", "WHT Basis": "Insurer payment advice", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": taxLiabilityData.adviceConfirmedPendingCertificate, "WHT Credit Received (GHS)": null },
-        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Received certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Actual WHT (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
-        ...sortedReport.filter((row) => row.tax > 0).map((row) => ({
+        { "Company / Summary": "Provisional WHT Estimate (memo only)", "WHT Basis": "Submitted claims estimate", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": taxLiabilityData.provisionalEstimate, "Expected WHT (GHS)": null, "Actual WHT (GHS)": null, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "Advice-confirmed WHT (certificate pending)", "WHT Basis": "Insurer payment advice", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Expected WHT (GHS)": null, "Actual WHT (GHS)": taxLiabilityData.adviceConfirmedPendingCertificate, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": null },
+        { "Company / Summary": "WHT Tax Credit Receivable", "WHT Basis": "Received certificate-backed asset", "Tax Base (GHS)": null, "WHT Rate": "—", "Provisional WHT (GHS)": null, "Expected WHT (GHS)": null, "Actual WHT (GHS)": null, "Actual − Expected (GHS)": null, "WHT Credit Received (GHS)": taxLiabilityData.taxCreditReceivable },
+        ...sortedReport.filter((row) => row.provisionalTax > 0 || row.actualTax > 0 || row.tax > 0).map((row) => ({
           "Company / Summary": row.company,
           "WHT Basis": row.taxBasisLabel,
           "Tax Base (GHS)": row.taxBasisAmount,
           "WHT Rate": row.taxRate == null ? "—" : `${(row.taxRate * 100).toFixed(2)}%`,
           "Provisional WHT (GHS)": row.provisionalTax,
+          "Expected WHT (GHS)": row.expectedActualWht,
           "Actual WHT (GHS)": row.actualTax,
+          "Actual − Expected (GHS)": row.actualWhtVariance,
           "WHT Credit Received (GHS)": row.tax,
         })),
       ];
