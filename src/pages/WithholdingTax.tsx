@@ -24,6 +24,13 @@ type WhtCertificateReceiptRow = {
   received_date: string;
   tax_amount: number | string;
 };
+type WhtCertificateCorrectionRow = {
+  id: string;
+  receipt_id: string;
+  correction_amount: number | string;
+  correction_reason: string;
+  corrected_at: string;
+};
 type Insurer = { id: string; company_name: string; color?: string; email?: string; phone?: string; address?: string; contact_person?: string };
 type TaxFilters = { company?: string; month?: string; year?: string };
 type Setting = { key: string; value?: string | null };
@@ -85,10 +92,31 @@ export default function WithholdingTax() {
     staleTime: 30_000,
     retry: 1,
   });
+  const { data: taxReceiptCorrections, error: taxReceiptCorrectionsError } = useQuery({
+    queryKey: ["withholding-tax-receipt-corrections"],
+    enabled: receiptFeatureEnabled && canReadTaxReceipts && !permissionsLoading,
+    queryFn: async () => {
+      const correctionReader = supabase as unknown as {
+        from: (table: string) => {
+          select: (columns: string) => {
+            order: (column: string, options: { ascending: boolean }) => PromiseLike<{ data: WhtCertificateCorrectionRow[] | null; error: { message: string; code?: string; details?: string; hint?: string } | null }>;
+          };
+        };
+      };
+      const { data, error } = await correctionReader.from("withholding_tax_receipt_corrections").select("*").order("corrected_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+    staleTime: 30_000,
+    retry: 1,
+  });
   const [filters, setFilters] = useState<TaxFilters>({});
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const [savingReceipt, setSavingReceipt] = useState(false);
   const [receiptForm, setReceiptForm] = useState({ settlementPeriodId: "", certificateReference: "", certificateDate: "", receivedDate: "", taxAmount: "", notes: "" });
+  const [correctionReceipt, setCorrectionReceipt] = useState<WhtCertificateReceiptRow | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [savingCorrection, setSavingCorrection] = useState(false);
   const canWriteReceipts = can("payments.write") || can("ledger.write");
   const configuredRateValue = ((settings || []) as unknown as Setting[]).find((s) => s.key === "withholding_tax_rate")?.value;
   const parsedCurrentRate = configuredRateValue == null || String(configuredRateValue).trim() === "" ? null : Number(configuredRateValue);
@@ -97,9 +125,11 @@ export default function WithholdingTax() {
   const currentRateLabel = currentRate === null ? (can("settings.manage") ? "Not configured" : "Not available to your role") : `${currentRate}%`;
 
   const insurerRows = (insurers || []) as unknown as Insurer[];
+  const correctedReceiptIds = new Set((taxReceiptCorrections || []).map((correction) => correction.receipt_id));
+  const activeTaxReceipts = (taxReceipts || []).filter((receipt) => !correctedReceiptIds.has(receipt.id));
   const monthlyWhtRegisterRows = buildMonthlyWhtRegister(
     (settlementPeriods || []) as unknown as WhtRegisterPeriod[],
-    (taxReceipts || []) as unknown as WhtCertificateReceipt[],
+    activeTaxReceipts as unknown as WhtCertificateReceipt[],
   ).filter((row) =>
     (!filters.company || row.insuranceCompanyId === filters.company)
       && (!filters.month || row.month === Number(filters.month))
@@ -109,14 +139,14 @@ export default function WithholdingTax() {
   const registerClaimsBase = monthlyWhtRegisterRows.reduce((sum, row) => sum + row.submitted, 0);
   const registerWhtTotal = monthlyWhtRegisterRows.reduce((sum, row) => sum + (row.actual ?? row.provisional), 0);
   const registerActualCount = monthlyWhtRegisterRows.filter((row) => row.actual !== null).length;
-  const certificateRegisterAvailable = receiptFeatureEnabled && canReadTaxReceipts && !taxReceiptsError;
+  const certificateRegisterAvailable = receiptFeatureEnabled && canReadTaxReceipts && !taxReceiptsError && !taxReceiptCorrectionsError;
   const receiptEligiblePeriods = ((settlementPeriods || []) as unknown as SettlementAdviceRow[]).filter((row) =>
     row.period_type === "month"
       && ["payment_advice_received", "reconciled"].includes(row.settlement_status)
       && Number(row.actual_withholding_tax || 0) > 0
   );
   const selectedReceiptPeriod = receiptEligiblePeriods.find((row) => row.id === receiptForm.settlementPeriodId);
-  const recordedForSelectedPeriod = (taxReceipts || []).filter((receipt) => receipt.settlement_period_id === receiptForm.settlementPeriodId)
+  const recordedForSelectedPeriod = activeTaxReceipts.filter((receipt) => receipt.settlement_period_id === receiptForm.settlementPeriodId)
     .reduce((sum: number, receipt) => sum + Number(receipt.tax_amount || 0), 0);
   const remainingCertificateAmount = selectedReceiptPeriod
     ? Math.max(0, Number(selectedReceiptPeriod.actual_withholding_tax || 0) - recordedForSelectedPeriod)
@@ -167,6 +197,42 @@ export default function WithholdingTax() {
     }
   };
 
+  const correctTaxReceipt = async () => {
+    if (!correctionReceipt || !canWriteReceipts || !correctionReason.trim()) {
+      toast({ title: "Correction reason required", description: "Enter the reason for correcting this certificate.", variant: "destructive" });
+      return;
+    }
+    setSavingCorrection(true);
+    try {
+      const correctionWriter = supabase as unknown as {
+        rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string; code?: string } | null }>;
+      };
+      const { error } = await correctionWriter.rpc("correct_withholding_tax_receipt", {
+        p_receipt_id: correctionReceipt.id,
+        p_correction_reason: correctionReason.trim(),
+      });
+      if (error) throw error;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["withholding-tax-receipts"] }),
+        queryClient.invalidateQueries({ queryKey: ["withholding-tax-receipt-corrections"] }),
+        queryClient.invalidateQueries({ queryKey: ["ledger_entries"] }),
+        queryClient.invalidateQueries({ queryKey: ["company-statement-ledger"] }),
+        queryClient.invalidateQueries({ queryKey: ["claims_settlement_periods"] }),
+        queryClient.invalidateQueries({ queryKey: ["claims_outstanding_periods"] }),
+      ]);
+      setCorrectionReceipt(null);
+      setCorrectionReason("");
+      toast({ title: "WHT certificate corrected", description: "The original certificate remains in the audit trail and a compensating journal has restored the insurer receivable." });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message
+        : error && typeof error === "object" && "message" in error ? String(error.message)
+        : "Please try again.";
+      toast({ title: "Unable to correct WHT certificate", description: message, variant: "destructive" });
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
+
   if (permissionsLoading) return <div className="stat-card py-12 text-center text-muted-foreground">Checking withholding tax access…</div>;
   if (!canReadWHT) return <div className="stat-card py-12 text-center"><h1 className="font-semibold">Withholding tax access restricted</h1><p className="mt-1 text-sm text-muted-foreground">You do not have permission to view withholding tax records.</p></div>;
 
@@ -184,13 +250,14 @@ export default function WithholdingTax() {
         </div>
         {!receiptFeatureEnabled ? <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">Certificate capture is implemented but is not enabled in this environment until its database migration has passed release checks.</p>
           : !canReadTaxReceipts ? <p className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">Payment read or ledger read permission is required to view WHT certificate history.</p>
-          : taxReceiptsError ? <p role="alert" className="text-sm text-destructive">WHT certificate history is unavailable: {taxReceiptsError instanceof Error ? taxReceiptsError.message : "The certificate table could not be read."}</p>
-          : <div className="table-scroll"><table className="data-table min-w-[850px]"><thead><tr><th>Claims period</th><th>Insurance company</th><th>Certificate reference</th><th>Certificate date</th><th>Date received</th><th className="text-right">Tax credit (GH¢)</th></tr></thead><tbody>
+          : taxReceiptsError || taxReceiptCorrectionsError ? <p role="alert" className="text-sm text-destructive">WHT certificate history or correction status is unavailable: {String((taxReceiptsError || taxReceiptCorrectionsError) instanceof Error ? (taxReceiptsError || taxReceiptCorrectionsError)?.message : "The certificate records could not be read.")}</p>
+          : <div className="table-scroll"><table className="data-table min-w-[850px]"><thead><tr><th>Claims period</th><th>Insurance company</th><th>Certificate reference</th><th>Certificate date</th><th>Date received</th><th className="text-right">Tax credit (GH¢)</th><th>Status</th><th>Action</th></tr></thead><tbody>
             {(taxReceipts || []).map((receipt) => {
               const period = receiptEligiblePeriods.find((row) => row.id === receipt.settlement_period_id);
-              return <tr key={receipt.id}><td>{period ? `${period.period_start} – ${period.period_end}` : receipt.settlement_period_id}</td><td>{insurerRows.find((ins) => ins.id === receipt.insurance_company_id)?.company_name || receipt.insurance_company_id}</td><td className="font-mono text-xs">{receipt.certificate_reference}</td><td>{receipt.certificate_date}</td><td>{receipt.received_date}</td><td className="text-right font-semibold">{Number(receipt.tax_amount).toLocaleString("en-GH", { minimumFractionDigits: 2 })}</td></tr>;
+              const correction = (taxReceiptCorrections || []).find((item) => item.receipt_id === receipt.id);
+              return <tr key={receipt.id}><td>{period ? `${period.period_start} – ${period.period_end}` : receipt.settlement_period_id}</td><td>{insurerRows.find((ins) => ins.id === receipt.insurance_company_id)?.company_name || receipt.insurance_company_id}</td><td className="font-mono text-xs">{receipt.certificate_reference}</td><td>{receipt.certificate_date}</td><td>{receipt.received_date}</td><td className="text-right font-semibold">{Number(receipt.tax_amount).toLocaleString("en-GH", { minimumFractionDigits: 2 })}</td><td>{correction ? <Badge variant="outline">Corrected</Badge> : <Badge variant="secondary">Active</Badge>}</td><td>{canWriteReceipts && !correction && <Button type="button" size="sm" variant="outline" onClick={() => { setCorrectionReceipt(receipt); setCorrectionReason(""); }}>Correct</Button>}</td></tr>;
             })}
-            {!(taxReceipts || []).length && <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No insurer-paid WHT certificates have been recorded.</td></tr>}
+            {!(taxReceipts || []).length && <tr><td colSpan={8} className="py-6 text-center text-muted-foreground">No insurer-paid WHT certificates have been recorded.</td></tr>}
           </tbody></table></div>}
         <Dialog open={receiptDialogOpen} onOpenChange={setReceiptDialogOpen}>
           <DialogContent className="max-w-2xl">
@@ -212,6 +279,26 @@ export default function WithholdingTax() {
             </div>
             <div className="rounded-md border bg-muted/30 p-3 text-sm"><div className="flex justify-between gap-2"><span className="text-muted-foreground">Confirmed WHT</span><strong>GH¢ {Number(selectedReceiptPeriod?.actual_withholding_tax || 0).toLocaleString()}</strong></div><div className="mt-1 flex justify-between gap-2"><span className="text-muted-foreground">Previously receipted</span><strong>GH¢ {recordedForSelectedPeriod.toLocaleString()}</strong></div><div className="mt-1 flex justify-between gap-2"><span className="font-medium">Remaining certificate amount</span><strong>GH¢ {remainingCertificateAmount.toLocaleString()}</strong></div></div>
             <DialogFooter><Button type="button" variant="outline" onClick={() => setReceiptDialogOpen(false)}>Cancel</Button><Button type="button" disabled={savingReceipt || !receiptForm.settlementPeriodId} onClick={() => void saveTaxReceipt()}>Record certificate and post</Button></DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={Boolean(correctionReceipt)} onOpenChange={(open) => { if (!open && !savingCorrection) { setCorrectionReceipt(null); setCorrectionReason(""); } }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Correct WHT certificate</DialogTitle>
+              <DialogDescription>This performs a full correction only. The original certificate and journal remain unchanged; a compensating journal restores Accounts Receivable. Record any replacement certificate with a new reference.</DialogDescription>
+            </DialogHeader>
+            {correctionReceipt && <div className="rounded-md border bg-muted/30 p-3 text-sm space-y-1">
+              <p><span className="text-muted-foreground">Certificate:</span> {correctionReceipt.certificate_reference}</p>
+              <p><span className="text-muted-foreground">Amount:</span> GH¢ {Number(correctionReceipt.tax_amount).toLocaleString("en-GH", { minimumFractionDigits: 2 })}</p>
+            </div>}
+            <div className="space-y-2">
+              <Label htmlFor="wht-correction-reason">Reason for correction *</Label>
+              <Input id="wht-correction-reason" value={correctionReason} maxLength={1000} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Explain why this certificate must be reversed" />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={savingCorrection} onClick={() => { setCorrectionReceipt(null); setCorrectionReason(""); }}>Cancel</Button>
+              <Button type="button" disabled={savingCorrection || !correctionReason.trim()} onClick={() => void correctTaxReceipt()}>{savingCorrection ? "Correcting…" : "Post correction"}</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </section>
