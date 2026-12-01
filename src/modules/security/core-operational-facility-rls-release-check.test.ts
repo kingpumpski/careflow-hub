@@ -31,9 +31,9 @@ describe("core operational facility RLS release diagnostic", () => {
   });
 
   it("fails closed on PUBLIC and anon policies that can bypass authenticated facility scoping", () => {
-    expect(diagnostic).toContain("\'public\' = ANY(p.roles)");
-    expect(diagnostic).toContain("\'anon\' = ANY(p.roles)");
-    expect(diagnostic).toContain("has_table_privilege(\'anon\'");
+    expect(diagnostic).toContain("'public' = ANY(p.roles)");
+    expect(diagnostic).toContain("'anon' = ANY(p.roles)");
+    expect(diagnostic).toContain("has_table_privilege('anon'");
   });
 
   it("requires the table-specific workflow permissions", () => {
