@@ -43,7 +43,6 @@ type SettlementAdviceRow = {
   payment_advice_reference: string | null;
   settlement_status: string;
   period_type?: string;
-  actual_withholding_tax?: number | null;
 };
 
 export default function WithholdingTax() {
