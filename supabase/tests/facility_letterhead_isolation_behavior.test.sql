@@ -151,6 +151,17 @@ DECLARE
   v_facility_a TEXT := current_setting('test.letterhead_facility_a');
   v_facility_b TEXT := current_setting('test.letterhead_facility_b');
 BEGIN
+  IF NOT security_internal.user_has_facility_access(v_facility_a::uuid) THEN
+    RAISE EXCEPTION 'Storage fixture lacks active facility membership for Facility A';
+  END IF;
+  IF NOT security_internal.current_user_has_permission('settings.manage') THEN
+    RAISE EXCEPTION 'Storage fixture lacks settings.manage permission for Facility A';
+  END IF;
+  IF storage.foldername(v_facility_a || '/company-logo-owned.png')[1] IS DISTINCT FROM v_facility_a THEN
+    RAISE EXCEPTION 'Storage folder parser did not return the expected facility folder: %',
+      storage.foldername(v_facility_a || '/company-logo-owned.png');
+  END IF;
+
   INSERT INTO storage.objects(bucket_id,name,metadata)
   VALUES (
     'facility-logos',
