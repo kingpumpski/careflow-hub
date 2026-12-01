@@ -207,9 +207,9 @@ export default function Reports() {
         ? approvalVarianceRows.reduce((sum, period) => sum + Number(period.approval_variance || 0), 0)
         : null;
       const insurerSettlementRows = settlementCycleRows.filter((row) => row.insuranceCompanyId === ins.id);
-      const approvedGrossRows = insurerSettlementRows.filter((row) => row.approvedGross !== null);
+      const settlementApprovedGrossRows = insurerSettlementRows.filter((row) => row.approvedGross !== null);
       const expectedWhtRows = insurerSettlementRows.filter((row) => row.expectedActualWht !== null);
-      const expectedActualWht = approvedGrossRows.length > 0 && expectedWhtRows.length === approvedGrossRows.length
+      const expectedActualWht = settlementApprovedGrossRows.length > 0 && expectedWhtRows.length === settlementApprovedGrossRows.length
         ? expectedWhtRows.reduce((sum, row) => sum + Number(row.expectedActualWht || 0), 0)
         : null;
       const actualWhtRows = insurerSettlementRows.filter((row) => row.actualWht !== null);
