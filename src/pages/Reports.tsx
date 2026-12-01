@@ -10,6 +10,7 @@ import { buildReportPDFBlob, exportReportExcel } from "@/lib/exportUtils";
 import { HtmlPrintPreviewDialog, PdfPreviewDialog } from "@/components/shared/DocumentPreviewDialogs";
 import { toast } from "@/hooks/use-toast";
 import { calculateClaimGrossTotals, calculateWithholdingRateBasis } from "@/modules/reports/claimsReportCalculations";
+import { sumProvisionalWhtMemo } from "@/modules/reports/whtReportCalculations";
 import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
 import { summarizePaymentsByReceiptMonth } from "@/modules/settlements/receiptMonthSummary";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
@@ -258,7 +259,7 @@ export default function Reports() {
     // The provisional estimate is reconciliation data, not a ledger expense.
     // Read it from the insurer-period report rows so new submissions (which no
     // longer create WHT Expense journals) remain visible in the memo disclosure.
-    const provisionalWhtMemo = reportData.reduce((sum, row) => sum + Number(row.provisionalTax || 0), 0);
+    const provisionalWhtMemo = sumProvisionalWhtMemo(reportData);
     return { revenue, revAdj, provisionalWhtMemo, netRevenue: revenue - revAdj, netIncome: revenue - revAdj };
   }, [ledger, selectedCompanyId, filterByPeriod, reportData]);
 
