@@ -63,4 +63,21 @@ describe("settlement reconciliation report", () => {
     });
   });
 
+  it("shows a positive variance when insurer actual exceeds the rate-based expectation", () => {
+    const [row] = buildSettlementReconciliationRows([{
+      id: "cycle-positive", insurance_company_id: "insurer-a",
+      period_start: "2026-12-01", period_end: "2026-12-31",
+      total_claims_submitted: 1000, approved_gross_amount: 900,
+      provisional_withholding_tax: 75, withholding_tax_rate: 7.5,
+      rejection_amount: 100, actual_withholding_tax: 68.2,
+      payment_received: 831.8, settlement_status: "reconciled",
+    }]);
+    expect(row).toMatchObject({
+      expectedActualWht: 67.5,
+      actualWht: 68.2,
+      actualWhtVariance: 0.7,
+      approvedUnpaid: 0,
+    });
+  });
+
 });
