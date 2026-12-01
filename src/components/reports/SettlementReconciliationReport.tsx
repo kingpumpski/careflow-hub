@@ -27,6 +27,8 @@ export default function SettlementReconciliationReport({ periods, insurers }: {
         ["Rejected recorded", money(summary.rejectedCount > 0 ? summary.rejected : null)],
         ["Cash received recorded", money(summary.cashReceivedCount > 0 ? summary.cashReceived : null)],
         ["Actual WHT recorded", money(summary.actualWhtCount > 0 ? summary.actualWht : null)],
+        ["Expected WHT on approved gross", money(summary.expectedActualWhtCount > 0 ? summary.expectedActualWht : null)],
+        ["Actual less expected WHT", money(summary.actualWhtVarianceCount > 0 ? summary.actualWhtVariance : null)],
         ["Provisional WHT", money(summary.provisionalWht)],
         ["Approval variance", money(summary.approvalVarianceCount > 0 ? summary.approvalVariance : null)],
         ["Approved unpaid", money(summary.approvedUnpaidCount > 0 ? summary.approvedUnpaid : null)],
@@ -37,7 +39,7 @@ export default function SettlementReconciliationReport({ periods, insurers }: {
     <div className="overflow-x-auto rounded-md border">
       <table className="data-table min-w-[1250px]">
         <thead><tr>
-          <th>Claims cycle</th><th>Insurer</th><th>Status</th><th>Submitted</th><th>Approved gross</th><th>Rejected</th><th>Approval variance</th><th>Provisional WHT</th><th>Actual WHT</th><th>Cash received</th><th>Approved unpaid</th><th>Advice reference</th><th>Advice date</th><th>Receipt date</th>
+          <th>Claims cycle</th><th>Insurer</th><th>Status</th><th>Submitted</th><th>Approved gross</th><th>Rejected</th><th>Approval variance</th><th>Provisional WHT</th><th>Expected WHT</th><th>Actual WHT</th><th>Actual − Expected</th><th>Cash received</th><th>Approved unpaid</th><th>Advice reference</th><th>Advice date</th><th>Receipt date</th>
         </tr></thead>
         <tbody>
           {rows.map((row) => <tr key={row.id}>
@@ -49,7 +51,7 @@ export default function SettlementReconciliationReport({ periods, insurers }: {
             <td>{money(row.cashReceived)}</td><td>{money(row.approvedUnpaid)}</td>
             <td>{row.adviceReference || "—"}</td><td>{row.adviceDate || "—"}</td><td>{row.receiptDate || "—"}</td>
           </tr>)}
-          {rows.length === 0 && <tr><td colSpan={14} className="py-8 text-center text-muted-foreground">No settlement cycles are available for the selected reporting period.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={16} className="py-8 text-center text-muted-foreground">No settlement cycles are available for the selected reporting period.</td></tr>}
         </tbody>
       </table>
     </div>
