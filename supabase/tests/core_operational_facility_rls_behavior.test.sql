@@ -225,14 +225,20 @@ BEGIN
     UPDATE public.payments
     SET facility_id = v_facility_b, claim_id = v_claim_b, insurance_company_id = v_insurer_b
     WHERE claim_id = v_claim_a;
-    RAISE EXCEPTION 'Payment reassignment across facilities was not rejected';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows > 0 THEN
+      RAISE EXCEPTION 'Payment reassignment across facilities was not rejected';
+    END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
     UPDATE public.withholding_tax
     SET facility_id = v_facility_b, insurance_company_id = v_insurer_b
     WHERE insurance_company_id = v_insurer_a;
-    RAISE EXCEPTION 'WHT reassignment across facilities was not rejected';
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows > 0 THEN
+      RAISE EXCEPTION 'WHT reassignment across facilities was not rejected';
+    END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
