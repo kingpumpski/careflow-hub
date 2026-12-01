@@ -102,8 +102,10 @@ export function summarizeSettlementReconciliationRows(rows: readonly SettlementR
     return summary;
   }, {
     periodCount: 0, awaitingPaymentCount: 0, adviceReceivedCount: 0,
-    submitted: 0, approvedGross: 0, rejected: 0, provisionalWht: 0,
-    actualWht: 0, cashReceived: 0, approvalVariance: 0,
-    approvedUnpaid: 0, overSettled: 0, balancedCount: 0,
+    submitted: 0, approvedGross: 0, approvedGrossCount: 0,
+    rejected: 0, rejectedCount: 0, provisionalWht: 0,
+    actualWht: 0, actualWhtCount: 0, cashReceived: 0, cashReceivedCount: 0,
+    approvalVariance: 0, approvalVarianceCount: 0,
+    approvedUnpaid: 0, approvedUnpaidCount: 0, overSettled: 0, balancedCount: 0,
   });
 }
