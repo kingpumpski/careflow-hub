@@ -65,7 +65,7 @@ policy_checks AS (
       WHEN cardinality(required.permission_alternatives) > 0
         AND NOT EXISTS (
           SELECT 1
-          FROM unnest(required.permission_alternatives) permission_key
+          FROM unnest(required.permission_alternatives) AS perms(permission_key)
           WHERE position(permission_key IN
             lower(CASE WHEN required.command IN ('SELECT','DELETE') THEN coalesce(p.qual,'') ELSE coalesce(p.with_check,'') END)
           ) > 0
