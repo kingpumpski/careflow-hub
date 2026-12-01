@@ -6,7 +6,7 @@ DO $setup$
 DECLARE
   a uuid := '8a7b1c2d-3e4f-4051-8123-200000000001';
   b uuid := '8a7b1c2d-3e4f-4051-8123-200000000002';
-  fa uuid; fb uuid; ia uuid; ib uuid; pa uuid; pb uuid;
+  fa uuid; fb uuid; ia uuid; ib uuid; pa uuid; pa2 uuid; pb uuid;
 BEGIN
   INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
   VALUES
@@ -48,6 +48,12 @@ BEGIN
   ) VALUES (
     fa,ia,'2026-01-01','2026-01-31','month',1000,7.5,'awaiting_payment',a
   ) RETURNING id INTO pa;
+  INSERT INTO public.claims_settlement_periods(
+    facility_id,insurance_company_id,period_start,period_end,period_type,
+    total_claims_submitted,withholding_tax_rate,settlement_status,created_by
+  ) VALUES (
+    fa,ia,'2026-02-01','2026-02-28','month',1000,7.5,'awaiting_payment',a
+  ) RETURNING id INTO pa2;
 
   PERFORM set_config('request.jwt.claim.sub',b::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
@@ -66,6 +72,7 @@ BEGIN
   PERFORM set_config('test.wht_facility_b',fb::text,true);
   PERFORM set_config('test.wht_insurer_a',ia::text,true);
   PERFORM set_config('test.wht_period_a',pa::text,true);
+  PERFORM set_config('test.wht_period_a2',pa2::text,true);
   PERFORM set_config('test.wht_period_b',pb::text,true);
 END
 $setup$;
@@ -195,6 +202,23 @@ BEGIN
        WHERE id=current_setting('test.wht_period_a')::uuid) <> 67.50 THEN
     RAISE EXCEPTION 'Blocked reversal changed the certificate-supported actual WHT';
   END IF;
+
+  -- The same normalized certificate reference must also be rejected when
+  -- attempted against a different month for the same facility.
+  PERFORM public.record_claims_settlement_remittance(
+    current_setting('test.wht_period_a2')::uuid,
+    'ADVICE-WHT-002','2026-03-05','2026-03-06',
+    900.00,100.00,67.50,832.50
+  );
+  BEGIN
+    PERFORM public.record_withholding_tax_receipt(
+      current_setting('test.wht_period_a2')::uuid,
+      ' cert-2026-001 ','2026-03-01','2026-03-10',10.00,
+      'Same certificate reused against another claims month'
+    );
+    RAISE EXCEPTION 'A certificate reference was reused across settlement periods in one facility';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
 
   -- Normalized duplicate certificate references must fail.
   BEGIN

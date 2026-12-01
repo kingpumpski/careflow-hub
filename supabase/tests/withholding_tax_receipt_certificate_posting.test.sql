@@ -86,10 +86,11 @@ BEGIN
      AND tablename = 'withholding_tax_receipts'
      AND indexname = 'withholding_tax_receipts_certificate_once';
   IF v_index_definition IS NULL
+     OR position('UNIQUE' IN upper(v_index_definition)) = 0
      OR position('facility_id' IN v_index_definition) = 0
-     OR position('settlement_period_id' IN v_index_definition) = 0
+     OR position('settlement_period_id' IN v_index_definition) > 0
      OR position('lower(btrim(certificate_reference))' IN lower(v_index_definition)) = 0 THEN
-    RAISE EXCEPTION 'Certificate reference uniqueness must be case/whitespace normalized within facility and period';
+    RAISE EXCEPTION 'Normalized certificate references must be unique facility-wide, not merely within a settlement period';
   END IF;
 
   IF NOT EXISTS (
