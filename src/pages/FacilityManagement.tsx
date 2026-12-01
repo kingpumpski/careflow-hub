@@ -61,6 +61,7 @@ export default function FacilityManagement() {
   const profileRows = useMemo(() => (profiles ?? []) as ProfileRow[], [profiles]);
   const profileById = useMemo(() => new Map(profileRows.map((profile) => [profile.id, profile])), [profileRows]);
   const selectedFacility = facilityRows.find((facility) => facility.id === selectedFacilityId) ?? null;
+  const [refreshing, setRefreshing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [addingMember, setAddingMember] = useState(false);
   const [provisionalWhtRate, setProvisionalWhtRate] = useState("");
@@ -96,9 +97,24 @@ export default function FacilityManagement() {
   }, [selectedFacility?.id, selectedFacility?.settings?.withholding_tax_rate]);
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["facilities"] });
-    await queryClient.invalidateQueries({ queryKey: ["facility_memberships"] });
-    await queryClient.invalidateQueries({ queryKey: ["profiles"] });
+    if (offline || refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["facilities"], refetchType: "active" }, { throwOnError: true }),
+        queryClient.invalidateQueries({ queryKey: ["facility_memberships"], refetchType: "active" }, { throwOnError: true }),
+        queryClient.invalidateQueries({ queryKey: ["profiles"], refetchType: "active" }, { throwOnError: true }),
+      ]);
+      toast({ title: "Facility data refreshed", description: "The latest facility, membership and user records have been requested." });
+    } catch (cause) {
+      toast({
+        title: "Unable to refresh facility data",
+        description: cause instanceof Error ? cause.message : "The latest records could not be retrieved. Check your connection and access, then try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const createFacility = async (event: FormEvent<HTMLFormElement>) => {
@@ -199,7 +215,7 @@ export default function FacilityManagement() {
   if (!canManageFacilities) return <div className="stat-card py-12 text-center text-sm text-muted-foreground">System settings permission is required to manage facilities.</div>;
 
   return <div className="space-y-6 min-w-0">
-    <header className="page-header flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="page-title">Facilities & Access</h1><p className="page-description">Onboard facilities and control which existing CareFlow users can access each facility.</p></div><Button variant="outline" onClick={() => void refresh()} disabled={offline}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button></header>
+    <header className="page-header flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><h1 className="page-title">Facilities & Access</h1><p className="page-description">Onboard facilities and control which existing CareFlow users can access each facility.</p></div><Button variant="outline" onClick={() => void refresh()} disabled={offline || refreshing}><RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />{refreshing ? "Refreshing…" : "Refresh"}</Button></header>
     {offline && <div role="alert" className="rounded-lg border border-warning/40 bg-warning/5 p-4 text-sm">Facility administration requires an online connection.</div>}
     {!offline && !databaseCapabilities.facilityAdministration && <div role="status" className="rounded-lg border border-warning/40 bg-warning/5 p-4 text-sm"><p className="font-semibold">Facility onboarding is not yet released to this database</p><p className="mt-1">The production project has the facility tables but not the reviewed superuser-only onboarding, membership and WHT-rate RPCs. Create, add-member, suspend and rate changes are disabled until the approved migration and permission checks are deployed. Existing facility data is not changed.</p></div>}
 
