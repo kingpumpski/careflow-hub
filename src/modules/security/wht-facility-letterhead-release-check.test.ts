@@ -18,6 +18,7 @@ describe("WHT and letterhead release diagnostic", () => {
     expect(diagnostic).toContain("actual_withholding_tax_amount");
     expect(diagnostic).toContain("certified_wht_ledger_immutable");
     expect(diagnostic).toContain("authenticated SELECT only; direct INSERT/UPDATE/DELETE denied");
+    expect(diagnostic).toContain("CASE WHEN to_regclass('public.withholding_tax_receipts') IS NULL THEN 'relation missing'");
   });
 
   it("checks facility logo source and destination policy predicates independently", () => {
