@@ -10,6 +10,7 @@ import { buildReportPDFBlob, exportReportExcel } from "@/lib/exportUtils";
 import { HtmlPrintPreviewDialog, PdfPreviewDialog } from "@/components/shared/DocumentPreviewDialogs";
 import { toast } from "@/hooks/use-toast";
 import { calculateClaimGrossTotals, calculateWithholdingRateBasis } from "@/modules/reports/claimsReportCalculations";
+import { sumProvisionalWhtMemo } from "@/modules/reports/whtReportCalculations";
 import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
 import { summarizePaymentsByReceiptMonth } from "@/modules/settlements/receiptMonthSummary";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
@@ -255,9 +256,12 @@ export default function Reports() {
     const filteredLedger = filterByPeriod((ledger || []).filter((entry) => selectedCompanyId === "all" || entry.insurance_company_id === selectedCompanyId), "claim_year", "claim_month");
     const revenue = filteredLedger.filter((e: any) => e.account_credit === "Claims Revenue").reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
     const revAdj = filteredLedger.filter((e: any) => e.account_debit === "Revenue Adjustment").reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-    const whtExp = filteredLedger.filter((e: any) => e.account_debit === "WHT Expense").reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-    return { revenue, revAdj, whtExp, netRevenue: revenue - revAdj, netIncome: revenue - revAdj };
-  }, [ledger, selectedCompanyId, filterByPeriod]);
+    // The provisional estimate is reconciliation data, not a ledger expense.
+    // Read it from the insurer-period report rows so new submissions (which no
+    // longer create WHT Expense journals) remain visible in the memo disclosure.
+    const provisionalWhtMemo = sumProvisionalWhtMemo(reportData);
+    return { revenue, revAdj, provisionalWhtMemo, netRevenue: revenue - revAdj, netIncome: revenue - revAdj };
+  }, [ledger, selectedCompanyId, filterByPeriod, reportData]);
 
   const taxLiabilityData = useMemo(() => {
     const filteredLedger = filterByPeriod((ledger || []).filter((entry) => selectedCompanyId === "all" || entry.insurance_company_id === selectedCompanyId), "claim_year", "claim_month");
@@ -355,7 +359,7 @@ export default function Reports() {
     let columns: string[] = [];
     if (activeReport === "income") {
       columns = ["Income Statement Line", "Amount (GHS)"];
-      data = [["Claims Revenue", incomeData.revenue], ["Revenue Adjustments", incomeData.revAdj], ["Net Revenue", incomeData.netRevenue], ["Provisional WHT Estimate (not an expense)", incomeData.whtExp], ["Net Income", incomeData.netIncome]];
+      data = [["Claims Revenue", incomeData.revenue], ["Revenue Adjustments", incomeData.revAdj], ["Net Revenue", incomeData.netRevenue], ["Provisional WHT Estimate (not an expense)", incomeData.provisionalWhtMemo], ["Net Income", incomeData.netIncome]];
     } else if (activeReport === "receivables") {
       columns = ["Company", "Net Claim (GHS)", "Paid (GHS)", "WHT Credit Received (GHS)", "Outstanding (GHS)", "Collected"];
       const receivables = sortedReport.filter((row) => row.outstanding > 0);
@@ -435,7 +439,7 @@ export default function Reports() {
     const reportName = activeReport === "balance" ? "Account Balance" : activeReport === "income" ? "Income Statement" : activeReport === "receivables" ? "Outstanding Receivables" : activeReport === "tax" ? "Tax Liability" : activeReport === "receipts" ? "Cash Receipts by Month" : activeReport === "settlement" ? "Settlement Reconciliation" : activeReport === "operations" ? "Operational Performance" : "Claim Aging";
     let rows: Record<string, string | number | null>[] = [];
     if (activeReport === "income") {
-      rows = [{ "Income Statement Line": "Claims Revenue", "Amount (GHS)": incomeData.revenue }, { "Income Statement Line": "Revenue Adjustments", "Amount (GHS)": incomeData.revAdj }, { "Income Statement Line": "Net Revenue", "Amount (GHS)": incomeData.netRevenue }, { "Income Statement Line": "Provisional WHT Estimate (not an expense)", "Amount (GHS)": incomeData.whtExp }, { "Income Statement Line": "Net Income", "Amount (GHS)": incomeData.netIncome }];
+      rows = [{ "Income Statement Line": "Claims Revenue", "Amount (GHS)": incomeData.revenue }, { "Income Statement Line": "Revenue Adjustments", "Amount (GHS)": incomeData.revAdj }, { "Income Statement Line": "Net Revenue", "Amount (GHS)": incomeData.netRevenue }, { "Income Statement Line": "Provisional WHT Estimate (not an expense)", "Amount (GHS)": incomeData.provisionalWhtMemo }, { "Income Statement Line": "Net Income", "Amount (GHS)": incomeData.netIncome }];
     } else if (activeReport === "receivables") {
       rows = sortedReport.filter((row) => row.outstanding > 0).map((row) => ({ "Company": row.company, "Net Claim": row.netClaim, "Paid": row.paid, "WHT Credit Received": row.tax, "Outstanding": row.outstanding, "Collected %": row.netClaim > 0 ? Number((((row.paid + row.tax) / row.netClaim) * 100).toFixed(1)) : null }));
       rows.push({ "Company": "Grand Total", "Net Claim": grandNet, "Paid": grandPaid, "WHT Credit Received": grandTax, "Outstanding": grandOutstanding, "Collected %": grandNet > 0 ? Number((((grandPaid + grandTax) / grandNet) * 100).toFixed(1)) : null });
@@ -612,7 +616,7 @@ export default function Reports() {
                   <tr className="font-bold border-t"><td className="pl-4">Net Revenue</td><td className="text-right">GH¢ {incomeData.netRevenue.toLocaleString()}</td></tr>
                   <tr><td colSpan={2}>&nbsp;</td></tr>
                   <tr className="bg-muted/20"><td colSpan={2} className="font-bold">Tax information (not an expense)</td></tr>
-                  <tr><td className="pl-8 text-muted-foreground">Provisional WHT estimate — memo only</td><td className="text-right text-muted-foreground">GH¢ {incomeData.whtExp.toLocaleString()}</td></tr>
+                  <tr><td className="pl-8 text-muted-foreground">Provisional WHT estimate — memo only</td><td className="text-right text-muted-foreground">GH¢ {incomeData.provisionalWhtMemo.toLocaleString()}</td></tr>
                   <tr><td colSpan={2}>&nbsp;</td></tr>
                   <tr className="font-bold text-lg border-t-2 bg-success/5"><td>Net Income</td><td className="text-right text-success">GH¢ {incomeData.netIncome.toLocaleString()}</td></tr>
                 </tbody>

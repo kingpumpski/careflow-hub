@@ -43,3 +43,9 @@ export function calculateWhtReportSummary(
     taxCreditReceivable: taxCreditDebits - taxCreditCredits,
   };
 }
+
+
+/** Sum provisional estimates for a memo disclosure without relying on GL journals. */
+export function sumProvisionalWhtMemo(periodRows: readonly WhtReportPeriodRow[]): number {
+  return periodRows.reduce((sum, row) => sum + Number(row.provisionalTax || 0), 0);
+}
