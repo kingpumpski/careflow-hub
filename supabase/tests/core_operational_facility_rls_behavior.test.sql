@@ -57,6 +57,13 @@ BEGIN
     RAISE EXCEPTION 'Two distinct facility fixtures must be created';
   END IF;
 
+  -- Facility bootstrap requires the global superuser role. Remove that
+  -- bootstrap-only role before exercising ordinary facility-member RLS.
+  -- The facility owner memberships remain intact.
+  DELETE FROM public.user_roles WHERE user_id IN (v_user_a, v_user_b);
+  INSERT INTO public.user_roles (user_id, role)
+  VALUES (v_user_a, 'claims_officer'), (v_user_b, 'claims_officer');
+
   INSERT INTO public.insurance_companies (company_name, facility_id)
   VALUES ('RLS Insurer A', v_facility_a) RETURNING id INTO v_insurer_a;
   INSERT INTO public.insurance_companies (company_name, facility_id)
