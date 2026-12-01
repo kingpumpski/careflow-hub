@@ -98,6 +98,7 @@ BEGIN
     900.00,100.00,67.50,832.50
   );
   IF v_entry IS NULL THEN RAISE EXCEPTION 'Advice remittance did not return an entry'; END IF;
+  PERFORM set_config('test.wht_remittance_id',v_entry::text,true);
 
   SELECT * INTO v_period FROM public.claims_settlement_periods
    WHERE id=current_setting('test.wht_period_a')::uuid;
@@ -169,6 +170,30 @@ BEGIN
          OR account_debit ILIKE '%bank%' OR account_credit ILIKE '%bank%')
   ) THEN
     RAISE EXCEPTION 'A tax certificate must not create a cash or bank posting';
+  END IF;
+
+  -- Once a certificate-backed tax credit exists, the supporting advice cannot
+  -- be reversed independently. This protects the certified WHT / AR journal link.
+  BEGIN
+    PERFORM public.reverse_claims_settlement_remittance(
+      current_setting('test.wht_remittance_id')::uuid,
+      'Attempt to reverse advice after certificate posting'
+    );
+    RAISE EXCEPTION 'Advice reversal was accepted after certificate posting';
+  EXCEPTION WHEN SQLSTATE '55000' THEN NULL;
+  END;
+
+  IF EXISTS (
+    SELECT 1 FROM public.claims_settlement_remittances
+     WHERE entry_source='reversal'
+       AND reversal_of_id=current_setting('test.wht_remittance_id')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Blocked post-certificate reversal appended a compensating event';
+  END IF;
+
+  IF (SELECT actual_withholding_tax FROM public.claims_settlement_periods
+       WHERE id=current_setting('test.wht_period_a')::uuid) <> 67.50 THEN
+    RAISE EXCEPTION 'Blocked reversal changed the certificate-supported actual WHT';
   END IF;
 
   -- Normalized duplicate certificate references must fail.
