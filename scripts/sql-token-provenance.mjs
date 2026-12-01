@@ -69,7 +69,6 @@ export function tokenizeSql(sql) {
     if (ch === "$") {
       const end = readDollarQuoted(sql, i);
       if (end !== null) {
-        const delimiter = sql.slice(i).match(/^\$[A-Za-z_][A-Za-z_0-9]*\$|^\$\$/)[0];
         tokens.push({ type: "dollar-string", value: sql.slice(i, end) });
         i = end;
         continue;
