@@ -18,6 +18,10 @@ BEGIN
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
  SELECT x.facility_id INTO fb FROM public.create_facility_with_owner('SETTLE-RLS-B','Settlement RLS B','GH','Africa/Accra','GHS','DD/MM/YYYY') x;
  IF fa IS NULL OR fb IS NULL OR fa=fb THEN RAISE EXCEPTION 'Distinct facility fixtures required'; END IF;
+ -- Test-only bootstrap: production rate changes remain guarded by the admin RPC.
+ UPDATE public.facilities
+    SET settings = jsonb_set(COALESCE(settings,'{}'::jsonb),'{withholding_tax_rate}','7.5'::jsonb,true)
+  WHERE id IN(fa,fb);
  DELETE FROM public.user_roles WHERE user_id IN(a,b);
  INSERT INTO public.user_roles(user_id,role) VALUES(a,'accounts_officer'),(b,'accounts_officer');
  PERFORM set_config('request.jwt.claim.sub',a::text,true);
