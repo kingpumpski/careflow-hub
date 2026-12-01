@@ -74,9 +74,9 @@ BEGIN
     IF v_policy.policyname IS NULL
        OR NOT ('authenticated' = ANY(v_policy.roles))
        OR position('facility-logos' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0
-       OR position('user_has_facility_access' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0
+       OR position('user_has_active_facility_folder_access' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0
        OR position('settings.manage' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0
-       OR position('foldername' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0 THEN
+       OR position('user_has_active_facility_folder_access' IN coalesce(v_policy.qual, '') || ' ' || coalesce(v_policy.with_check, '')) = 0 THEN
       RAISE EXCEPTION 'Facility logo policy % must enforce bucket, facility path, membership and settings permission', v_policy_name;
     END IF;
   END LOOP;
@@ -116,8 +116,8 @@ BEGIN
   v_check := coalesce(v_upload.with_check, '');
   IF position('bucket_id' IN v_check) = 0
      OR position('facility-logos' IN v_check) = 0
-     OR position('foldername' IN v_check) = 0
-     OR position('user_has_facility_access' IN v_check) = 0
+     OR position('user_has_active_facility_folder_access' IN v_check) = 0
+     OR position('user_has_active_facility_folder_access' IN v_check) = 0
      OR position('settings.manage' IN v_check) = 0 THEN
     RAISE EXCEPTION 'Logo upload must validate the destination facility folder, active membership and settings permission';
   END IF;
@@ -125,20 +125,20 @@ BEGIN
   v_using := coalesce(v_update.qual, '');
   v_check := coalesce(v_update.with_check, '');
   IF position('facility-logos' IN v_using) = 0
-     OR position('foldername' IN v_using) = 0
-     OR position('user_has_facility_access' IN v_using) = 0
+     OR position('user_has_active_facility_folder_access' IN v_using) = 0
+     OR position('user_has_active_facility_folder_access' IN v_using) = 0
      OR position('settings.manage' IN v_using) = 0
      OR position('facility-logos' IN v_check) = 0
-     OR position('foldername' IN v_check) = 0
-     OR position('user_has_facility_access' IN v_check) = 0
+     OR position('user_has_active_facility_folder_access' IN v_check) = 0
+     OR position('user_has_active_facility_folder_access' IN v_check) = 0
      OR position('settings.manage' IN v_check) = 0 THEN
     RAISE EXCEPTION 'Logo update must validate both the existing object and the resulting object path';
   END IF;
 
   v_using := coalesce(v_delete.qual, '');
   IF position('facility-logos' IN v_using) = 0
-     OR position('foldername' IN v_using) = 0
-     OR position('user_has_facility_access' IN v_using) = 0
+     OR position('user_has_active_facility_folder_access' IN v_using) = 0
+     OR position('user_has_active_facility_folder_access' IN v_using) = 0
      OR position('settings.manage' IN v_using) = 0 THEN
     RAISE EXCEPTION 'Logo deletion must be restricted to the member facility folder';
   END IF;
