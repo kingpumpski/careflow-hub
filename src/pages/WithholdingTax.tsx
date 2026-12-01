@@ -266,7 +266,7 @@ export default function WithholdingTax() {
               <div className="md:col-span-2"><Label>Confirmed claims period</Label><select className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={receiptForm.settlementPeriodId} onChange={(e) => {
                 const periodId = e.target.value;
                 const period = receiptEligiblePeriods.find((row) => row.id === periodId);
-                const alreadyRecorded = (taxReceipts || []).filter((receipt) => receipt.settlement_period_id === periodId)
+                const alreadyRecorded = activeTaxReceipts.filter((receipt) => receipt.settlement_period_id === periodId)
                   .reduce((sum, receipt) => sum + Number(receipt.tax_amount || 0), 0);
                 const remaining = period ? Math.max(0, Number(period.actual_withholding_tax || 0) - alreadyRecorded) : 0;
                 setReceiptForm((current) => ({ ...current, settlementPeriodId: periodId, taxAmount: remaining > 0 ? remaining.toFixed(2) : "" }));
