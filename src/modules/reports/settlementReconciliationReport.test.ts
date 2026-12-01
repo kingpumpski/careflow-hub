@@ -46,4 +46,21 @@ describe("settlement reconciliation report", () => {
     }]);
     expect(rows[0]).toMatchObject({ submitted: 1200, provisionalWht: 60, approvedGross: null, actualWht: null, cashReceived: null, approvedUnpaid: null });
   });
+  it("counts complete advice even when cash receipt has not yet been recorded", () => {
+    const rows = buildSettlementReconciliationRows([{
+      id: "cycle-4", insurance_company_id: "insurer-a",
+      period_start: "2026-10-01", period_end: "2026-10-31",
+      total_claims_submitted: 1000, approved_gross_amount: 900,
+      provisional_withholding_tax: 75, rejection_amount: 100,
+      actual_withholding_tax: 67.5, payment_received: null,
+      settlement_status: "advice_received",
+    }]);
+    expect(rows[0]).toMatchObject({ adviceConfirmed: true, approvedUnpaid: null });
+    expect(summarizeSettlementReconciliationRows(rows)).toMatchObject({
+      awaitingPaymentCount: 0,
+      adviceReceivedCount: 1,
+      approvedUnpaidCount: 0,
+    });
+  });
+
 });
