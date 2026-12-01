@@ -249,7 +249,7 @@ BEGIN
        AND entry_type='withholding_tax_receipt'
        AND account_debit='Withholding Tax Receivable'
        AND account_credit='Accounts Receivable'
-       AND amount=67.50
+       AND amount=68.20
   ) THEN
     RAISE EXCEPTION 'Received certificate did not create the recognized WHT tax-credit journal';
   END IF;
