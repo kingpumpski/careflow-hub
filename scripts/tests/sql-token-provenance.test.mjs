@@ -51,3 +51,8 @@ test("preserves maximal user-defined operator boundaries", () => {
   assert.equal(compareSqlTokenStreams("SELECT a @> b", "SELECT a @ > b").equivalent, false);
   assert.equal(compareSqlTokenStreams("SELECT a + + b", "SELECT a ++ b").equivalent, false);
 });
+test("preserves PostgreSQL escape-string literals", () => {
+  const escaped = "SELECT E'a\\\\''b'";
+  assert.equal(tokenizeSql(escaped).length, 2);
+  assert.notEqual(compareSqlTokenStreams(escaped, "SELECT E'a'").equivalent, true);
+});
