@@ -126,3 +126,39 @@ describe("claims schedule outstanding balance", () => {
     }).outstanding).toBe(270);
   });
 });
+
+
+describe("certificate-backed schedule source readiness", () => {
+  it("rejects an empty result instead of presenting missing data as zero", async () => {
+    const { hasCompleteCertificateBackedScheduleSource } = await import("./claimsReportCalculations");
+    expect(hasCompleteCertificateBackedScheduleSource([])).toBe(false);
+  });
+
+  it("rejects legacy rows without certificate fields", async () => {
+    const { hasCompleteCertificateBackedScheduleSource } = await import("./claimsReportCalculations");
+    expect(hasCompleteCertificateBackedScheduleSource([{
+      approved_gross_amount: 900,
+      outstanding_amount: 300,
+    }])).toBe(false);
+  });
+
+  it("rejects rows without insurer-reported approved gross", async () => {
+    const { hasCompleteCertificateBackedScheduleSource } = await import("./claimsReportCalculations");
+    expect(hasCompleteCertificateBackedScheduleSource([{
+      approved_gross_amount: null,
+      certified_withholding_tax_amount: 0,
+      certificate_entry_count: 0,
+      outstanding_amount: 900,
+    }])).toBe(false);
+  });
+
+  it("accepts a complete certificate-backed row including zero certificate credits", async () => {
+    const { hasCompleteCertificateBackedScheduleSource } = await import("./claimsReportCalculations");
+    expect(hasCompleteCertificateBackedScheduleSource([{
+      approved_gross_amount: 900,
+      certified_withholding_tax_amount: 0,
+      certificate_entry_count: 0,
+      outstanding_amount: 300,
+    }])).toBe(true);
+  });
+});

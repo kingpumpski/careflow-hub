@@ -9,6 +9,7 @@ import { PdfPreviewDialog } from "@/components/shared/DocumentPreviewDialogs";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
 import { usePermissions } from "@/modules/security/usePermissions";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
+import { hasCompleteCertificateBackedScheduleSource } from "@/modules/reports/claimsReportCalculations";
 
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -33,15 +34,19 @@ interface ScheduleOutstandingRow {
   approved_gross_amount: number | string | null;
   paid_amount: number | string | null;
   outstanding_amount: number | string | null;
-  certified_withholding_tax_amount?: number | string | null;
+  certified_withholding_tax_amount: number | string | null;
+  certificate_entry_count: number | string | null;
 }
 
 export default function ScheduleGenerator() {
   const { can } = usePermissions();
   const canReadSchedule = can("claims.read") && can("payments.read");
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: canReadSchedule });
-  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: canReadSchedule && databaseCapabilities.withholdingTaxCertificateReceipts });
-  const canGenerateSchedule = canReadSchedule && databaseCapabilities.withholdingTaxCertificateReceipts && !outstandingPeriodsError;
+  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", {
+    select: "insurance_company_id,period_year,period_month,submitted_amount,rejected_amount,net_claim_amount,paid_amount,approved_gross_amount,outstanding_amount,certified_withholding_tax_amount,certificate_entry_count",
+    enabled: canReadSchedule && databaseCapabilities.withholdingTaxCertificateReceipts,
+    missingSchemaBehavior: "error",
+  });
   const periodRows = useMemo(() => (outstandingPeriods || []) as unknown as ScheduleOutstandingRow[], [outstandingPeriods]);
   const { data: settings } = useDocumentLetterheadSettings({ canReadDocument: can("reports.read"), canManageSettings: can("settings.manage") });
 
@@ -53,6 +58,18 @@ export default function ScheduleGenerator() {
   const [generated, setGenerated] = useState(false);
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  const selectedPeriodRows = useMemo(() => periodRows.filter((row) =>
+    Number(row.period_year) === Number(year)
+    && Number(row.period_month) >= Number(fromMonth)
+    && Number(row.period_month) <= Number(toMonth)
+    && (insurerId === "all" || row.insurance_company_id === insurerId)
+  ), [periodRows, year, fromMonth, toMonth, insurerId]);
+  const scheduleSourceComplete = hasCompleteCertificateBackedScheduleSource(selectedPeriodRows);
+  const canGenerateSchedule = canReadSchedule
+    && databaseCapabilities.withholdingTaxCertificateReceipts
+    && !outstandingPeriodsError
+    && scheduleSourceComplete;
 
   const years = useMemo(() => {
     const set = new Set<number>([currentYear]);
@@ -79,22 +96,16 @@ export default function ScheduleGenerator() {
     const from = Number(fromMonth), to = Number(toMonth);
     const out: Row[] = [];
     for (let month = from; month <= to; month++) {
-      const monthlyRows = periodRows.filter((row) =>
-        Number(row.period_year) === Number(year)
-        && Number(row.period_month) === month
-        && (insurerId === "all" || row.insurance_company_id === insurerId));
+      const monthlyRows = selectedPeriodRows.filter((row) => Number(row.period_month) === month);
+      if (monthlyRows.length === 0) continue;
       const submitted = monthlyRows.reduce((sum, row) => sum + Number(row.submitted_amount || 0), 0);
       const rejected = monthlyRows.reduce((sum, row) => sum + Number(row.rejected_amount || 0), 0);
-      const approvedGross = monthlyRows.reduce((sum, row) =>
-        sum + Number(row.approved_gross_amount ?? row.net_claim_amount ?? Math.max(Number(row.submitted_amount || 0) - Number(row.rejected_amount || 0), 0)), 0);
+      // Official schedules use only the insurer-stated approved gross.
+      // Never infer it from submitted less rejected or a legacy net-claim field.
+      const approvedGross = monthlyRows.reduce((sum, row) => sum + Number(row.approved_gross_amount), 0);
       const paid = monthlyRows.reduce((sum, row) => sum + Number(row.paid_amount || 0), 0);
-      const hasCertificateData = monthlyRows.some((row) => "certified_withholding_tax_amount" in row);
-      const withholdingTax = hasCertificateData
-        ? monthlyRows.reduce((sum, row) => sum + Number(row.certified_withholding_tax_amount || 0), 0)
-        : 0;
-      const outstanding = hasCertificateData
-        ? monthlyRows.reduce((sum, row) => sum + Number(row.outstanding_amount || 0), 0)
-        : Math.max(approvedGross - paid, 0);
+      const withholdingTax = monthlyRows.reduce((sum, row) => sum + Number(row.certified_withholding_tax_amount || 0), 0);
+      const outstanding = monthlyRows.reduce((sum, row) => sum + Number(row.outstanding_amount), 0);
       out.push({
         period: `${MONTHS[month - 1]} ${year}`,
         submitted,
@@ -107,7 +118,7 @@ export default function ScheduleGenerator() {
       });
     }
     return out;
-  }, [periodRows, insurerId, year, fromMonth, toMonth]);
+  }, [selectedPeriodRows, fromMonth, toMonth, year]);
 
   const totals = rows.reduce((acc, r) => ({
     withholdingTax: acc.withholdingTax + r.withholdingTax,
@@ -148,7 +159,9 @@ export default function ScheduleGenerator() {
 
       {!canReadSchedule && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">This schedule requires both claims.read and payments.read. Ask an administrator for the appropriate facility-scoped report access.</div>}
       {outstandingPeriodsError && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">The claims-period data source is unavailable. Schedule generation is disabled rather than showing misleading zero balances.</div>}
-      {!databaseCapabilities.withholdingTaxCertificateReceipts && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">Schedule generation is temporarily disabled. The production outstanding view has not yet been replaced with the certificate-backed calculation, so it cannot safely provide official WHT credit or outstanding figures.</div>}
+      {!databaseCapabilities.withholdingTaxCertificateReceipts && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">Official schedule generation is unavailable until the certificate-backed outstanding view is released and verified.</div>}
+      {databaseCapabilities.withholdingTaxCertificateReceipts && !outstandingPeriodsError && selectedPeriodRows.length === 0 && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">No claims settlement periods were found for the selected insurer and date range. Missing periods are not treated as zero balances.</div>}
+      {databaseCapabilities.withholdingTaxCertificateReceipts && selectedPeriodRows.some((row) => row.approved_gross_amount == null) && <div role="alert" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">The selected period contains no verified insurer-approved gross amount. Capture and verify the amount from the insurer's advice before generating an official schedule.</div>}
 
       <div className="stat-card grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
