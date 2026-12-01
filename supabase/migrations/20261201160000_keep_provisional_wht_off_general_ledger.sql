@@ -197,8 +197,8 @@ BEGIN
   );
 
   -- Provisional WHT is retained as a tax-reconciliation estimate in
-  -- public.withholding_tax and monthly_claim_submissions. It is not a tax
-  -- expense, WHT payable, cash receipt or receivable credit. Only a received
+  -- public.withholding_tax and monthly_claim_submissions. It is not a recognized
+  -- expense, liability, cash receipt or receivable credit. Only a received
   -- certificate creates the recognized WHT tax-credit journal.
 
   INSERT INTO public.monthly_claim_submissions (
