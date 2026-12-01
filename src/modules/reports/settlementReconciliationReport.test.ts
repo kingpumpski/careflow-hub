@@ -7,19 +7,19 @@ describe("settlement reconciliation report", () => {
       id: "cycle-1", insurance_company_id: "insurer-a",
       period_start: "2026-09-01", period_end: "2026-09-30",
       total_claims_submitted: "1000", approved_gross_amount: "900",
-      provisional_withholding_tax: "50", rejection_amount: "100",
+      provisional_withholding_tax: "75", withholding_tax_rate: "7.5", rejection_amount: "100",
       actual_withholding_tax: "22.50", payment_received: "877.50",
       settlement_status: "reconciled", payment_advice_reference: "ADV-SEP",
       payment_advice_date: "2026-10-10", actual_receipt_date: "2026-10-14",
     }]);
     expect(rows[0]).toMatchObject({
       periodStart: "2026-09-01", submitted: 1000, approvedGross: 900,
-      rejected: 100, provisionalWht: 50, actualWht: 22.5,
+      rejected: 100, provisionalWht: 75, expectedActualWht: 67.5, actualWht: 22.5, actualWhtVariance: -45,
       cashReceived: 877.5, adviceConfirmed: true, approvalVariance: 0,
       approvedUnpaid: 0, adviceReference: "ADV-SEP", receiptDate: "2026-10-14",
     });
     const summary = summarizeSettlementReconciliationRows(rows);
-    expect(summary).toMatchObject({ periodCount: 1, submitted: 1000, approvedGross: 900, provisionalWht: 50, actualWht: 22.5, cashReceived: 877.5, balancedCount: 1 });
+    expect(summary).toMatchObject({ periodCount: 1, submitted: 1000, approvedGross: 900, provisionalWht: 75, expectedActualWht: 67.5, expectedActualWhtCount: 1, actualWhtVariance: -45, actualWhtVarianceCount: 1, actualWht: 22.5, cashReceived: 877.5, balancedCount: 1 });
   });
 
   it("does not infer approved gross or unpaid balance for legacy advice without an approved amount", () => {
@@ -51,11 +51,11 @@ describe("settlement reconciliation report", () => {
       id: "cycle-4", insurance_company_id: "insurer-a",
       period_start: "2026-10-01", period_end: "2026-10-31",
       total_claims_submitted: 1000, approved_gross_amount: 900,
-      provisional_withholding_tax: 75, rejection_amount: 100,
+      provisional_withholding_tax: 75, withholding_tax_rate: 7.5, rejection_amount: 100,
       actual_withholding_tax: 67.5, payment_received: null,
       settlement_status: "advice_received",
     }]);
-    expect(rows[0]).toMatchObject({ adviceConfirmed: true, approvedUnpaid: null });
+    expect(rows[0]).toMatchObject({ adviceConfirmed: true, expectedActualWht: 67.5, actualWht: 67.5, actualWhtVariance: 0, approvedUnpaid: null });
     expect(summarizeSettlementReconciliationRows(rows)).toMatchObject({
       awaitingPaymentCount: 0,
       adviceReceivedCount: 1,
