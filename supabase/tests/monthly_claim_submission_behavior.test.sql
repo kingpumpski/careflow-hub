@@ -79,6 +79,7 @@ DECLARE
   v_period uuid;
   v_receipt uuid;
   v_balance numeric;
+  v_actual_wht numeric;
 BEGIN
   v_first := public.submit_monthly_claim_atomic(
     current_setting('test.monthly_wht_insurer')::uuid,
@@ -185,6 +186,13 @@ BEGIN
     v_period,'MONTHLY-WHT-ADVICE-001','2026-04-02','2026-04-03',
     900.00,100.00,68.20,832.50
   );
+
+  SELECT actual_withholding_tax INTO v_actual_wht
+    FROM public.claims_settlement_periods
+   WHERE id=v_period;
+  IF v_actual_wht IS DISTINCT FROM 68.20 THEN
+    RAISE EXCEPTION 'Insurer-confirmed actual WHT must be retained exactly; expected 68.20, got %',v_actual_wht;
+  END IF;
 
   SELECT outstanding_amount INTO v_balance
     FROM public.claims_outstanding_periods
