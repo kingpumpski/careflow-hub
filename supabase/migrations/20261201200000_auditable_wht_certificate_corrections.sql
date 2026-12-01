@@ -79,10 +79,11 @@ BEGIN
     RAISE EXCEPTION 'A receipt and a correction reason of 1 to 1000 characters are required.' USING ERRCODE = '22023';
   END IF;
 
+  -- Read the immutable receipt key first, then lock period before receipt.
+  -- This matches record_withholding_tax_receipt's lock order and avoids deadlocks.
   SELECT * INTO v_receipt
     FROM public.withholding_tax_receipts
-   WHERE id = p_receipt_id
-   FOR UPDATE;
+   WHERE id = p_receipt_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'The WHT certificate receipt was not found.' USING ERRCODE = 'P0002';
   END IF;
@@ -93,6 +94,14 @@ BEGIN
    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'The related claims settlement period was not found.' USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT * INTO v_receipt
+    FROM public.withholding_tax_receipts
+   WHERE id = p_receipt_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'The WHT certificate receipt was not found.' USING ERRCODE = 'P0002';
   END IF;
   IF v_period.facility_id <> v_receipt.facility_id
      OR v_period.insurance_company_id <> v_receipt.insurance_company_id THEN
