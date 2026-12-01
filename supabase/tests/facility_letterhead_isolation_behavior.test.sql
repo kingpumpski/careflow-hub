@@ -139,7 +139,6 @@ BEGIN
   IF NOT v_rejected THEN
     RAISE EXCEPTION 'Facility A member changed Facility B letterhead settings';
   END IF;
-  END;
 END
 $facility_a$;
 
