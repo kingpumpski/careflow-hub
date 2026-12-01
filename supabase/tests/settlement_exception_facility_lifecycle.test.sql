@@ -50,6 +50,7 @@ BEGIN
  SELECT (public.transition_settlement_exception_atomic(eid,'resolved','Reconciled to insurer advice.')).status INTO st;
  IF st <> 'resolved' THEN RAISE EXCEPTION 'Expected resolved, got %',st; END IF;
  PERFORM public.transition_settlement_exception_atomic(eid,'resolved','Idempotent repeated state.');
+ PERFORM set_config('test.settle_exception_a',eid::text,true);
  SELECT count(*) INTO n FROM public.settlement_exception_audit_events WHERE exception_id=eid;
  IF n <> 3 THEN RAISE EXCEPTION 'Expected three audit events, got %',n; END IF;
 END $facility_a$;
@@ -70,7 +71,7 @@ BEGIN
  END;
  BEGIN
   PERFORM public.transition_settlement_exception_atomic(
-   (SELECT id FROM public.settlement_exceptions WHERE settlement_period_id=current_setting('test.settle_period_a')::uuid),
+   current_setting('test.settle_exception_a')::uuid,
    'waived','Must be rejected.');
   RAISE EXCEPTION 'Facility B transitioned Facility A exception';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
