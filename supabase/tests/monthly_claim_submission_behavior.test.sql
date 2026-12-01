@@ -177,9 +177,10 @@ BEGIN
   SELECT settlement_period_id INTO v_period
     FROM public.monthly_claim_submissions
    WHERE claim_id=v_claim;
+  PERFORM set_config('test.monthly_wht_period',v_period::text,true);
 
-  -- Continue the new submission through advice and certificate receipt. The
-  -- advice-confirmed WHT remains outstanding until the certificate is received.
+  -- Claims officers submit claims and capture advice. Certificate receipt is
+  -- a separate finance control requiring payment/ledger write permission.
   PERFORM public.record_claims_settlement_remittance(
     v_period,'MONTHLY-WHT-ADVICE-001','2026-04-02','2026-04-03',
     900.00,100.00,67.50,832.50
@@ -193,6 +194,29 @@ BEGIN
     RAISE EXCEPTION 'Advice-only WHT must remain outstanding before certificate; got %',v_balance;
   END IF;
 
+END
+$submit$;
+
+-- Certificate recognition is performed by an accounts officer, not by
+-- granting claims officers broad payments.write or ledger.write permissions.
+RESET ROLE;
+UPDATE public.user_roles
+   SET role='accounts_officer'::public.app_role
+ WHERE user_id=current_setting('test.monthly_wht_user')::uuid;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub',current_setting('test.monthly_wht_user'),true);
+SELECT set_config(
+  'request.jwt.claims',
+  jsonb_build_object('sub',current_setting('test.monthly_wht_user'),'role','authenticated')::text,
+  true
+);
+
+DO $certificate$
+DECLARE
+  v_period uuid := current_setting('test.monthly_wht_period')::uuid;
+  v_receipt uuid;
+  v_balance numeric;
+BEGIN
   v_receipt := public.record_withholding_tax_receipt(
     v_period,'MONTHLY-WHT-CERT-001','2026-04-02','2026-04-10',
     67.50,'Full certificate for newly submitted claim'
@@ -230,6 +254,6 @@ BEGIN
     RAISE EXCEPTION 'Received certificate did not create the recognized WHT tax-credit journal';
   END IF;
 END
-$submit$;
+$certificate$;
 
 ROLLBACK;
