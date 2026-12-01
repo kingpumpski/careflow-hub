@@ -27,10 +27,11 @@ For example, with a test-only rate R:
 | Rejected | GHC 100 |
 | Approved gross | GHC 900 |
 | Provisional WHT | GHC 1,000 × R% |
-| Actual WHT | GHC 900 × R% |
-| Net cash received | GHC 900 − actual WHT |
+| Expected WHT on approved gross (comparison only) | GHC 900 × R% |
+| Actual WHT | Exact figure stated by the insurer on its advice |
+| Net cash received | Exact net amount stated/received from the insurer |
 
-The rate R is deliberately symbolic here; the facility must supply its approved statutory rate.
+The rate R is deliberately symbolic here; the facility must supply its approved statutory rate. CareFlow must not force the insurer-confirmed actual WHT to equal the expected comparison. It records the actual figure supplied, retains the provisional estimate based on submitted gross, and exposes any difference for reconciliation.
 
 ## Reporting
 
