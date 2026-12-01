@@ -42,3 +42,12 @@ test("returns stable candidate fingerprint and token count", () => {
   assert.equal(result.tokenCount, 3);
   assert.ok(result.fingerprint);
 });
+test("treats backslashes literally in standard-conforming strings", () => {
+  assert.equal(tokenizeSql("SELECT 'a\\\\'").length, 2);
+  assert.notEqual(compareSqlTokenStreams("SELECT 'a\\\\'", "SELECT 'a'").equivalent, true);
+});
+
+test("preserves maximal user-defined operator boundaries", () => {
+  assert.equal(compareSqlTokenStreams("SELECT a @> b", "SELECT a @ > b").equivalent, false);
+  assert.equal(compareSqlTokenStreams("SELECT a + + b", "SELECT a ++ b").equivalent, false);
+});
