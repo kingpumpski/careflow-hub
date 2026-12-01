@@ -73,19 +73,26 @@ export function calculateAppliedWithholdingTax(periods: readonly WithholdingPeri
 
 
 export interface ClaimsScheduleBalanceInput {
-  submittedGross: number;
-  rejectedGross: number;
   cashReceived: number;
   certifiedWithholdingTax: number;
-  approvedGross?: number | null;
+  approvedGross: number | null;
 }
 
-/** Calculate the insurer's true outstanding amount without treating provisional WHT as a settlement. */
+/**
+ * Calculate outstanding only from insurer-confirmed approved gross.
+ * Submitted less rejected is not a substitute for an insurer advice amount.
+ * A missing approved amount keeps both official figures unavailable.
+ */
 export function calculateClaimsScheduleBalance(input: ClaimsScheduleBalanceInput) {
-  const approvedGross = input.approvedGross == null
-    ? Math.max(input.submittedGross - input.rejectedGross, 0)
-    : Math.max(input.approvedGross, 0);
-  const outstanding = Math.max(approvedGross - input.cashReceived - input.certifiedWithholdingTax, 0);
+  if (input.approvedGross == null || !Number.isFinite(input.approvedGross)) {
+    return { approvedGross: null, outstanding: null };
+  }
+  const approvedGross = Math.max(input.approvedGross, 0);
+  const cashReceived = Number.isFinite(input.cashReceived) ? Math.max(input.cashReceived, 0) : 0;
+  const certifiedWithholdingTax = Number.isFinite(input.certifiedWithholdingTax)
+    ? Math.max(input.certifiedWithholdingTax, 0)
+    : 0;
+  const outstanding = Math.max(approvedGross - cashReceived - certifiedWithholdingTax, 0);
   return { approvedGross, outstanding };
 }
 

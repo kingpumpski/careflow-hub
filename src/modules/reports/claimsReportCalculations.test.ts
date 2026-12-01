@@ -89,19 +89,16 @@ describe("applied withholding tax by claims month", () => {
 
 
 describe("claims schedule outstanding balance", () => {
-  it("deducts rejected claims, cash and confirmed WHT from submitted gross", () => {
+  it("does not infer approved gross or outstanding from submitted less rejected", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
+      approvedGross: null,
       cashReceived: 600,
       certifiedWithholdingTax: 22.5,
-    })).toEqual({ approvedGross: 900, outstanding: 277.5 });
+    })).toEqual({ approvedGross: null, outstanding: null });
   });
 
-  it("prefers the insurer-approved gross when it differs from submitted less rejected", () => {
+  it("uses the insurer-approved gross when it differs from submitted less rejected", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
       approvedGross: 850,
       cashReceived: 600,
       certifiedWithholdingTax: 21.25,
@@ -110,8 +107,7 @@ describe("claims schedule outstanding balance", () => {
 
   it("does not reduce outstanding until a WHT certificate credit is recorded", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
+      approvedGross: 900,
       cashReceived: 600,
       certifiedWithholdingTax: 0,
     }).outstanding).toBe(300);
@@ -119,8 +115,7 @@ describe("claims schedule outstanding balance", () => {
 
   it("reduces outstanding only by the WHT amount supported by certificates received", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
+      approvedGross: 900,
       cashReceived: 600,
       certifiedWithholdingTax: 30,
     }).outstanding).toBe(270);

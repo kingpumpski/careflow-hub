@@ -27,6 +27,7 @@ export type SettlementReconciliationRow = {
   provisionalWht: number;
   actualWht: number | null;
   cashReceived: number | null;
+  adviceConfirmed: boolean;
   approvalVariance: number | null;
   approvedUnpaid: number | null;
   adviceReference: string | null;
@@ -50,8 +51,9 @@ export function buildSettlementReconciliationRows(
     const actualWht = amount(period.actual_withholding_tax);
     const cashReceived = amount(period.payment_received);
     const provisionalWht = amount(period.provisional_withholding_tax) ?? 0;
-    const hasConfirmedAdvice = period.settlement_status !== "awaiting_payment"
-      && approvedGross !== null && rejected !== null && actualWht !== null && cashReceived !== null;
+    const adviceConfirmed = period.settlement_status !== "awaiting_payment"
+      && approvedGross !== null && rejected !== null && actualWht !== null;
+    const hasConfirmedSettlement = adviceConfirmed && cashReceived !== null;
     return {
       id: period.id,
       insuranceCompanyId: period.insurance_company_id,
@@ -64,10 +66,11 @@ export function buildSettlementReconciliationRows(
       provisionalWht,
       actualWht,
       cashReceived,
+      adviceConfirmed,
       approvalVariance: approvedGross === null || rejected === null
         ? null
         : (Math.round((submitted - approvedGross - rejected) * 100) || 0) / 100,
-      approvedUnpaid: !hasConfirmedAdvice
+      approvedUnpaid: !hasConfirmedSettlement
         ? null
         : (Math.round((approvedGross! - actualWht! - cashReceived!) * 100) || 0) / 100,
       adviceReference: period.payment_advice_reference ?? null,
@@ -82,7 +85,7 @@ export function summarizeSettlementReconciliationRows(rows: readonly SettlementR
   return rows.reduce((summary, row) => {
     summary.periodCount += 1;
     if (row.status === "awaiting_payment") summary.awaitingPaymentCount += 1;
-    else summary.adviceReceivedCount += 1;
+    if (row.adviceConfirmed) summary.adviceReceivedCount += 1;
     summary.submitted += row.submitted;
     summary.provisionalWht += row.provisionalWht;
     if (row.approvedGross !== null) { summary.approvedGross += row.approvedGross; summary.approvedGrossCount += 1; }
@@ -99,8 +102,10 @@ export function summarizeSettlementReconciliationRows(rows: readonly SettlementR
     return summary;
   }, {
     periodCount: 0, awaitingPaymentCount: 0, adviceReceivedCount: 0,
-    submitted: 0, approvedGross: 0, rejected: 0, provisionalWht: 0,
-    actualWht: 0, cashReceived: 0, approvalVariance: 0,
-    approvedUnpaid: 0, overSettled: 0, balancedCount: 0,
+    submitted: 0, approvedGross: 0, approvedGrossCount: 0,
+    rejected: 0, rejectedCount: 0, provisionalWht: 0,
+    actualWht: 0, actualWhtCount: 0, cashReceived: 0, cashReceivedCount: 0,
+    approvalVariance: 0, approvalVarianceCount: 0,
+    approvedUnpaid: 0, approvedUnpaidCount: 0, overSettled: 0, balancedCount: 0,
   });
 }
