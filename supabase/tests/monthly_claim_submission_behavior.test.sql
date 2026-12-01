@@ -183,14 +183,14 @@ BEGIN
   -- a separate finance control requiring payment/ledger write permission.
   PERFORM public.record_claims_settlement_remittance(
     v_period,'MONTHLY-WHT-ADVICE-001','2026-04-02','2026-04-03',
-    900.00,100.00,67.50,832.50
+    900.00,100.00,68.20,832.50
   );
 
   SELECT outstanding_amount INTO v_balance
     FROM public.claims_outstanding_periods
    WHERE insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
      AND period_year=2026 AND period_month=3;
-  IF v_balance <> 67.50 THEN
+  IF v_balance <> 68.20 THEN
     RAISE EXCEPTION 'Advice-only WHT must remain outstanding before certificate; got %',v_balance;
   END IF;
 
@@ -219,7 +219,7 @@ DECLARE
 BEGIN
   v_receipt := public.record_withholding_tax_receipt(
     v_period,'MONTHLY-WHT-CERT-001','2026-04-02','2026-04-10',
-    67.50,'Full certificate for newly submitted claim'
+    68.20,'Full certificate for newly submitted claim'
   );
   IF v_receipt IS NULL THEN
     RAISE EXCEPTION 'Certificate receipt was not recorded for the new monthly submission';
