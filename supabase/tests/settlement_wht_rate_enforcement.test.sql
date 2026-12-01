@@ -39,13 +39,12 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(v_remittance_rpc) INTO v_rpc_definition;
-  IF position('v_expected_actual_wht' IN v_rpc_definition) = 0
+  IF position('p_actual_withholding_tax' IN v_rpc_definition) = 0
+     OR position('v_actual_entry' IN v_rpc_definition) = 0
      OR position('v_period.withholding_tax_rate' IN v_rpc_definition) = 0
-     OR position('p_approved_gross_amount' IN v_rpc_definition) = 0
-     OR position('v_approved * v_period.withholding_tax_rate' IN v_rpc_definition) = 0
-     OR position('p_actual_withholding_tax' IN v_rpc_definition) = 0
-     OR position('round(' IN lower(v_rpc_definition)) = 0 THEN
-    RAISE EXCEPTION 'Remittance RPC must calculate and enforce actual WHT from approved gross and the period rate';
+     OR position('v_expected_actual_wht' IN v_rpc_definition) > 0
+     OR position('Actual WHT must equal' IN v_rpc_definition) > 0 THEN
+    RAISE EXCEPTION 'Remittance RPC must preserve insurer-confirmed actual WHT independently of the provisional rate snapshot';
   END IF;
 
   IF has_function_privilege('anon', v_remittance_rpc, 'EXECUTE')
@@ -53,9 +52,10 @@ BEGIN
     RAISE EXCEPTION 'Remittance RPC execution grants are not correctly scoped';
   END IF;
 
-  IF round(900::numeric * 7.5::numeric / 100, 2) <> 67.50
-     OR round(900::numeric * 5::numeric / 100, 2) <> 45.00 THEN
-    RAISE EXCEPTION 'Approved-gross WHT calculation regression failed';
+  IF round(1000::numeric * 7.5::numeric / 100, 2) <> 75.00
+     OR round(900::numeric * 7.5::numeric / 100, 2) <> 67.50
+     OR 68.20 = round(900::numeric * 7.5::numeric / 100, 2) THEN
+    RAISE EXCEPTION 'Provisional and expected WHT calculation regression failed';
   END IF;
 END;
 $test$;
