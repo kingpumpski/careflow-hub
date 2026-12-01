@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: disposable-db-${{ github.workflow }}-${{ github.ref }}
+  # Push and pull_request events for the same head branch must share one
+  # local Supabase project/port namespace; otherwise parallel replays collide.
+  group: disposable-db-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
