@@ -49,18 +49,25 @@ export default function Reports() {
   const { can } = usePermissions();
   const missingReportPermissions = (REPORT_SOURCE_PERMISSIONS[activeReport] || []).filter((permission) => !can(permission));
   const reportSourceAccessMissing = missingReportPermissions.length > 0;
-  // Never consume the legacy view for official receivable/aging figures: it
-  // deducts advice/provisional WHT and has no certificate-receipt fields.
-  const certificateOutstandingUnavailable = !databaseCapabilities.withholdingTaxCertificateReceipts
-    && ["balance", "receivables", "aging"].includes(activeReport);
-
   const { data: claims } = useSupabaseQuery("claims", { enabled: can("claims.read") });
   const canReadAudit = can("audit.read");
   const canReadClaims = can("claims.read");
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: can("claims.read") || can("payments.read") });
   const { data: payments } = useSupabaseQuery("payments", { enabled: can("payments.read") });
   const { data: withholdingTax, error: withholdingTaxError } = useSupabaseQuery("withholding_tax", { enabled: can("ledger.read") || can("reports.read"), missingSchemaBehavior: "error" });
-  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", { enabled: can("claims.read") && can("payments.read") && databaseCapabilities.withholdingTaxCertificateReceipts, missingSchemaBehavior: "error" });
+  const { data: outstandingPeriods, error: outstandingPeriodsError } = useSupabaseQuery("claims_outstanding_periods", {
+    select: "insurance_company_id,period_year,period_month,submitted_amount,rejected_amount,net_claim_amount,paid_amount,withholding_tax_amount,outstanding_amount,outstanding_status,payment_entry_count,withholding_tax_entry_count,provisional_withholding_tax_amount,actual_withholding_tax_amount,approved_gross_amount,approval_variance,approved_unpaid_balance,certificate_entry_count,certified_withholding_tax_amount",
+    enabled: can("claims.read") && can("payments.read") && databaseCapabilities.withholdingTaxCertificateReceipts,
+    missingSchemaBehavior: "error",
+  });
+  // An empty result is not evidence of a zero balance. Official balance and
+  // aging reports require the certificate-aware view and at least one period.
+  const certificateOutstandingUnavailable = (
+    !databaseCapabilities.withholdingTaxCertificateReceipts
+    || Boolean(outstandingPeriodsError)
+    || !Array.isArray(outstandingPeriods)
+    || outstandingPeriods.length === 0
+  ) && ["balance", "receivables", "aging"].includes(activeReport);
   const { data: settlementPeriods, error: settlementPeriodsError } = useSupabaseQuery("claims_settlement_periods", { enabled: (activeReport === "settlement" || activeReport === "operations") && can("payments.read"), missingSchemaBehavior: "error" });
   const { data: auditLogs, error: auditLogsError } = useSupabaseQuery("audit_logs", { enabled: activeReport === "operations" && canReadAudit, orderBy: "changed_at", limit: 1000, missingSchemaBehavior: "error" });
   const { data: profiles } = useSupabaseQuery("profiles", { select: "id,full_name", enabled: activeReport === "operations" && canReadAudit });
