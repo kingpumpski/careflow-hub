@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateWhtReportSummary } from "./whtReportCalculations";
+import { calculateWhtReportSummary, sumProvisionalWhtMemo } from "./whtReportCalculations";
 
 describe("calculateWhtReportSummary", () => {
   it("keeps provisional and advice-confirmed WHT out of recognized tax-credit assets", () => {
@@ -54,5 +54,16 @@ describe("calculateWhtReportSummary", () => {
       adviceConfirmedPendingCertificate: 67.5,
       taxCreditReceivable: 30,
     });
+  });
+});
+
+
+describe("sumProvisionalWhtMemo", () => {
+  it("keeps estimates visible without provisional general-ledger journals", () => {
+    expect(sumProvisionalWhtMemo([
+      { id: "ins-a", provisionalTax: 75 },
+      { id: "ins-b", provisionalTax: "150.00" },
+      { id: "ins-c", provisionalTax: null },
+    ])).toBe(225);
   });
 });
