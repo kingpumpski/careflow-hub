@@ -111,6 +111,20 @@ table_checks AS (
         AND p.tablename = required.table_name
         AND p.permissive = 'PERMISSIVE'
         AND 'authenticated' = ANY(p.roles)) AS authenticated_permissive_policy_count,
+    (SELECT count(*) FROM pg_policies p
+      WHERE p.schemaname = 'public'
+        AND p.tablename = required.table_name
+        AND p.permissive = 'PERMISSIVE'
+        AND 'public' = ANY(p.roles)) AS public_permissive_policy_count,
+    (SELECT count(*) FROM pg_policies p
+      WHERE p.schemaname = 'public'
+        AND p.tablename = required.table_name
+        AND p.permissive = 'PERMISSIVE'
+        AND 'anon' = ANY(p.roles)) AS anon_permissive_policy_count,
+    CASE WHEN to_regclass('public.' || required.table_name) IS NOT NULL
+      THEN has_table_privilege('anon', to_regclass('public.' || required.table_name), 'SELECT')
+      ELSE false
+    END AS anon_select_granted,
     (SELECT count(*) FROM policy_checks pc
       WHERE pc.table_name = required.table_name AND pc.status <> 'PASS') AS failed_policy_count,
     (SELECT string_agg(pc.policy_name || '=' || pc.status, '; ' ORDER BY pc.policy_name)
@@ -124,11 +138,16 @@ SELECT
     WHEN relation_oid IS NULL THEN 'BLOCKED_MISSING_TABLE'
     WHEN NOT facility_column_present THEN 'BLOCKED_MISSING_FACILITY_COLUMN'
     WHEN NOT rls_enabled THEN 'BLOCKED_RLS_DISABLED'
+    WHEN public_permissive_policy_count > 0 THEN 'BLOCKED_PUBLIC_POLICY'
+    WHEN anon_permissive_policy_count > 0 OR anon_select_granted THEN 'BLOCKED_ANON_ACCESS'
     WHEN authenticated_permissive_policy_count <> 4 THEN 'BLOCKED_POLICY_COUNT'
     WHEN failed_policy_count > 0 THEN 'BLOCKED_POLICY_CONTRACT'
     ELSE 'PASS'
   END AS status,
   authenticated_permissive_policy_count,
+  public_permissive_policy_count,
+  anon_permissive_policy_count,
+  anon_select_granted,
   failed_policy_count,
   coalesce(policy_failures,'none') AS policy_failures,
   facility_column_present,
