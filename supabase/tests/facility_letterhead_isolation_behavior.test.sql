@@ -154,6 +154,12 @@ BEGIN
   IF NOT security_internal.user_has_facility_access(v_facility_a::uuid) THEN
     RAISE EXCEPTION 'Storage fixture lacks active facility membership for Facility A';
   END IF;
+  IF NOT security_internal.user_has_active_facility_folder_access(v_facility_a) THEN
+    RAISE EXCEPTION 'Storage folder helper did not recognize the caller active in Facility A';
+  END IF;
+  IF security_internal.user_has_active_facility_folder_access(v_facility_b) THEN
+    RAISE EXCEPTION 'Storage folder helper granted Facility A access to Facility B';
+  END IF;
   IF NOT security_internal.current_user_has_permission('settings.manage') THEN
     RAISE EXCEPTION 'Storage fixture lacks settings.manage permission for Facility A';
   END IF;
