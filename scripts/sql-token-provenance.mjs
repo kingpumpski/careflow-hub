@@ -9,7 +9,6 @@ function readQuoted(sql, start, quote) {
       if (sql[i + 1] === quote) { i += 2; continue; }
       return i + 1;
     }
-    if (quote === "'" && sql[i] === "\\" && i + 1 < sql.length) { i += 2; continue; }
     i++;
   }
   throw new Error(`Unterminated SQL quoted value at offset ${start}.`);
@@ -80,9 +79,15 @@ export function tokenizeSql(sql) {
       i += match.length;
       continue;
     }
-    const operator = OPERATORS.find((candidate) => sql.startsWith(candidate, i));
-    if (operator) { tokens.push({ type: "operator", value: operator }); i += operator.length; continue; }
+    // Preserve maximal PostgreSQL operator runs, including user-defined operators.
+    if ("~!@#%^&|`?+-*/<>=".includes(ch)) {
+      const start = i++;
+      while (i < sql.length && "~!@#%^&|`?+-*/<>=".includes(sql[i])) i++;
+      tokens.push({ type: "operator", value: sql.slice(start, i) });
+      continue;
+    }
     tokens.push({ type: "punctuation", value: ch });
+    i++;
     i++;
   }
   return tokens;
