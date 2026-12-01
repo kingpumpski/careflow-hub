@@ -1,8 +1,7 @@
-const OPERATORS = [
   "#>>", "->>", "!~~*", "~~*", "!~~", "~~", "::", ":=", "->", "#>", "<=", ">=", "<>", "!=", "||", "&&", "<<", ">>", "**",
 ];
 
-function readQuoted(sql, start, quote) {
+function readQuoted(sql, start, quote, backslashEscapes = false) {
   let i = start + 1;
   while (i < sql.length) {
     if (sql[i] === quote) {
@@ -50,6 +49,12 @@ export function tokenizeSql(sql) {
         else i++;
       }
       if (depth !== 0) throw new Error(`Unterminated SQL block comment at offset ${start}.`);
+      continue;
+    }
+    if ((ch === "E" || ch === "e") && sql[i + 1] === "'") {
+      const end = readQuoted(sql, i + 1, "'", true);
+      tokens.push({ type: "escape-string", value: sql.slice(i, end) });
+      i = end;
       continue;
     }
     if (ch === "'" || ch === '"') {
