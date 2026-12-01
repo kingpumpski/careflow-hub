@@ -21,6 +21,11 @@ BEGIN
   SELECT x.facility_id INTO fa
     FROM public.create_facility_with_owner('REM-REV-A','Remittance Reversal Test','GH','Africa/Accra','GHS','DD/MM/YYYY') x;
 
+  -- Configure the synthetic facility's approved WHT rate in disposable CI.
+  UPDATE public.facilities
+     SET settings = jsonb_set(COALESCE(settings,'{}'::jsonb),'{withholding_tax_rate}','7.5'::jsonb,true)
+   WHERE id=fa;
+
   UPDATE public.user_roles SET role='accounts_officer'::public.app_role WHERE user_id=a;
   INSERT INTO public.insurance_companies(company_name,facility_id)
   VALUES ('Remittance Reversal Insurer',fa) RETURNING id INTO ia;
