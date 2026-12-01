@@ -10,7 +10,7 @@ import { usePermissions } from "@/modules/security/usePermissions";
 import { assertDatabaseCapabilityAvailable, assertDirectTableMutationAllowed, DatabaseCapabilityUnavailableError, isDatabaseCapabilityAvailable } from "@/config/databaseTableCapabilities";
 import type { Permission } from "@/modules/security";
 
-type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "withholding_tax_receipts" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
+type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "withholding_tax_receipts" | "withholding_tax_receipt_corrections" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
 
 const REALTIME_TABLES = ["claims", "payments", "withholding_tax", "ledger_entries"];
 const OFFLINE_ENTITY_BY_TABLE: Partial<Record<TableName, OfflineEntity>> = {
@@ -27,7 +27,7 @@ const READ_PERMISSIONS_BY_TABLE: Partial<Record<TableName, Permission[]>> = {
   client_companies: ["masterdata.write", "claims.read"], doctors: ["masterdata.write"], procedures: ["masterdata.write", "claims.read"],
   patients: ["claims.read", "preauth.read"], pre_authorizations: ["preauth.read"], preauth_items: ["preauth.read"],
   preauth_versions: ["preauth.read"], preauth_email_log: ["preauth.read"], claims: ["claims.read"], payments: ["payments.read"],
-  withholding_tax: ["payments.read", "ledger.read", "reports.read"], withholding_tax_receipts: ["payments.read", "ledger.read"], system_settings: ["settings.manage"],
+  withholding_tax: ["payments.read", "ledger.read", "reports.read"], withholding_tax_receipts: ["payments.read", "ledger.read"], withholding_tax_receipt_corrections: ["payments.read", "ledger.read"], system_settings: ["settings.manage"],
   diagnosis_codes: ["preauth.read", "claims.read"], procedure_templates: ["preauth.read"], preauth_catalog_items: ["preauth.read", "claims.read"],
   ledger_entries: ["ledger.read", "reports.read"], audit_logs: ["audit.read"], user_roles: ["users.manage"],
   claims_settlement_periods: ["payments.read", "claims.settlement.read", "reports.read"], claims_settlement_remittances: ["payments.read", "claims.settlement.read"], claims_settlement_receipt_months: ["payments.read", "claims.settlement.read"], settlement_exceptions: ["payments.read", "claims.settlement.read"], settlement_exception_audit_events: ["payments.read", "claims.settlement.read"],
