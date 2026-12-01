@@ -157,3 +157,41 @@ BEGIN
   END IF;
 END;
 $test$;
+
+
+-- Guard the period-level accounting boundary: serialize receipts, reject invalid
+-- dates/precision, cap cumulative certificates at confirmed advice WHT, and
+-- reverse the provisional estimate at most once for the same settlement period.
+DO $test$
+DECLARE
+  v_rpc regprocedure := 'public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)'::regprocedure;
+  v_definition TEXT;
+  v_normalized TEXT;
+BEGIN
+  SELECT pg_get_functiondef(v_rpc) INTO v_definition;
+  v_normalized := lower(v_definition);
+
+  IF position('auth.uid()' IN v_normalized) = 0
+     OR position('p_certificate_date > p_received_date' IN v_normalized) = 0
+     OR position('p_tax_amount <> round(p_tax_amount, 2)' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'WHT certificate recorder must require an authenticated actor, ordered certificate/receipt dates and exact two-decimal amounts';
+  END IF;
+
+  IF position('for update' IN v_normalized) = 0
+     OR position('v_recorded + p_tax_amount > v_period.actual_withholding_tax' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'WHT certificate receipts must lock the settlement period and reject cumulative certificates above advice-confirmed actual WHT';
+  END IF;
+
+  IF position('wht-provisional-reversal:' IN v_normalized) = 0
+     OR position('withholding_tax_provisional_reversal' IN v_normalized) = 0
+     OR position('not exists' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'The period provisional WHT estimate must be reversed at most once when certificate evidence is first recorded';
+  END IF;
+
+  IF position('settlement_status not in' IN v_normalized) = 0
+     OR position('payment_advice_received' IN v_normalized) = 0
+     OR position('reconciled' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'Certificate receipts must be limited to periods with confirmed payment advice';
+  END IF;
+END;
+$test$;
