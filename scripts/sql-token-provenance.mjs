@@ -60,6 +60,11 @@ export function tokenizeSql(sql) {
       i = end;
       continue;
     }
+    if (sql.startsWith("::", i) || sql.startsWith(":=", i)) {
+      tokens.push({ type: "operator", value: sql.slice(i, i + 2) });
+      i += 2;
+      continue;
+    }
     if (ch === "'" || ch === '"') {
       const end = readQuoted(sql, i, ch);
       tokens.push({ type: ch === "'" ? "string" : "quoted-identifier", value: sql.slice(i, end) });
