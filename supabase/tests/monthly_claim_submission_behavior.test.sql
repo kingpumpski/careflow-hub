@@ -190,8 +190,8 @@ BEGIN
     FROM public.claims_outstanding_periods
    WHERE insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
      AND period_year=2026 AND period_month=3;
-  IF v_balance <> 68.20 THEN
-    RAISE EXCEPTION 'Advice-only WHT must remain outstanding before certificate; got %',v_balance;
+  IF v_balance <> 67.50 THEN
+    RAISE EXCEPTION 'Advice-only WHT must not reduce receivables before certificate; expected cash-only balance 67.50, got %',v_balance;
   END IF;
 
 END
