@@ -64,28 +64,42 @@ BEGIN
   INSERT INTO public.user_roles (user_id, role)
   VALUES (v_user_a, 'claims_officer'), (v_user_b, 'claims_officer');
 
+  -- Trigger-level tenant checks use auth.uid(), even while fixture setup runs
+  -- with the migration-test owner role. Switch the simulated identity to the
+  -- owning facility member before each facility's master-data writes.
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_user_a, 'role', 'authenticated')::text, true);
   INSERT INTO public.insurance_companies (company_name, facility_id)
   VALUES ('RLS Insurer A', v_facility_a) RETURNING id INTO v_insurer_a;
+
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_user_b, 'role', 'authenticated')::text, true);
   INSERT INTO public.insurance_companies (company_name, facility_id)
   VALUES ('RLS Insurer B', v_facility_b) RETURNING id INTO v_insurer_b;
 
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_user_a, 'role', 'authenticated')::text, true);
   INSERT INTO public.client_companies (company_name, insurance_company_id, facility_id)
   VALUES ('RLS Client A', v_insurer_a, v_facility_a) RETURNING id INTO v_client_a;
-  INSERT INTO public.client_companies (company_name, insurance_company_id, facility_id)
-  VALUES ('RLS Client B', v_insurer_b, v_facility_b) RETURNING id INTO v_client_b;
-
   INSERT INTO public.doctors (doctor_name, facility_id)
   VALUES ('RLS Doctor A', v_facility_a);
-  INSERT INTO public.doctors (doctor_name, facility_id)
-  VALUES ('RLS Doctor B', v_facility_b);
-
   INSERT INTO public.procedures (procedure_name, facility_id)
   VALUES ('RLS Procedure A', v_facility_a);
-  INSERT INTO public.procedures (procedure_name, facility_id)
-  VALUES ('RLS Procedure B', v_facility_b);
-
   INSERT INTO public.patients (patient_name, insurance_company_id, client_company_id, facility_id)
   VALUES ('RLS Patient A', v_insurer_a, v_client_a, v_facility_a) RETURNING id INTO v_patient_a;
+
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', v_user_b, 'role', 'authenticated')::text, true);
+  INSERT INTO public.client_companies (company_name, insurance_company_id, facility_id)
+  VALUES ('RLS Client B', v_insurer_b, v_facility_b) RETURNING id INTO v_client_b;
+  INSERT INTO public.doctors (doctor_name, facility_id)
+  VALUES ('RLS Doctor B', v_facility_b);
+  INSERT INTO public.procedures (procedure_name, facility_id)
+  VALUES ('RLS Procedure B', v_facility_b);
   INSERT INTO public.patients (patient_name, insurance_company_id, client_company_id, facility_id)
   VALUES ('RLS Patient B', v_insurer_b, v_client_b, v_facility_b) RETURNING id INTO v_patient_b;
 
