@@ -63,6 +63,26 @@ BEGIN
 END
 $setup$;
 
+DO $second_facility_setup$
+DECLARE
+  b uuid := '8a7b1c2d-3e4f-4051-8123-300000000002';
+  fb uuid;
+BEGIN
+  INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+  VALUES (b,'authenticated','authenticated','remittance-reversal-b@example.invalid','test-hash',now(),'{}','{}',now(),now())
+  ON CONFLICT(id) DO NOTHING;
+
+  UPDATE public.user_roles SET role='superuser'::public.app_role WHERE user_id=b;
+  PERFORM set_config('request.jwt.claim.sub',b::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+  SELECT x.facility_id INTO fb
+    FROM public.create_facility_with_owner('REM-REV-B','Remittance Reversal Test B','GH','Africa/Accra','GHS','DD/MM/YYYY') x;
+  UPDATE public.user_roles SET role='accounts_officer'::public.app_role WHERE user_id=b;
+  PERFORM set_config('test.rem_user_b',b::text,true);
+  PERFORM set_config('test.rem_facility_b',fb::text,true);
+END
+$second_facility_setup$;
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub',current_setting('test.rem_user'),true);
 SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.rem_user'),'role','authenticated')::text,true);
@@ -193,5 +213,38 @@ BEGIN
   END IF;
 END
 $receipt_month$;
+
+
+-- A separate facility officer must not reverse another facility's advice.
+SELECT set_config('request.jwt.claim.sub',current_setting('test.rem_user_b'),true);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.rem_user_b'),'role','authenticated')::text,true);
+
+DO $cross_facility$
+DECLARE
+  v_rejected boolean := false;
+  v_reason text;
+BEGIN
+  BEGIN
+    PERFORM public.reverse_claims_settlement_remittance(
+      current_setting('test.rem_second')::uuid,
+      'Cross-facility reversal must be denied'
+    );
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS v_reason = MESSAGE_TEXT;
+    v_rejected := v_reason = 'You do not have permission to correct advice for this facility.';
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'A user from Facility B reversed a Facility A remittance';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.claims_settlement_remittances
+     WHERE entry_source='reversal'
+       AND reversal_of_id=current_setting('test.rem_second')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Cross-facility attempt appended a reversal event';
+  END IF;
+END
+$cross_facility$;
 
 ROLLBACK;
