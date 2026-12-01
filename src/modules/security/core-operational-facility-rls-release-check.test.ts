@@ -23,9 +23,17 @@ describe("core operational facility RLS release diagnostic", () => {
       "facility_id is not null", "user_has_facility_access",
       "BLOCKED_USING_FACILITY_SCOPE", "BLOCKED_CHECK_FACILITY_SCOPE",
       "BLOCKED_UPDATE_USING_PERMISSION", "authenticated_permissive_policy_count <> 4",
+      "public_permissive_policy_count > 0", "BLOCKED_PUBLIC_POLICY",
+      "anon_permissive_policy_count > 0", "anon_select_granted", "BLOCKED_ANON_ACCESS",
     ]) expect(diagnostic).toContain(token);
     expect(diagnostic).toContain("BLOCKED_DELETE_ADMIN_SCOPE");
     expect(diagnostic).toContain("BLOCKED_UNRESTRICTED_PREDICATE");
+  });
+
+  it("fails closed on PUBLIC and anon policies that can bypass authenticated facility scoping", () => {
+    expect(diagnostic).toContain("\'public\' = ANY(p.roles)");
+    expect(diagnostic).toContain("\'anon\' = ANY(p.roles)");
+    expect(diagnostic).toContain("has_table_privilege(\'anon\'");
   });
 
   it("requires the table-specific workflow permissions", () => {
