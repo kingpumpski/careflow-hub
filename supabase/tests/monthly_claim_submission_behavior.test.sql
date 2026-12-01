@@ -79,6 +79,7 @@ DECLARE
   v_period uuid;
   v_receipt uuid;
   v_balance numeric;
+  v_actual_wht numeric;
 BEGIN
   v_first := public.submit_monthly_claim_atomic(
     current_setting('test.monthly_wht_insurer')::uuid,
@@ -183,15 +184,22 @@ BEGIN
   -- a separate finance control requiring payment/ledger write permission.
   PERFORM public.record_claims_settlement_remittance(
     v_period,'MONTHLY-WHT-ADVICE-001','2026-04-02','2026-04-03',
-    900.00,100.00,67.50,832.50
+    900.00,100.00,68.20,832.50
   );
+
+  SELECT actual_withholding_tax INTO v_actual_wht
+    FROM public.claims_settlement_periods
+   WHERE id=v_period;
+  IF v_actual_wht IS DISTINCT FROM 68.20 THEN
+    RAISE EXCEPTION 'Insurer-confirmed actual WHT must be retained exactly; expected 68.20, got %',v_actual_wht;
+  END IF;
 
   SELECT outstanding_amount INTO v_balance
     FROM public.claims_outstanding_periods
    WHERE insurance_company_id=current_setting('test.monthly_wht_insurer')::uuid
      AND period_year=2026 AND period_month=3;
   IF v_balance <> 67.50 THEN
-    RAISE EXCEPTION 'Advice-only WHT must remain outstanding before certificate; got %',v_balance;
+    RAISE EXCEPTION 'Advice-only WHT must not reduce receivables before certificate; expected cash-only balance 67.50, got %',v_balance;
   END IF;
 
 END
@@ -219,7 +227,7 @@ DECLARE
 BEGIN
   v_receipt := public.record_withholding_tax_receipt(
     v_period,'MONTHLY-WHT-CERT-001','2026-04-02','2026-04-10',
-    67.50,'Full certificate for newly submitted claim'
+    68.20,'Full certificate for newly submitted claim'
   );
   IF v_receipt IS NULL THEN
     RAISE EXCEPTION 'Certificate receipt was not recorded for the new monthly submission';
@@ -249,7 +257,7 @@ BEGIN
        AND entry_type='withholding_tax_receipt'
        AND account_debit='Withholding Tax Receivable'
        AND account_credit='Accounts Receivable'
-       AND amount=67.50
+       AND amount=68.20
   ) THEN
     RAISE EXCEPTION 'Received certificate did not create the recognized WHT tax-credit journal';
   END IF;
