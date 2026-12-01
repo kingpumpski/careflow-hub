@@ -1,0 +1,250 @@
+-- End-to-end WHT certificate posting and insurer-period outstanding balance test.
+-- Runs only in the disposable PostgreSQL migration replay; all fixtures roll back.
+BEGIN;
+
+DO $setup$
+DECLARE
+  a uuid := '8a7b1c2d-3e4f-4051-8123-200000000001';
+  b uuid := '8a7b1c2d-3e4f-4051-8123-200000000002';
+  fa uuid; fb uuid; ia uuid; ib uuid; pa uuid; pb uuid;
+BEGIN
+  INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+  VALUES
+    (a,'authenticated','authenticated','wht-a@example.invalid','test-hash',now(),'{}','{}',now(),now()),
+    (b,'authenticated','authenticated','wht-b@example.invalid','test-hash',now(),'{}','{}',now(),now())
+  ON CONFLICT(id) DO NOTHING;
+
+  UPDATE public.user_roles SET role='superuser'::public.app_role WHERE user_id IN(a,b);
+  PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+  SELECT x.facility_id INTO fa
+    FROM public.create_facility_with_owner('WHT-CERT-A','WHT Certificate A','GH','Africa/Accra','GHS','DD/MM/YYYY') x;
+
+  PERFORM set_config('request.jwt.claim.sub',b::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+  SELECT x.facility_id INTO fb
+    FROM public.create_facility_with_owner('WHT-CERT-B','WHT Certificate B','GH','Africa/Accra','GHS','DD/MM/YYYY') x;
+
+  IF fa IS NULL OR fb IS NULL OR fa=fb THEN
+    RAISE EXCEPTION 'Distinct facility fixtures are required';
+  END IF;
+
+  -- Disposable test configuration only; no production facility settings are changed.
+  UPDATE public.facilities
+     SET settings = jsonb_set(COALESCE(settings,'{}'::jsonb),'{withholding_tax_rate}','7.5'::jsonb,true)
+   WHERE id IN(fa,fb);
+
+  DELETE FROM public.user_roles WHERE user_id IN(a,b);
+  INSERT INTO public.user_roles(user_id,role)
+  VALUES (a,'accounts_officer'),(b,'accounts_officer');
+
+  PERFORM set_config('request.jwt.claim.sub',a::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+  INSERT INTO public.insurance_companies(company_name,facility_id)
+  VALUES ('WHT Certificate Insurer A',fa) RETURNING id INTO ia;
+  INSERT INTO public.claims_settlement_periods(
+    facility_id,insurance_company_id,period_start,period_end,period_type,
+    total_claims_submitted,withholding_tax_rate,settlement_status,created_by
+  ) VALUES (
+    fa,ia,'2026-01-01','2026-01-31','month',1000,7.5,'awaiting_payment',a
+  ) RETURNING id INTO pa;
+
+  PERFORM set_config('request.jwt.claim.sub',b::text,true);
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated')::text,true);
+  INSERT INTO public.insurance_companies(company_name,facility_id)
+  VALUES ('WHT Certificate Insurer B',fb) RETURNING id INTO ib;
+  INSERT INTO public.claims_settlement_periods(
+    facility_id,insurance_company_id,period_start,period_end,period_type,
+    total_claims_submitted,withholding_tax_rate,settlement_status,created_by
+  ) VALUES (
+    fb,ib,'2026-01-01','2026-01-31','month',2000,7.5,'awaiting_payment',b
+  ) RETURNING id INTO pb;
+
+  PERFORM set_config('test.wht_user_a',a::text,true);
+  PERFORM set_config('test.wht_user_b',b::text,true);
+  PERFORM set_config('test.wht_facility_a',fa::text,true);
+  PERFORM set_config('test.wht_facility_b',fb::text,true);
+  PERFORM set_config('test.wht_insurer_a',ia::text,true);
+  PERFORM set_config('test.wht_period_a',pa::text,true);
+  PERFORM set_config('test.wht_period_b',pb::text,true);
+END
+$setup$;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub',current_setting('test.wht_user_a'),true);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.wht_user_a'),'role','authenticated')::text,true);
+
+-- The legacy estimate is posted before payment advice. It must be reversed once
+-- when certificate evidence is first received, without touching cash accounts.
+INSERT INTO public.ledger_entries(
+  facility_id,account_debit,account_credit,amount,reference,description,
+  insurance_company_id,claim_month,claim_year,entry_type,entry_date
+) VALUES (
+  current_setting('test.wht_facility_a')::uuid,
+  'WHT Expense','WHT Payable',75.00,'WHT-PROVISIONAL:2026-01',
+  'Provisional estimate for submitted claims',
+  current_setting('test.wht_insurer_a')::uuid,1,2026,'withholding_tax','2026-01-31'
+);
+
+DO $advice$
+DECLARE
+  v_entry uuid;
+  v_period public.claims_settlement_periods%ROWTYPE;
+  v_balance numeric;
+BEGIN
+  v_entry := public.record_claims_settlement_remittance(
+    current_setting('test.wht_period_a')::uuid,
+    'ADVICE-WHT-001','2026-02-05','2026-02-06',
+    900.00,100.00,67.50,832.50
+  );
+  IF v_entry IS NULL THEN RAISE EXCEPTION 'Advice remittance did not return an entry'; END IF;
+
+  SELECT * INTO v_period FROM public.claims_settlement_periods
+   WHERE id=current_setting('test.wht_period_a')::uuid;
+  IF v_period.approved_gross_amount <> 900.00
+     OR v_period.rejection_amount <> 100.00
+     OR v_period.actual_withholding_tax <> 67.50
+     OR v_period.payment_received <> 832.50
+     OR v_period.settlement_status <> 'payment_advice_received' THEN
+    RAISE EXCEPTION 'Advice figures were not correctly persisted to the settlement period';
+  END IF;
+
+  SELECT outstanding_amount INTO v_balance
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=1;
+  IF v_balance <> 67.50 THEN
+    RAISE EXCEPTION 'Advice-only WHT must not reduce outstanding; expected 67.50, got %',v_balance;
+  END IF;
+END
+$advice$;
+
+DO $certificate$
+DECLARE
+  v_receipt uuid;
+  v_balance numeric;
+  v_certified numeric;
+  v_provisional numeric;
+  v_actual numeric;
+  v_journal uuid;
+  v_reversal_count integer;
+  v_reversal_amount numeric;
+  v_debit text;
+  v_credit text;
+  v_type text;
+BEGIN
+  v_receipt := public.record_withholding_tax_receipt(
+    current_setting('test.wht_period_a')::uuid,
+    'CERT-2026-001','2026-02-01','2026-02-10',30.00,'Partial certificate'
+  );
+  IF v_receipt IS NULL THEN RAISE EXCEPTION 'Partial certificate receipt was not created'; END IF;
+
+  SELECT outstanding_amount,certified_withholding_tax_amount,
+         provisional_withholding_tax_amount,actual_withholding_tax_amount
+    INTO v_balance,v_certified,v_provisional,v_actual
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=1;
+  IF v_balance <> 37.50 OR v_certified <> 30.00
+     OR v_provisional <> 75.00 OR v_actual <> 67.50 THEN
+    RAISE EXCEPTION 'Partial certificate balance mismatch: outstanding %, certified %, provisional %, actual %',
+      v_balance,v_certified,v_provisional,v_actual;
+  END IF;
+
+  SELECT journal_entry_id INTO v_journal
+    FROM public.withholding_tax_receipts WHERE id=v_receipt;
+  SELECT account_debit,account_credit,entry_type
+    INTO v_debit,v_credit,v_type
+    FROM public.ledger_entries WHERE id=v_journal;
+  IF v_debit <> 'Withholding Tax Receivable'
+     OR v_credit <> 'Accounts Receivable'
+     OR v_type <> 'withholding_tax_receipt' THEN
+    RAISE EXCEPTION 'Certificate journal must debit WHT Receivable and credit Accounts Receivable';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_entries
+     WHERE id=v_journal
+       AND (account_debit ILIKE '%cash%' OR account_credit ILIKE '%cash%'
+         OR account_debit ILIKE '%bank%' OR account_credit ILIKE '%bank%')
+  ) THEN
+    RAISE EXCEPTION 'A tax certificate must not create a cash or bank posting';
+  END IF;
+
+  -- Normalized duplicate certificate references must fail.
+  BEGIN
+    PERFORM public.record_withholding_tax_receipt(
+      current_setting('test.wht_period_a')::uuid,
+      ' cert-2026-001 ','2026-02-01','2026-02-11',1.00,'Duplicate normalized reference'
+    );
+    RAISE EXCEPTION 'Duplicate normalized certificate reference was accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+
+  -- The cumulative certificate amount cannot exceed advice-confirmed actual WHT.
+  BEGIN
+    PERFORM public.record_withholding_tax_receipt(
+      current_setting('test.wht_period_a')::uuid,
+      'CERT-OVER-001','2026-02-01','2026-02-12',37.51,'Exceeds remaining confirmed WHT'
+    );
+    RAISE EXCEPTION 'Certificate exceeding the remaining confirmed WHT was accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+
+  PERFORM public.record_withholding_tax_receipt(
+    current_setting('test.wht_period_a')::uuid,
+    'CERT-2026-002','2026-02-02','2026-02-13',37.50,'Final certificate'
+  );
+
+  SELECT outstanding_amount,certified_withholding_tax_amount
+    INTO v_balance,v_certified
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid
+     AND period_year=2026 AND period_month=1;
+  IF v_balance <> 0 OR v_certified <> 67.50 THEN
+    RAISE EXCEPTION 'Fully certified WHT should settle the WHT portion; outstanding %, certified %',v_balance,v_certified;
+  END IF;
+
+  SELECT count(*),COALESCE(sum(amount),0)
+    INTO v_reversal_count,v_reversal_amount
+    FROM public.ledger_entries
+   WHERE facility_id=current_setting('test.wht_facility_a')::uuid
+     AND entry_type='withholding_tax_provisional_reversal'
+     AND reference='WHT-PROVISIONAL-REVERSAL:'||current_setting('test.wht_period_a');
+  IF v_reversal_count <> 1 OR v_reversal_amount <> 75.00 THEN
+    RAISE EXCEPTION 'Provisional WHT must be reversed exactly once for 75.00; found count %, amount %',
+      v_reversal_count,v_reversal_amount;
+  END IF;
+END
+$certificate$;
+
+-- Facility B cannot read Facility A's receipt or record a receipt against its period.
+SELECT set_config('request.jwt.claim.sub',current_setting('test.wht_user_b'),true);
+SELECT set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.wht_user_b'),'role','authenticated')::text,true);
+
+DO $isolation$
+DECLARE
+  v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count
+    FROM public.withholding_tax_receipts
+   WHERE facility_id=current_setting('test.wht_facility_a')::uuid;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Facility B can read Facility A certificate receipts'; END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.claims_outstanding_periods
+   WHERE insurance_company_id=current_setting('test.wht_insurer_a')::uuid;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Facility B can read Facility A outstanding claims'; END IF;
+
+  BEGIN
+    PERFORM public.record_withholding_tax_receipt(
+      current_setting('test.wht_period_a')::uuid,
+      'CROSS-FACILITY-001','2026-02-01','2026-02-14',1.00,'Must be denied'
+    );
+    RAISE EXCEPTION 'Facility B recorded a certificate against Facility A period';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$isolation$;
+
+ROLLBACK;
