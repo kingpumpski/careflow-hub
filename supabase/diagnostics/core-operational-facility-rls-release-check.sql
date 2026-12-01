@@ -73,7 +73,7 @@ policy_checks AS (
       WHEN required.command = 'UPDATE'
         AND NOT EXISTS (
           SELECT 1
-          FROM unnest(required.permission_alternatives) permission_key
+          FROM unnest(required.permission_alternatives) AS perms(permission_key)
           WHERE position(permission_key IN lower(coalesce(p.qual,''))) > 0
         ) THEN 'BLOCKED_UPDATE_USING_PERMISSION'
       WHEN required.command = 'DELETE'
