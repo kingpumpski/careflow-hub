@@ -24,14 +24,14 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_user_a,'role','authenticated')::text,true);
   SELECT x.facility_id INTO v_facility_a
     FROM public.create_facility_with_owner(
-      'LETTERHEAD-ISOLATION-A','Letterhead Isolation A','GH','Africa/Accra','GHS','DD/MM/YYYY'
+      'LTRHD-A','Letterhead Isolation A','GH','Africa/Accra','GHS','DD/MM/YYYY'
     ) x;
 
   PERFORM set_config('request.jwt.claim.sub',v_user_b::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_user_b,'role','authenticated')::text,true);
   SELECT x.facility_id INTO v_facility_b
     FROM public.create_facility_with_owner(
-      'LETTERHEAD-ISOLATION-B','Letterhead Isolation B','GH','Africa/Accra','GHS','DD/MM/YYYY'
+      'LTRHD-B','Letterhead Isolation B','GH','Africa/Accra','GHS','DD/MM/YYYY'
     ) x;
 
   IF v_facility_a IS NULL OR v_facility_b IS NULL OR v_facility_a = v_facility_b THEN
