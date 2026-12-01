@@ -107,8 +107,7 @@ describe("claims schedule outstanding balance", () => {
 
   it("does not reduce outstanding until a WHT certificate credit is recorded", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
+      approvedGross: 900,
       cashReceived: 600,
       certifiedWithholdingTax: 0,
     }).outstanding).toBe(300);
@@ -116,8 +115,7 @@ describe("claims schedule outstanding balance", () => {
 
   it("reduces outstanding only by the WHT amount supported by certificates received", () => {
     expect(calculateClaimsScheduleBalance({
-      submittedGross: 1000,
-      rejectedGross: 100,
+      approvedGross: 900,
       cashReceived: 600,
       certifiedWithholdingTax: 30,
     }).outstanding).toBe(270);
