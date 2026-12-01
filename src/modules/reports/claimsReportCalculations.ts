@@ -88,3 +88,29 @@ export function calculateClaimsScheduleBalance(input: ClaimsScheduleBalanceInput
   const outstanding = Math.max(approvedGross - input.cashReceived - input.certifiedWithholdingTax, 0);
   return { approvedGross, outstanding };
 }
+
+
+export interface CertificateBackedScheduleSourceRow {
+  approved_gross_amount?: number | string | null;
+  certified_withholding_tax_amount?: number | string | null;
+  certificate_entry_count?: number | string | null;
+  outstanding_amount?: number | string | null;
+}
+
+/**
+ * An official schedule requires explicit insurer-approved gross and the
+ * certificate-backed view contract. Empty or legacy/incomplete rows are not
+ * interpreted as zero balances.
+ */
+export function hasCompleteCertificateBackedScheduleSource(
+  rows: readonly CertificateBackedScheduleSourceRow[],
+): boolean {
+  return rows.length > 0 && rows.every((row) =>
+    row.approved_gross_amount != null
+    && "certified_withholding_tax_amount" in row
+    && row.certified_withholding_tax_amount != null
+    && "certificate_entry_count" in row
+    && row.certificate_entry_count != null
+    && row.outstanding_amount != null
+  );
+}
