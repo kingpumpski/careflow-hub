@@ -64,6 +64,15 @@ BEGIN
   PERFORM set_config('test.letterhead_user_b',v_user_b::text,true);
   PERFORM set_config('test.letterhead_facility_a',v_facility_a::text,true);
   PERFORM set_config('test.letterhead_facility_b',v_facility_b::text,true);
+
+  -- Seed a second-facility object as the migration-test owner. Facility A must
+  -- not be able to mutate or delete this object through Storage RLS.
+  INSERT INTO storage.objects(bucket_id,name,metadata)
+  VALUES (
+    'facility-logos',
+    v_facility_b::text || '/company-logo-seeded.png',
+    '{"mimetype":"image/png","size":128}'::jsonb
+  );
 END
 $setup$;
 
@@ -132,6 +141,90 @@ BEGIN
   END IF;
 END
 $facility_a$;
+
+-- Storage policies must scope every mutating operation to the facility folder.
+-- Public SELECT is intentional because the bucket stores public company logos.
+DO $storage_isolation$
+DECLARE
+  v_rejected BOOLEAN := false;
+  v_rows INTEGER := 0;
+  v_facility_a TEXT := current_setting('test.letterhead_facility_a');
+  v_facility_b TEXT := current_setting('test.letterhead_facility_b');
+BEGIN
+  IF NOT security_internal.user_has_facility_access(v_facility_a::uuid) THEN
+    RAISE EXCEPTION 'Storage fixture lacks active facility membership for Facility A';
+  END IF;
+  IF NOT security_internal.user_has_active_facility_folder_access(v_facility_a) THEN
+    RAISE EXCEPTION 'Storage folder helper did not recognize the caller active in Facility A';
+  END IF;
+  IF security_internal.user_has_active_facility_folder_access(v_facility_b) THEN
+    RAISE EXCEPTION 'Storage folder helper granted Facility A access to Facility B';
+  END IF;
+  IF NOT security_internal.current_user_has_permission('settings.manage') THEN
+    RAISE EXCEPTION 'Storage fixture lacks settings.manage permission for Facility A';
+  END IF;
+  IF (storage.foldername(v_facility_a || '/company-logo-owned.png'))[1] IS DISTINCT FROM v_facility_a THEN
+    RAISE EXCEPTION 'Storage folder parser did not return the expected facility folder: %',
+      storage.foldername(v_facility_a || '/company-logo-owned.png');
+  END IF;
+
+  INSERT INTO storage.objects(bucket_id,name,metadata)
+  VALUES (
+    'facility-logos',
+    v_facility_a || '/company-logo-owned.png',
+    '{"mimetype":"image/png","size":128}'::jsonb
+  );
+
+  UPDATE storage.objects
+     SET metadata='{"mimetype":"image/png","size":256}'::jsonb
+   WHERE bucket_id='facility-logos'
+     AND name=v_facility_a || '/company-logo-owned.png';
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'Facility A could not update its own logo object';
+  END IF;
+
+  v_rejected := false;
+  BEGIN
+    INSERT INTO storage.objects(bucket_id,name,metadata)
+    VALUES (
+      'facility-logos',
+      v_facility_b || '/company-logo-injected.png',
+      '{"mimetype":"image/png","size":128}'::jsonb
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_rejected := true;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Facility A uploaded a logo into Facility B storage path';
+  END IF;
+
+  UPDATE storage.objects
+     SET metadata='{"mimetype":"image/png","size":999}'::jsonb
+   WHERE bucket_id='facility-logos'
+     AND name=v_facility_b || '/company-logo-seeded.png';
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 0 THEN
+    RAISE EXCEPTION 'Facility A modified Facility B logo metadata';
+  END IF;
+
+  -- Supabase Storage deliberately rejects direct SQL DELETEs from
+  -- storage.objects before RLS can evaluate them. Verify the DELETE policy
+  -- definition here; actual object deletion must use the Storage API.
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_policies
+     WHERE schemaname = 'storage'
+       AND tablename = 'objects'
+       AND policyname = 'facility_logos_member_delete'
+       AND cmd = 'DELETE'
+       AND qual ILIKE '%user_has_active_facility_folder_access%'
+       AND qual ILIKE '%current_user_has_permission%'
+  ) THEN
+    RAISE EXCEPTION 'Facility logo DELETE policy is missing its facility and permission guards';
+  END IF;
+END
+$storage_isolation$;
 
 -- Facility B can read its own settings, but must never inherit Facility A's
 -- facility-specific value through the global-branding fallback.
