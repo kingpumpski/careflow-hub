@@ -196,6 +196,38 @@ BEGIN
 END
 $reverse$;
 
+-- Recording a fresh advice after a reversal must continue to exclude the
+-- original/reversal pair from all settlement-period totals.
+DO $append_after_reversal$
+DECLARE
+  v_third uuid;
+  v_period public.claims_settlement_periods%ROWTYPE;
+BEGIN
+  v_third := public.record_claims_settlement_remittance(
+    current_setting('test.rem_period')::uuid,
+    'ADVICE-REV-003','2026-04-14','2026-04-15',
+    50.00,0.00,3.75,46.25
+  );
+  PERFORM set_config('test.rem_third',v_third::text,true);
+
+  SELECT * INTO v_period
+    FROM public.claims_settlement_periods
+   WHERE id=current_setting('test.rem_period')::uuid;
+  IF v_period.approved_gross_amount <> 150.00
+     OR v_period.rejection_amount <> 0.00
+     OR v_period.actual_withholding_tax <> 11.25
+     OR v_period.payment_received <> 138.75
+     OR v_period.payment_advice_reference <> 'ADVICE-REV-003'
+     OR v_period.actual_receipt_date <> '2026-04-15'::date
+     OR v_period.settlement_status <> 'payment_advice_received' THEN
+    RAISE EXCEPTION 'Appending advice after a reversal must recompute totals from active events only: approved %, rejected %, WHT %, cash %, ref %, receipt %',
+      v_period.approved_gross_amount,v_period.rejection_amount,
+      v_period.actual_withholding_tax,v_period.payment_received,
+      v_period.payment_advice_reference,v_period.actual_receipt_date;
+  END IF;
+END
+$append_after_reversal$;
+
 DO $receipt_month$
 DECLARE
   v_cash numeric;
@@ -208,8 +240,8 @@ BEGIN
    WHERE facility_id=current_setting('test.rem_facility')::uuid
      AND insurance_company_id=current_setting('test.rem_insurer')::uuid
      AND receipt_year=2026 AND receipt_month_number=4;
-  IF v_cash <> 92.50 OR v_wht <> 7.50 OR v_count <> 1 THEN
-    RAISE EXCEPTION 'Receipt-month report must exclude reversed advice; cash %, WHT %, count %',v_cash,v_wht,v_count;
+  IF v_cash <> 138.75 OR v_wht <> 11.25 OR v_count <> 2 THEN
+    RAISE EXCEPTION 'Receipt-month report must exclude reversed advice and include the later active event; cash %, WHT %, count %',v_cash,v_wht,v_count;
   END IF;
 END
 $receipt_month$;
