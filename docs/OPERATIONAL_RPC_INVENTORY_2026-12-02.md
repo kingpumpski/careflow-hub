@@ -37,7 +37,7 @@ Present relations include `facilities`, `facility_memberships`, `claims_settleme
 Required settlement columns remain absent:
 
 - `claims_settlement_periods.approved_gross_amount`;
-- `claims_settlement_periods.actual_receipt_date);
+- `claims_settlement_periods.actual_receipt_date`;
 - certificate-backed/provisional/actual WHT and approved-balance fields on `claims_outstanding_periods`.
 
 The current `claims_outstanding_periods` is a SECURITY INVOKER view, but its exposed columns do not include the certificate-backed accounting contract. It must not be used to represent WHT certificate credits.
