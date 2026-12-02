@@ -50,7 +50,8 @@ BEGIN
      OR position('user_has_facility_access' IN coalesce(v_insert_policy.with_check, '')) = 0
      OR position('ledger.write' IN coalesce(v_insert_policy.with_check, '')) = 0
      OR position('withholding_tax_receipt' IN coalesce(v_insert_policy.with_check, '')) = 0
-     OR position('withholding_tax_provisional_reversal' IN coalesce(v_insert_policy.with_check, '')) = 0 THEN
+     OR position('withholding_tax_provisional_reversal' IN coalesce(v_insert_policy.with_check, '')) = 0
+     OR position('withholding_tax_receipt_correction' IN coalesce(v_insert_policy.with_check, '')) = 0 THEN
     RAISE EXCEPTION 'Facility-scoped ledger insert policy must require membership, ledger.write and exclude protected WHT journal types';
   END IF;
 
@@ -59,7 +60,8 @@ BEGIN
   IF position('OLD.entry_type' IN v_trigger_definition) = 0
      OR position('NEW.entry_type' IN v_trigger_definition) = 0
      OR position('withholding_tax_receipt' IN v_trigger_definition) = 0
-     OR position('withholding_tax_provisional_reversal' IN v_trigger_definition) = 0 THEN
+     OR position('withholding_tax_provisional_reversal' IN v_trigger_definition) = 0
+     OR position('withholding_tax_receipt_correction' IN v_trigger_definition) = 0 THEN
     RAISE EXCEPTION 'WHT journal immutability trigger must block edits to protected rows and promotion of ordinary rows into protected WHT types';
   END IF;
 
