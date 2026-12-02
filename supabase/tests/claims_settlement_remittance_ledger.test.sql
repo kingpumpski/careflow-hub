@@ -114,7 +114,7 @@ BEGIN
   IF has_function_privilege('authenticated', v_refresh, 'EXECUTE')
      OR position('approved_gross_amount' in pg_get_functiondef(v_refresh)) = 0
      OR position('entry_source = ''reversal''' in pg_get_functiondef(v_refresh)) = 0
-     OR position('ORDER BY r.advice_date DESC, r.created_at DESC, r.id DESC' in pg_get_functiondef(v_refresh)) = 0 THEN
+     OR position('ORDER BY r.advice_date DESC NULLS LAST, r.created_at DESC, r.id DESC' in pg_get_functiondef(v_refresh)) = 0 THEN
     RAISE EXCEPTION 'Private total-refresh helper must remain inaccessible to clients, aggregate compensating reversals and select latest advice by business date';
   END IF;
   IF NOT has_function_privilege('authenticated', v_reverse, 'EXECUTE')
