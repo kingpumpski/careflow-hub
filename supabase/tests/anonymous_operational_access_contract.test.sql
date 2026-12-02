@@ -53,7 +53,10 @@ BEGIN
     IF has_table_privilege('anon', v_relation, 'SELECT')
        OR has_table_privilege('anon', v_relation, 'INSERT')
        OR has_table_privilege('anon', v_relation, 'UPDATE')
-       OR has_table_privilege('anon', v_relation, 'DELETE') THEN
+       OR has_table_privilege('anon', v_relation, 'DELETE')
+       OR has_table_privilege('anon', v_relation, 'TRUNCATE')
+       OR has_table_privilege('anon', v_relation, 'REFERENCES')
+       OR has_table_privilege('anon', v_relation, 'TRIGGER') THEN
       RAISE EXCEPTION 'Anonymous role retains table privileges on public.%', v_name;
     END IF;
   END LOOP;
