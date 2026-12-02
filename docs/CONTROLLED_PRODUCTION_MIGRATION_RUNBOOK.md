@@ -18,12 +18,18 @@
 
 1. **Project identity:** verify the target ref is `jajfdgknctzqypdtvmxo` and project status is `ACTIVE_HEALTHY`.
 2. **Migration provenance:** export the production migration ledger unchanged; record its SHA-256; run the exact-byte audit and candidate-only token crosswalk. Review candidate, ambiguous, skipped, and unresolved rows against Git history and deployment evidence. Token similarity is not proof of deployment.
-3. **Schema and data inventory:** run `scripts/production-release-preflight.sql`; compare every required object, RPC, RLS policy, and facility scope result with the release manifest. Reconcile existing unscoped records with an owner-approved mapping or explicitly retain them in a safe legacy access model.
+3. **Schema and data inventory:** run `supabase/diagnostics/production-release-preflight.sql` (the same file exercised by the disposable PostgreSQL workflow); compare every required object, RPC, RLS policy, and facility scope result with the release manifest. Reconcile existing unscoped records with an owner-approved mapping or explicitly retain them in a safe legacy access model.
 4. **Restore rehearsal:** obtain a verified backup through an already approved backup mechanism and rehearse restoration into an isolated, non-production environment. Verify database and Storage evidence and application-level integrity. Do not create a paid Supabase branch to satisfy this gate.
 5. **Disposable validation:** run the repository's full migration and database contract suites against disposable PostgreSQL. Rehearse the proposed forward-only release sequence in dependency order; verify rerun/idempotency assumptions and rollback/compensation boundaries.
 6. **Pre-deploy review:** review SQL diffs, grants, RLS policies, SECURITY DEFINER search paths, trigger behavior, data backfills, and the effect on existing production rows. Require a written facility ownership decision for every existing operational dataset that needs facility scoping.
 7. **Production window:** re-check project identity, migration ledger fingerprint, schema preflight, backup evidence, and ownership map immediately before the window. Apply only the reviewed pending migrations in dependency order, one controlled unit at a time, using the Supabase migration mechanism. Stop on the first unexpected result.
 8. **Post-deploy verification:** re-run the preflight; test onboarding, membership isolation, report reads, WHT advice capture, certificate posting/correction, letterhead isolation, and immutable journal controls with approved test identities. Verify no existing record was silently reassigned and no legacy figures were misrepresented as certificate-backed credits.
+
+## Preflight source of truth
+
+- `supabase/diagnostics/production-release-preflight.sql` is the canonical production preflight and is executed by the disposable PostgreSQL workflow.
+- Its ACL and policy inventories are emitted as `REVIEW` rows for human least-privilege assessment; they do not automatically declare a policy safe.
+- `scripts/production-release-preflight.sql` is a separate compact snapshot query. Do not use it as a replacement for the canonical diagnostic or claim it is the CI-validated source.
 
 ## Current verified baseline (2026-12-02)
 
