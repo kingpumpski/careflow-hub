@@ -73,13 +73,8 @@ BEGIN
          AND position('claims.settlement.write' in v_rpc_definition) = 0)
      OR position('lower(btrim(r.advice_reference)) = lower(v_reference)' in v_rpc_definition) = 0
      OR position('INSERT INTO public.claims_settlement_remittances' in v_rpc_definition) = 0
-     OR position('sum(approved_gross_amount)' in v_rpc_definition) = 0
-     OR position('sum(rejected_amount)' in v_rpc_definition) = 0
-     OR position('sum(actual_withholding_tax)' in v_rpc_definition) = 0
-     OR position('sum(net_cash_received)' in v_rpc_definition) = 0
-     OR position('approved_gross_amount = v_approved' in v_rpc_definition) = 0
-     OR position('payment_received = v_net_cash' in v_rpc_definition) = 0 THEN
-    RAISE EXCEPTION 'Atomic remittance RPC must authenticate, lock and scope the parent, reject normalized duplicate references, persist advice, and refresh every settlement total';
+     OR position('PERFORM public.refresh_claims_settlement_period_totals' in v_rpc_definition) = 0 THEN
+    RAISE EXCEPTION 'Atomic remittance RPC must authenticate, lock and scope the parent, reject normalized duplicate references, persist advice, and delegate totals to the reversal-aware refresh helper';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -118,8 +113,9 @@ BEGIN
 
   IF has_function_privilege('authenticated', v_refresh, 'EXECUTE')
      OR position('approved_gross_amount' in pg_get_functiondef(v_refresh)) = 0
-     OR position('entry_source = ''reversal''' in pg_get_functiondef(v_refresh)) = 0 THEN
-    RAISE EXCEPTION 'Private total-refresh helper must remain inaccessible to clients and aggregate compensating reversals';
+     OR position('entry_source = ''reversal''' in pg_get_functiondef(v_refresh)) = 0
+     OR position('ORDER BY r.advice_date DESC NULLS LAST, r.created_at DESC, r.id DESC' in pg_get_functiondef(v_refresh)) = 0 THEN
+    RAISE EXCEPTION 'Private total-refresh helper must remain inaccessible to clients, aggregate compensating reversals and select latest advice by business date';
   END IF;
   IF NOT has_function_privilege('authenticated', v_reverse, 'EXECUTE')
      OR has_function_privilege('anon', v_reverse, 'EXECUTE') THEN
