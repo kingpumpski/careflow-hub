@@ -446,6 +446,33 @@ facility_logo_policy_contract AS (
       ELSE 'public read and facility-member settings.manage write policies present'
     END AS observed
 ),
+anonymous_operational_acl_contract AS (
+  SELECT
+    'anonymous operational table ACLs: ' || t.table_name AS check_name,
+    'anon and PUBLIC have no SELECT/INSERT/UPDATE/DELETE'::text AS expected,
+    CASE
+      WHEN c.oid IS NULL THEN 'relation missing'
+      WHEN has_table_privilege('anon', c.oid, 'SELECT')
+        OR has_table_privilege('anon', c.oid, 'INSERT')
+        OR has_table_privilege('anon', c.oid, 'UPDATE')
+        OR has_table_privilege('anon', c.oid, 'DELETE')
+        OR EXISTS (
+          SELECT 1 FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+          WHERE a.grantee = 0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+        ) THEN 'anonymous or PUBLIC operational privilege remains'
+      ELSE 'anon and PUBLIC have no SELECT/INSERT/UPDATE/DELETE'
+    END AS observed
+  FROM (VALUES
+    ('app_permissions'), ('claims'), ('claims_settlement_periods'),
+    ('client_companies'), ('doctors'), ('facilities'), ('facility_memberships'),
+    ('insurance_companies'), ('patients'), ('payments'), ('pre_authorizations'),
+    ('preauth_document_registry'), ('preauth_email_log'), ('preauth_handoff_log'),
+    ('preauth_items'), ('preauthorization_submissions'), ('preauthorization_versions'),
+    ('procedures'), ('role_permissions'), ('user_permission_overrides'),
+    ('user_roles'), ('withholding_tax'), ('claims_outstanding_periods')
+  ) AS t(table_name)
+  LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
+),
 inspected_tables(table_name) AS (
   SELECT relation_name FROM required_relations
   UNION
@@ -528,6 +555,7 @@ FROM (
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract
   UNION ALL SELECT * FROM facility_logo_bucket_contract
   UNION ALL SELECT * FROM facility_logo_policy_contract
+  UNION ALL SELECT * FROM anonymous_operational_acl_contract
   UNION ALL SELECT * FROM table_access_inventory_check
   UNION ALL SELECT * FROM policy_definition_inventory_check
   UNION ALL SELECT * FROM ledger_check
