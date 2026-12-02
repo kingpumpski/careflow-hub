@@ -5,6 +5,19 @@ DECLARE
   v_relation regclass;
   v_name text;
   v_relations text[] := ARRAY[
+    'system_settings',
+    'security_audit_log',
+    'profiles',
+    'procedure_templates',
+    'preauth_versions',
+    'preauth_submissions',
+    'preauth_insurer_tariffs',
+    'preauth_client_suggestions',
+    'preauth_catalog_items',
+    'notifications',
+    'diagnosis_codes',
+    'chat_messages',
+    'audit_logs',
     'app_permissions',
     'claims',
     'claims_settlement_periods',
