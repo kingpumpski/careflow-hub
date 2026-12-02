@@ -182,3 +182,15 @@ A source-only candidate migration `20261202210000_revoke_structural_public_table
 - preserves existing SELECT/INSERT/UPDATE/DELETE grants and all RLS policies.
 
 A SQL contract test verifies the effective structural privilege boundary across public base/partitioned tables and the postgres default ACL. This is a repository proposal only; production grants/default ACLs have not been changed. The `supabase_admin` default ACL remains system-managed and is not modified by this migration. Review the disposable PostgreSQL replay and contract test before merge.
+
+
+## 2026-12-02 WHT certificate-reference uniqueness correction
+
+A source review found a mismatch between the initial certificate table migration and its existing SQL contract: the initial unique index includes settlement_period_id, but the contract requires a normalized certificate reference to be unique across the entire facility. This could allow the same insurer-issued certificate reference to be recorded against two different monthly periods in one facility.
+
+A forward-only candidate migration, 20261202220000_enforce_facility_wht_certificate_reference_uniqueness.sql, now:
+- checks for existing duplicate normalized references per facility and aborts with a reconciliation error rather than changing evidence;
+- replaces the period-scoped unique index with a facility-wide unique index on facility_id, lower(btrim(certificate_reference));
+- leaves receipt rows, corrections, journals and existing accounting balances untouched.
+
+This is repository-only. Production certificate tables are still absent and no production DDL or data was changed. Keep CF-WHT-01 and CF-WHT-03 blocked until the migration chain is reconciled, replayed and reviewed, and the production target/action gates are explicitly approved. The supabase_admin default ACL remains system-managed and outside the current source migration's scope.
