@@ -170,3 +170,15 @@ The following repository-only changes are now merged to `main` after their requi
 These merges improve the source migration chain and disposable PostgreSQL contracts. They do **not** clear CF-SET-02, CF-WHT-01, CF-WHT-03, CF-PREAUTH-01 or CF-SEC-01 in production. The connected production database has not received these migrations or ACL changes.
 
 The next release sequence remains gated by CF-DB-01 migration provenance reconciliation, a verified encrypted backup and separate-project restore rehearsal (backup feature development remains paused), a reviewed forward-only migration plan, and explicit production-target/action approval. Keep all affected capability flags disabled until their exact production schema, RPC, grants, RLS and behavior are verified. No production SQL, records, grants, RLS, Auth, Storage, Edge Functions or feature flags were changed by these repository merges.
+
+
+## 2026-12-02 public-table structural privilege hardening candidate
+
+A read-only production ACL inventory found that the `postgres` and `supabase_admin` default ACLs include broad table privileges for API roles in the `public` schema. In the current production `public` table inventory, authenticated has effective `TRUNCATE`, `TRIGGER`, `REFERENCES`, and PostgreSQL 17 `MAINTAIN` privileges on 34 tables, including claims, payments, ledger, facilities, pre-authorizations, and the prepared-document registry. These privileges are not needed by ordinary application requests; in particular, TRUNCATE is not constrained by row-level security.
+
+A source-only candidate migration `20261202210000_revoke_structural_public_table_acls.sql` now:
+- revokes only `TRUNCATE`, `TRIGGER`, `REFERENCES`, and `MAINTAIN` from `anon` and `authenticated` on existing public tables;
+- revokes those same privileges from the `postgres` role's future public-table default ACL;
+- preserves existing SELECT/INSERT/UPDATE/DELETE grants and all RLS policies.
+
+A SQL contract test verifies the effective structural privilege boundary across public base/partitioned tables and the postgres default ACL. This is a repository proposal only; production grants/default ACLs have not been changed. The `supabase_admin` default ACL remains system-managed and is not modified by this migration. Review the disposable PostgreSQL replay and contract test before merge.
