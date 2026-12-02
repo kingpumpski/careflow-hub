@@ -155,3 +155,18 @@ The source migration `20261130182000_enforce_settlement_wht_rate.sql` grants aut
 ## 2026-12-02 settlement remittance append-after-reversal follow-up
 
 Review of the final source migration `20261201170000_accept_insurer_confirmed_actual_wht.sql` found that its replacement `record_claims_settlement_remittance(...)` RPC re-aggregates all remittance rows directly after each insert. Because reversal rows intentionally remain in the append-only ledger with positive source amounts, a later advice entry would count both the original event and its compensating reversal. The reversal RPC itself correctly uses `refresh_claims_settlement_period_totals(uuid)`, which applies signed reversal values and excludes reversed events from active latest-receipt fields. A follow-up source migration now makes the recording RPC delegate to that canonical helper. Disposable behavioral coverage appends a third remittance after reversing the first and verifies period totals and receipt-month reporting include only the two active advice events. Production remains unchanged.
+
+
+
+## 2026-12-02 merged settlement and security source follow-ups
+
+The following repository-only changes are now merged to `main` after their required checks passed:
+
+- PR #231 (`79198afad0ee691b2b1d9ca180e3fa85c8c9c09c`): restricts direct client execution of the pre-authorization transition helper and trigger-only lifecycle guard while preserving the authenticated wrapper call path.
+- PR #232: pins the audited SECURITY DEFINER trigger/helper functions to an empty `search_path`, preserving their bodies and trigger bindings.
+- PR #233 (`ba45c3dc56399eec6579ff4a7a3c71b40132ca71`): removes unnecessary client EXECUTE privileges from the trigger-only WHT-rate enforcement function.
+- PR #235 (`62aa0c6bbe302ac78cc35ba8979217b3776025ad`): makes remittance recording delegate to the canonical reversal-aware settlement-total refresh helper. The regression test now covers appending a later advice event after an earlier advice was reversed, including receipt-month reporting.
+
+These merges improve the source migration chain and disposable PostgreSQL contracts. They do **not** clear CF-SET-02, CF-WHT-01, CF-WHT-03, CF-PREAUTH-01 or CF-SEC-01 in production. The connected production database has not received these migrations or ACL changes.
+
+The next release sequence remains gated by CF-DB-01 migration provenance reconciliation, a verified encrypted backup and separate-project restore rehearsal (backup feature development remains paused), a reviewed forward-only migration plan, and explicit production-target/action approval. Keep all affected capability flags disabled until their exact production schema, RPC, grants, RLS and behavior are verified. No production SQL, records, grants, RLS, Auth, Storage, Edge Functions or feature flags were changed by these repository merges.
