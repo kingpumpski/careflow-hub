@@ -12,6 +12,10 @@ This report composes the exact UTF-8 statement audit with a second, strictly can
 
 The candidate layer excludes source files already used by exact matches or involved in exact-match ambiguity. It records the original statement SHA-256 and a separate token fingerprint SHA-256.
 
+## Filename-only hints
+
+The crosswalk also reports filename hints for unmatched ledger rows. It removes an optional 14-digit source timestamp and normalizes punctuation/case to find likely renamed source files. These are **navigation hints only**: they do not inspect SQL content, establish equivalence, or prove deployment. The exact-byte and token-candidate passes remain separate and authoritative for their limited evidence classes.
+
 ## Run
 
 ```bash
