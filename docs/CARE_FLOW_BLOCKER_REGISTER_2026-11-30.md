@@ -145,3 +145,8 @@ The four functions previously flagged for search_path=public were inspected indi
 A repository migration and regression test now pin all four functions to an empty search_path without changing their bodies, security mode, grants, or trigger bindings. This is a source-only correction until the normal production release approval gates are satisfied.
 
 PR #231 merged as 79198afad0ee691b2b1d9ca180e3fa85c8c9c09c; its explicit transition-helper and trigger-guard ACL correction remains repository-only.
+
+
+## 2026-12-02 settlement remittance append-after-reversal follow-up
+
+Review of the final source migration `20261201170000_accept_insurer_confirmed_actual_wht.sql` found that its replacement `record_claims_settlement_remittance(...)` RPC re-aggregates all remittance rows directly after each insert. Because reversal rows intentionally remain in the append-only ledger with positive source amounts, a later advice entry would count both the original event and its compensating reversal. The reversal RPC itself correctly uses `refresh_claims_settlement_period_totals(uuid)`, which applies signed reversal values and excludes reversed events from active latest-receipt fields. A follow-up source migration now makes the recording RPC delegate to that canonical helper. Disposable behavioral coverage appends a third remittance after reversing the first and verifies period totals and receipt-month reporting include only the two active advice events. Production remains unchanged.
