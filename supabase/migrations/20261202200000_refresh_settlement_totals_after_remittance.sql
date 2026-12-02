@@ -1,3 +1,88 @@
+-- Make the latest advice metadata deterministic when several ledger events
+-- share one transaction timestamp (for example, a batched import/test run).
+-- Advice date is the business chronology; created_at/id provide stable tie-breaks.
+CREATE OR REPLACE FUNCTION public.refresh_claims_settlement_period_totals(p_settlement_period_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_approved NUMERIC(14,2);
+  v_rejected NUMERIC(14,2);
+  v_actual_wht NUMERIC(14,2);
+  v_net_cash NUMERIC(14,2);
+  v_latest_receipt DATE;
+  v_latest_reference TEXT;
+  v_latest_advice_date DATE;
+  v_active_count INTEGER;
+BEGIN
+  SELECT
+    CASE WHEN bool_or(r.approved_gross_amount IS NULL) THEN NULL
+      ELSE sum(CASE WHEN r.entry_source = 'reversal' THEN -r.approved_gross_amount ELSE r.approved_gross_amount END) END,
+    CASE WHEN bool_or(r.rejected_amount IS NULL) THEN NULL
+      ELSE sum(CASE WHEN r.entry_source = 'reversal' THEN -r.rejected_amount ELSE r.rejected_amount END) END,
+    CASE WHEN bool_or(r.actual_withholding_tax IS NULL) THEN NULL
+      ELSE sum(CASE WHEN r.entry_source = 'reversal' THEN -r.actual_withholding_tax ELSE r.actual_withholding_tax END) END,
+    CASE WHEN bool_or(r.net_cash_received IS NULL) THEN NULL
+      ELSE sum(CASE WHEN r.entry_source = 'reversal' THEN -r.net_cash_received ELSE r.net_cash_received END) END,
+    max(r.receipt_date) FILTER (
+      WHERE r.entry_source IN ('legacy_snapshot', 'remittance')
+        AND NOT EXISTS (
+          SELECT 1 FROM public.claims_settlement_remittances x
+          WHERE x.entry_source = 'reversal' AND x.reversal_of_id = r.id
+        )
+    )
+  INTO v_approved, v_rejected, v_actual_wht, v_net_cash, v_latest_receipt
+  FROM public.claims_settlement_remittances r
+  WHERE r.settlement_period_id = p_settlement_period_id;
+
+  SELECT count(*)::integer
+  INTO v_active_count
+  FROM public.claims_settlement_remittances r
+  WHERE r.settlement_period_id = p_settlement_period_id
+    AND r.entry_source IN ('legacy_snapshot', 'remittance')
+    AND NOT EXISTS (
+      SELECT 1 FROM public.claims_settlement_remittances x
+      WHERE x.entry_source = 'reversal' AND x.reversal_of_id = r.id
+    );
+
+  SELECT r.advice_reference, r.advice_date
+  INTO v_latest_reference, v_latest_advice_date
+  FROM public.claims_settlement_remittances r
+  WHERE r.settlement_period_id = p_settlement_period_id
+    AND r.entry_source IN ('legacy_snapshot', 'remittance')
+    AND NOT EXISTS (
+      SELECT 1 FROM public.claims_settlement_remittances x
+      WHERE x.entry_source = 'reversal' AND x.reversal_of_id = r.id
+    )
+  ORDER BY r.advice_date DESC, r.created_at DESC, r.id DESC
+  LIMIT 1;
+
+  UPDATE public.claims_settlement_periods
+  SET approved_gross_amount = v_approved,
+      rejection_amount = v_rejected,
+      actual_withholding_tax = v_actual_wht,
+      payment_received = v_net_cash,
+      actual_receipt_date = v_latest_receipt,
+      payment_advice_reference = v_latest_reference,
+      payment_advice_date = v_latest_advice_date,
+      settlement_status = CASE
+        WHEN v_active_count > 0 AND v_approved IS NOT NULL AND v_rejected IS NOT NULL
+          AND v_actual_wht IS NOT NULL AND v_net_cash IS NOT NULL
+          THEN 'payment_advice_received'
+        ELSE 'awaiting_payment'
+      END,
+      confirmed_by = NULL,
+      confirmed_at = NULL,
+      updated_at = now()
+  WHERE id = p_settlement_period_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.refresh_claims_settlement_period_totals(UUID)
+  FROM PUBLIC, anon, authenticated;
+
 -- Keep settlement-period totals aligned with the active remittance ledger.
 -- The previous RPC replacement aggregated every row, including compensating
 -- reversal events. Reuse the canonical refresh helper, which signs reversals
