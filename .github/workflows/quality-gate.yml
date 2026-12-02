@@ -30,6 +30,8 @@ jobs:
         run: npm run test:migration-audit
       - name: Exact migration statement provenance tests
         run: npm run test:migration-statement-audit
+      - name: Generate read-only production migration provenance crosswalk
+        run: npm run audit:migration-provenance -- --ledger careflow-production-ledger-export.json
       - name: Read-only operational RPC inventory contract tests
         run: npm run test:release-diagnostics
       - name: TypeScript check
