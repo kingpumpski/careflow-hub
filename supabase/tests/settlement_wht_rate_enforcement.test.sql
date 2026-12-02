@@ -25,9 +25,11 @@ BEGIN
     RAISE EXCEPTION 'Settlement WHT rate trigger must be SECURITY DEFINER with empty search_path';
   END IF;
 
+  -- PostgreSQL trigger invocation does not require client EXECUTE privileges.
+  -- This function is not an RPC and must not be directly callable by API roles.
   IF has_function_privilege('anon', v_trigger_function, 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', v_trigger_function, 'EXECUTE') THEN
-    RAISE EXCEPTION 'Settlement WHT trigger execution grants are not correctly scoped';
+     OR has_function_privilege('authenticated', v_trigger_function, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Trigger-only WHT rate function must deny client EXECUTE';
   END IF;
 
   SELECT pg_get_functiondef(v_trigger_function) INTO v_trigger_definition;
