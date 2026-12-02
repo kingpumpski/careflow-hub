@@ -145,3 +145,8 @@ The four functions previously flagged for search_path=public were inspected indi
 A repository migration and regression test now pin all four functions to an empty search_path without changing their bodies, security mode, grants, or trigger bindings. This is a source-only correction until the normal production release approval gates are satisfied.
 
 PR #231 merged as 79198afad0ee691b2b1d9ca180e3fa85c8c9c09c; its explicit transition-helper and trigger-guard ACL correction remains repository-only.
+
+
+## 2026-12-02 WHT rate trigger ACL follow-up
+
+The source migration `20261130182000_enforce_settlement_wht_rate.sql` grants authenticated EXECUTE on `security_internal.enforce_claims_settlement_wht_rate()`, although the function is only invoked by the `claims_settlement_wht_rate_guard` trigger and is not a client RPC. A new source-only migration revokes EXECUTE from PUBLIC, anon and authenticated while preserving the trigger binding. The regression contract now asserts that API roles cannot invoke the trigger function directly. Production is unchanged.
