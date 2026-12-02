@@ -47,6 +47,7 @@ describe("database table and RPC capability contracts", () => {
     expect(getDatabaseCapabilityForResource("claims_settlement_receipt_months")).toBe("settlementRemittanceLedger");
     expect(getDatabaseCapabilityForResource("claim_diagnosis_drafts")).toBe("claimDiagnosisDrafts");
     expect(getDatabaseCapabilityForResource("withholding_tax_receipts")).toBe("withholdingTaxCertificateReceipts");
+    expect(getDatabaseCapabilityForResource("withholding_tax_receipt_corrections")).toBe("withholdingTaxCertificateReceipts");
   });
 
   it("maps privileged RPCs to the same capability as their tables", () => {
@@ -81,10 +82,12 @@ describe("database table and RPC capability contracts", () => {
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("get_report_letterhead_settings", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("withholding_tax_receipts", disabled)).toBe(false);
+    expect(isDatabaseCapabilityAvailable("withholding_tax_receipt_corrections", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("record_withholding_tax_receipt", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("get_facility_letterhead_settings", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("save_facility_letterhead_settings", disabled)).toBe(false);
     expect(isDatabaseCapabilityAvailable("withholding_tax_receipts", enabled)).toBe(true);
+    expect(isDatabaseCapabilityAvailable("withholding_tax_receipt_corrections", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("record_withholding_tax_receipt", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("get_facility_letterhead_settings", enabled)).toBe(true);
     expect(isDatabaseCapabilityAvailable("save_facility_letterhead_settings", enabled)).toBe(true);
@@ -108,6 +111,7 @@ describe("database table and RPC capability contracts", () => {
       "claims_settlement_remittances",
       "claims_settlement_receipt_months",
       "withholding_tax_receipts",
+      "withholding_tax_receipt_corrections",
     ];
 
     for (const table of rpcManaged) {

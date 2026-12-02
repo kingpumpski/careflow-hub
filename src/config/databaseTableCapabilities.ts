@@ -12,6 +12,7 @@ const TABLE_CAPABILITIES: Readonly<Record<string, DatabaseCapabilityKey>> = Obje
   claims_settlement_receipt_months: "settlementRemittanceLedger",
   claim_diagnosis_drafts: "claimDiagnosisDrafts",
   withholding_tax_receipts: "withholdingTaxCertificateReceipts",
+  withholding_tax_receipt_corrections: "withholdingTaxCertificateReceipts",
 });
 
 const RPC_CAPABILITIES: Readonly<Record<string, DatabaseCapabilityKey>> = Object.freeze({
@@ -47,6 +48,7 @@ const RPC_MANAGED_TABLES: ReadonlySet<string> = new Set([
   "claims_settlement_remittances",
   "claims_settlement_receipt_months",
   "withholding_tax_receipts",
+  "withholding_tax_receipt_corrections",
 ]);
 
 export function isRpcManagedTable(resource: string): boolean {

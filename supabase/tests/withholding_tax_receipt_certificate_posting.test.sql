@@ -179,8 +179,9 @@ BEGIN
   END IF;
 
   IF position('for update' IN v_normalized) = 0
-     OR position('v_recorded + p_tax_amount > v_period.actual_withholding_tax' IN v_normalized) = 0 THEN
-    RAISE EXCEPTION 'WHT certificate receipts must lock the settlement period and reject cumulative certificates above advice-confirmed actual WHT';
+     OR position('v_recorded - v_corrected + p_tax_amount > v_period.actual_withholding_tax' IN v_normalized) = 0
+     OR position('withholding_tax_receipt_corrections' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'WHT certificate receipts must lock the settlement period and cap net active certificates against advice-confirmed actual WHT after corrections';
   END IF;
 
   IF position('wht-provisional-reversal:' IN v_normalized) = 0
@@ -196,3 +197,76 @@ BEGIN
   END IF;
 END;
 $test$;
+
+-- Full-value correction workflow contract: authenticated callers may only
+-- invoke the audited RPC; correction evidence is append-only and facility-scoped.
+DO $correction_contract$
+DECLARE
+  v_rpc regprocedure := 'public.correct_withholding_tax_receipt(uuid,text)'::regprocedure;
+  v_definition text;
+  v_proc pg_proc%ROWTYPE;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public'
+      AND c.relname='withholding_tax_receipt_corrections'
+      AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'WHT certificate corrections must exist with RLS enabled';
+  END IF;
+
+  IF has_table_privilege('authenticated','public.withholding_tax_receipt_corrections','INSERT')
+     OR has_table_privilege('authenticated','public.withholding_tax_receipt_corrections','UPDATE')
+     OR has_table_privilege('authenticated','public.withholding_tax_receipt_corrections','DELETE') THEN
+    RAISE EXCEPTION 'Authenticated clients must not write correction evidence directly';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',v_rpc,'EXECUTE')
+     OR has_function_privilege('anon',v_rpc,'EXECUTE') THEN
+    RAISE EXCEPTION 'Only authenticated users may execute the correction RPC';
+  END IF;
+
+  SELECT * INTO v_proc FROM pg_proc WHERE oid=v_rpc;
+  IF NOT v_proc.prosecdef
+     OR NOT coalesce(v_proc.proconfig @> ARRAY['search_path=""'],false) THEN
+    RAISE EXCEPTION 'Correction RPC must be SECURITY DEFINER with an empty search_path';
+  END IF;
+
+  SELECT pg_get_functiondef(v_rpc) INTO v_definition;
+  IF position('auth.uid()' IN v_definition)=0
+     OR position('payments.write' IN v_definition)=0
+     OR position('ledger.write' IN v_definition)=0
+     OR position('user_has_facility_access' IN v_definition)=0
+     OR position('Accounts Receivable' IN v_definition)=0
+     OR position('Withholding Tax Receivable' IN v_definition)=0
+     OR position('withholding_tax_receipt_correction' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'Correction RPC must authenticate, authorize, enforce facility membership and post the compensating WHT journal';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid='public.withholding_tax_receipt_corrections'::regclass
+       AND tgname='withholding_tax_receipt_corrections_immutable'
+       AND NOT tgisinternal
+       AND tgenabled='O'
+       AND (tgtype & 2)=2
+       AND (tgtype & 1)=1
+       AND (tgtype & 8)=8
+       AND (tgtype & 16)=16
+  ) THEN
+    RAISE EXCEPTION 'Correction evidence must have an enabled BEFORE UPDATE OR DELETE row trigger';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+     WHERE schemaname='public'
+       AND tablename='withholding_tax_receipt_corrections'
+       AND indexdef ILIKE '%UNIQUE%'
+       AND indexdef ILIKE '%receipt_id%'
+  ) THEN
+    RAISE EXCEPTION 'A certificate receipt may be corrected only once';
+  END IF;
+END;
+$correction_contract$;
+
