@@ -67,3 +67,26 @@ This report does **not** claim exact-byte provenance. The full unchanged JSON ex
 - Keep production migration apply blocked until all gates and explicit release approval are satisfied.
 
 No production SQL, data, migration ledger, permissions, RLS, Auth, Storage, Edge Functions or feature flags were changed.
+
+
+## Duplicate-version SQL collision review
+
+The six source files in the three duplicate groups were inspected individually.
+
+| Duplicate version | Observed source interaction | Risk |
+|---|---|---|
+| `20260907140000` | `preauth_atomic_hardening.sql` defines atomic fingerprint/deduplication and creation RPCs; `preauth_versions_workflow_hardening.sql` creates version/submission tables and version/submit RPCs. | Distinct object families, but the same migration identity makes ordering and historical application ambiguous. |
+| `20260907144000` | Both files create `public.preauth_documents` and define `public.register_preauth_document(uuid, integer, text, text, text, text, text, text, jsonb)`. The lifecycle variant adds columns/constraints, replaces the narrower unique key with a format-aware key, drops the same-signature function, and recreates it with different parameter meanings/defaults. | **Highest risk.** These are not independent migrations. Correct replay requires integrity first and lifecycle second; running only one variant or reversing order produces a materially different schema/RPC contract. |
+| `20260907145000` | `preauth_audit_events.sql` creates the audit-event table and record RPC; `preauth_workflow_transitions.sql` defines the workflow transition RPC. | Different primary objects, but the duplicate version still prevents treating them as separately ordered applied migrations. The transition function shown in this file does not itself call the audit-event RPC. |
+
+The disposable replay workflow reports a step named “Normalize duplicate migration versions for disposable replay”. That is a test-environment accommodation only. It does not resolve the production migration ledger, prove which SQL variants were applied, or authorize changing historical filenames.
+
+### Required disposition
+
+- Preserve both source files in each group while their original production provenance is unresolved.
+- Verify the temporary replay normalizer preserves the intended order for the `20260907144000` pair and does not silently omit either file.
+- Compare the final live `preauth_documents` relation, constraints, indexes, RLS policies, and exact `register_preauth_document` argument names/defaults/body with the two variants.
+- Recover the original applied SQL from the verified backup/deployment artifact or a trusted historical source before assigning production provenance.
+- If the original SQL cannot be recovered, plan a reviewed forward-only compatibility migration against a restored production copy. Do not rewrite or repair the production ledger.
+
+This source review increases confidence about the collision mechanics, but it does not resolve CF-DB-01.
