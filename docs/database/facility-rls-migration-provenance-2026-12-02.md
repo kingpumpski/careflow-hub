@@ -24,6 +24,12 @@ The second candidate's filename and commit message align more closely with the p
 
 The production statement and both source candidates have the same token fingerprint and token count. Their comments and formatting differ, so this is not byte-level provenance. The first candidate predates the ledger timestamp by eleven days; the second is temporally and semantically the stronger candidate.
 
+## Read-only production catalog corroboration
+
+A read-only query against `pg_policies` confirms that production currently has both named SELECT policies on `public.facilities` and `public.facility_memberships`, scoped to `authenticated`. The current policy expressions include the facility-access helper and the `superuser` / `admin` role checks described in the ledger statement.
+
+This corroborates that the relevant policy effects are present in the current catalog. It does **not** establish which migration created them, when they were applied, or which source commit was deployed. Both candidates are token-equivalent, so the catalog cannot distinguish their provenance.
+
 ## Classification and release decision
 
 **Classification: preferred candidate, not confirmed deployment provenance.**
@@ -36,7 +42,7 @@ Do not change the audit's original `ambiguous` classification to `confirmed`. Do
 
 1. Recover the deployment artifact or release record for the 2026-09-21 production database change.
 2. If unavailable, retain this as a documented preferred candidate with unresolved deployment provenance.
-3. Compare the live `pg_policies` definitions and relevant function definitions with both candidate effects as catalog corroboration only; catalog state cannot independently prove which migration created it.
+3. Obtain independent deployment evidence; further inspection of the same current catalog cannot distinguish the token-equivalent candidates.
 4. Keep the overall production migration release gate blocked until the full ledger crosswalk and restored-production-copy rehearsal are complete.
 
 ## Sources
@@ -44,4 +50,5 @@ Do not change the audit's original `ambiguous` classification to `confirmed`. Do
 - Production ledger export: version `20260921160938`, name `fix_facility_policy_recursion_runtime`, statement hash above.
 - Candidate A Git commit: `4d0bc4c6ebd280a004ced0969352f09c840ee5ae`.
 - Candidate B Git commit: `09d541a33c0b38f2c77dbff1f42b9263d2efd7f6`.
+- Read-only production `pg_policies` result retrieved 2026-12-02.
 - Exact-byte and token-candidate migration audit captured 2026-12-02.
