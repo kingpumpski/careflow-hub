@@ -95,7 +95,7 @@ function_inventory AS (
          CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('anon', p.oid, 'EXECUTE') END AS anon_can_execute,
          CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('authenticated', p.oid, 'EXECUTE') END AS authenticated_can_execute,
          CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('service_role', p.oid, 'EXECUTE') END AS service_role_can_execute,
-         CASE WHEN p.oid IS NULL THEN 'missing' ELSE coalesce((
+         CASE WHEN p.oid IS NULL THEN to_jsonb('missing'::text) ELSE coalesce((
            SELECT jsonb_agg(jsonb_build_object(
              'grantee', CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE acl.grantee::regrole::text END,
              'privilege', acl.privilege_type,
