@@ -56,7 +56,7 @@ BEGIN
       SELECT 1 FROM public.claims_settlement_remittances x
       WHERE x.entry_source = 'reversal' AND x.reversal_of_id = r.id
     )
-  ORDER BY r.advice_date DESC, r.created_at DESC, r.id DESC
+  ORDER BY r.advice_date DESC NULLS LAST, r.created_at DESC, r.id DESC
   LIMIT 1;
 
   UPDATE public.claims_settlement_periods
