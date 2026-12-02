@@ -116,3 +116,16 @@ The exact SHA-256 crosswalk has **not** yet been completed; initial exact-byte c
 - Do not create a paid Supabase branch/project.
 - Backup feature development remains paused; PR #128 remains open and intentionally untouched.
 - Preserve the claims accounting boundary: submitted/provisional WHT, insurer-advice actual WHT and certificate-backed WHT credits are distinct. Only a received certificate may reduce Accounts Receivable as a WHT credit.
+
+
+## 2026-12-02 targeted internal-function ACL follow-up
+
+A fresh read-only catalog inspection of the connected Supabase project found:
+
+- The security_internal schema denies USAGE to anon and grants it to authenticated.
+- The security_internal.transition_preauthorization_atomic(uuid,text,text) function has default PUBLIC execution. The public.transition_preauthorization_atomic(...) wrapper is SECURITY INVOKER, so authenticated execution of the internal helper is required; source hardening must revoke PUBLIC/anon and explicitly retain authenticated execution.
+- The security_internal.guard_preauth_lifecycle_mutation() function is a SECURITY DEFINER trigger-only function with default PUBLIC execution. It is attached to public.pre_authorizations; client execution is not required for PostgreSQL to invoke the trigger. Source hardening removes client EXECUTE while retaining the trigger binding.
+- The private security_internal.finalize_preauthorization_handoff(...) helper intentionally retains authenticated execution in the current source contract because its public wrapper is SECURITY INVOKER. The live production implementation remains stale: its public wrapper is SECURITY DEFINER and its helper references absent public.pre_auth_submissions; the prepared-only feature must remain disabled until the exact source contract is safely released and verified.
+- public.role_permissions remains RLS-enabled with no client policies. This is intentional deny-by-default behavior; permission resolution uses guarded RPCs. Do not add a broad client-read policy to suppress the advisor INFO finding.
+
+PR #230 has now merged the explicit anonymous table-ACL revocation for the 33 relations confirmed by the live ACL inventory. Neither PR #230 nor the targeted internal-function ACL source correction changes production. Production migration release remains blocked by provenance, backup/restore, and coordinated approval gates.
