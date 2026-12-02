@@ -13,6 +13,7 @@ DECLARE
     'facilities',
     'facility_memberships',
     'insurance_companies',
+    'ledger_entries',
     'patients',
     'payments',
     'pre_authorizations',
