@@ -105,12 +105,19 @@ protected_tables(table_name) AS (
     ('claims_settlement_remittances'),
     ('claims_settlement_receipt_months')
 ),
+inspected_tables(table_name) AS (
+  SELECT table_name FROM core_tables
+  UNION
+  SELECT table_name FROM protected_tables
+),
 rls_state AS (
   SELECT jsonb_agg(
     jsonb_build_object(
       'table', t.table_name,
       'rls_enabled', c.relrowsecurity,
       'rls_forced', c.relforcerowsecurity,
+      'owner', pg_get_userbyid(c.relowner),
+      'table_acl', c.relacl,
       'policy_count', (
         SELECT count(*)
         FROM pg_catalog.pg_policies p
@@ -119,9 +126,29 @@ rls_state AS (
     )
     ORDER BY t.table_name
   ) AS details
-  FROM protected_tables t
+  FROM inspected_tables t
   LEFT JOIN pg_catalog.pg_class c
     ON c.oid = to_regclass(format('public.%I', t.table_name))
+),
+policy_inventory AS (
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'table', p.tablename,
+        'policy', p.policyname,
+        'permissive', p.permissive,
+        'command', p.cmd,
+        'roles', p.roles,
+        'using', p.qual,
+        'with_check', p.with_check
+      )
+      ORDER BY p.tablename, p.policyname
+    ),
+    '[]'::jsonb
+  ) AS details
+  FROM pg_catalog.pg_policies p
+  JOIN inspected_tables t ON t.table_name = p.tablename
+  WHERE p.schemaname = 'public'
 ),
 security_definers AS (
   SELECT COALESCE(
@@ -153,6 +180,7 @@ SELECT 'database_identity' AS section, details FROM database_identity
 UNION ALL SELECT 'required_objects', details FROM object_inventory
 UNION ALL SELECT 'facility_state', details FROM facility_state
 UNION ALL SELECT 'core_facility_scope', details FROM facility_scope
-UNION ALL SELECT 'protected_table_rls', details FROM rls_state
+UNION ALL SELECT 'table_rls_and_acl_inventory', details FROM rls_state
+UNION ALL SELECT 'policy_definition_inventory', details FROM policy_inventory
 UNION ALL SELECT 'security_definer_inventory', details FROM security_definers
 ORDER BY section;
