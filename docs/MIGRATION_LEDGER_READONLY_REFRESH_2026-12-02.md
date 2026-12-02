@@ -103,3 +103,18 @@ A separate read-only catalog query against the connected production project retu
 This confirms the current production catalog is not simply the final schema produced by either of the two nine-argument source variants. It does not establish whether either source migration was applied historically and later superseded, whether the production feature was implemented through a separate lineage, or which original SQL was deployed. The migration ledger names alone cannot answer that.
 
 **Disposition:** do not apply either duplicate source migration to production based on the current source tree. Reconcile the live `preauth_document_registry` contract, internal helper, table constraints, storage metadata, grants and application callers with the source migration history first. If the current production design is intentional, preserve it and design any future change as a forward-only migration from the actual live contract.
+
+
+### Existing production registry contract (read-only)
+
+The live `public.preauth_document_registry` relation has the following verified shape:
+
+- Required columns: `preauth_id`, `version_number`, `snapshot`, `snapshot_hash`, `document_name`, and `facility_id`; it also stores `document_format`, `status`, `created_by`, and `created_at`.
+- RLS is enabled (not forced).
+- Authenticated SELECT is governed by a facility-membership and `preauth.read` policy.
+- INSERT/UPDATE/DELETE policies require the appropriate `preauth.write` permission and facility checks; INSERT additionally binds `created_by` to `auth.uid()` and checks the parent pre-authorization facility.
+- The internal five-argument `security_internal.register_preauth_document(uuid, integer, jsonb, text, uuid)` is SECURITY DEFINER with an empty search path. Its body checks authentication, `preauth.write`, facility access, matching frozen version snapshot, and idempotent document identity before inserting.
+
+The catalog grant inventory showed no direct INSERT, UPDATE or DELETE table grant to `authenticated`; the registered mutation path is therefore the guarded function path, not direct client table writes. The table grants inventory did show SELECT plus REFERENCES/TRIGGER/TRUNCATE for authenticated; the latter three should remain a separate ACL review item and must not be expanded.
+
+This is evidence that production has a coherent prepared-document registry contract different from the historical nine-argument document-metadata variants. It is not evidence that all pre-authorization workflow migrations are deployed or that the prepared-only end-to-end handoff is ready.
