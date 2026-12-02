@@ -10,7 +10,7 @@ import { buildReportPDFBlob, exportReportExcel } from "@/lib/exportUtils";
 import { HtmlPrintPreviewDialog, PdfPreviewDialog } from "@/components/shared/DocumentPreviewDialogs";
 import { toast } from "@/hooks/use-toast";
 import { calculateClaimGrossTotals, calculateWithholdingRateBasis } from "@/modules/reports/claimsReportCalculations";
-import { sumProvisionalWhtMemo } from "@/modules/reports/whtReportCalculations";
+import { calculateWhtReportSummary, sumProvisionalWhtMemo } from "@/modules/reports/whtReportCalculations";
 import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
 import { summarizePaymentsByReceiptMonth } from "@/modules/settlements/receiptMonthSummary";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
