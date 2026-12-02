@@ -179,8 +179,9 @@ BEGIN
   END IF;
 
   IF position('for update' IN v_normalized) = 0
-     OR position('v_recorded + p_tax_amount > v_period.actual_withholding_tax' IN v_normalized) = 0 THEN
-    RAISE EXCEPTION 'WHT certificate receipts must lock the settlement period and reject cumulative certificates above advice-confirmed actual WHT';
+     OR position('v_recorded - v_corrected + p_tax_amount > v_period.actual_withholding_tax' IN v_normalized) = 0
+     OR position('withholding_tax_receipt_corrections' IN v_normalized) = 0 THEN
+    RAISE EXCEPTION 'WHT certificate receipts must lock the settlement period and cap net active certificates against advice-confirmed actual WHT after corrections';
   END IF;
 
   IF position('wht-provisional-reversal:' IN v_normalized) = 0
