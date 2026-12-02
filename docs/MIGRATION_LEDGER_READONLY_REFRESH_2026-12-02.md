@@ -90,3 +90,16 @@ The disposable replay workflow reports a step named “Normalize duplicate migra
 - If the original SQL cannot be recovered, plan a reviewed forward-only compatibility migration against a restored production copy. Do not rewrite or repair the production ledger.
 
 This source review increases confidence about the collision mechanics, but it does not resolve CF-DB-01.
+
+
+## Production catalog comparison for the document collision
+
+A separate read-only catalog query against the connected production project returned:
+
+- `to_regclass('public.preauth_documents')` is NULL: the relation defined by both duplicate `20260907144000` source variants is absent.
+- The expected nine-argument function `public.register_preauth_document(uuid, integer, text, text, text, text, text, text, jsonb)` is absent.
+- A different five-argument public wrapper exists: `public.register_preauth_document(uuid, integer, jsonb, text, uuid)`, returning `public.preauth_document_registry` through `security_internal.register_preauth_document(...)`.
+
+This confirms the current production catalog is not simply the final schema produced by either of the two nine-argument source variants. It does not establish whether either source migration was applied historically and later superseded, whether the production feature was implemented through a separate lineage, or which original SQL was deployed. The migration ledger names alone cannot answer that.
+
+**Disposition:** do not apply either duplicate source migration to production based on the current source tree. Reconcile the live `preauth_document_registry` contract, internal helper, table constraints, storage metadata, grants and application callers with the source migration history first. If the current production design is intentional, preserve it and design any future change as a forward-only migration from the actual live contract.
