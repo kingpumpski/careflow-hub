@@ -681,3 +681,48 @@ The claims-cycle Settlement Reconciliation report merged in PR #143 (`8c62f9710b
 ## Operational report merge — 2026-11-28
 
 PR #144 merged as `42b0f5c0f23bf47acc878042b20aa976122c9a2a`. It adds operational performance reporting against existing claims, payments, settlement-period, outstanding-period and audit-log sources. No production migration was added or applied. The production migration ledger and provenance blockers remain unchanged.
+
+
+
+## Read-only ledger/source-tree refresh — 2026-12-02
+
+**Repository main commit:** `06efc2a26267944d066fb50b4caa4f57c2689617`  
+**Production project:** `jajfdgknctzqypdtvmxo`  
+**Production database:** PostgreSQL 17.11, `eu-west-1`
+
+A fresh read-only catalog query and GitHub tree inventory were performed on 2026-12-02.
+
+| Measure | Observed |
+|---|---:|
+| Timestamped SQL migration files on main | 166 |
+| Rows in `supabase_migrations.schema_migrations` | 74 |
+| Rows with NULL/empty statement arrays | 0 |
+| Rows with exactly one statement string | 74 |
+| Total statement strings | 74 |
+| Total stored SQL statement characters | 214,051 |
+| Ledger names without a leading 14-digit source timestamp | 41 |
+| Ledger names with a 14-digit source timestamp different from ledger version | 33 |
+| Duplicate source timestamp-prefix groups | 3 |
+
+The three duplicate groups remain:
+
+- `20260907140000`: `preauth_atomic_hardening.sql` and `preauth_versions_workflow_hardening.sql`
+- `20260907144000`: `preauth_document_integrity.sql` and `preauth_document_lifecycle.sql`
+- `20260907145000`: `preauth_audit_events.sql` and `preauth_workflow_transitions.sql`
+
+### Interpretation and evidence boundary
+
+The 33 ledger names whose embedded source timestamp differs from the ledger `version` are not automatically corrupt. The production ledger uses its `version` as the migration identity and may retain a historical source filename in `name`; imported legacy migrations can therefore have a source timestamp that differs from the version under which they were recorded. The 41 names without a leading timestamp are legacy/custom names. Neither pattern establishes the exact source SQL or its semantic equivalence.
+
+This refresh confirms the shape and size of the live ledger, not the full provenance of every row. The complete unmodified production export has not been attached to this report, its raw-file SHA-256 has not been recorded here, and the exact-byte/candidate crosswalk has not been rerun against a newly captured export in this session. The historical 2026-11-22 row-by-row snapshot and candidate mappings remain historical evidence, not a current exact-byte audit.
+
+### Required next evidence
+
+1. Export `version, name, statements` for all 74 rows as unchanged JSON from the confirmed project.
+2. Preserve the raw export outside the repository and record its SHA-256.
+3. Run `npm run audit:migration-statements -- --ledger <export.json> --json` and `npm run audit:migration-provenance -- --ledger <export.json> --json` against the current 166-file main tree.
+4. Review exact matches, ambiguous matches, candidate-only matches, unresolved rows and skipped rows separately. Candidate/token/filename matches are not deployment proof.
+5. Resolve the three duplicate source versions against the original applied SQL and live catalog; do not rename, edit, replay, repair or mark historical migrations applied to force a match.
+6. Rehearse the resulting forward-only sequence against both an empty disposable database and a restored copy of the verified production backup.
+
+**Release decision:** CF-DB-01 remains BLOCKED. No production DDL, data writes, migration replay/repair, ledger edits, Auth/Storage changes, or deployment were performed during this refresh.
