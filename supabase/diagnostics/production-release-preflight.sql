@@ -12,12 +12,17 @@ required_relations(relation_name) AS (
     ('settlement_exception_audit_events'),
     ('claims_settlement_remittances'),
     ('claims_settlement_receipt_months'),
+    ('withholding_tax_receipts'),
     ('claim_cases'),
     ('claim_case_events'),
     ('claims_settlement_periods'),
     ('claims_outstanding_periods'),
     ('facilities'),
     ('facility_memberships'),
+    ('app_permissions'),
+    ('role_permissions'),
+    ('user_permission_overrides'),
+    ('user_roles'),
     -- Document-preparation core. The legacy preauth_submissions queue table is not the handoff source.
     ('pre_authorizations'),
     ('preauth_items'),
@@ -31,16 +36,35 @@ required_relations(relation_name) AS (
 required_columns(table_name, column_name) AS (
   VALUES
     ('claims_settlement_periods', 'approved_gross_amount'),
-    ('claims_settlement_periods', 'actual_receipt_date')
+    ('claims_settlement_periods', 'actual_receipt_date'),
+    ('claims_settlement_receipt_months', 'facility_id'),
+    ('claims_settlement_receipt_months', 'insurance_company_id'),
+    ('claims_settlement_receipt_months', 'receipt_month'),
+    ('claims_settlement_receipt_months', 'receipt_year'),
+    ('claims_settlement_receipt_months', 'receipt_month_number'),
+    ('claims_settlement_receipt_months', 'net_cash_received'),
+    ('claims_settlement_receipt_months', 'actual_withholding_tax'),
+    ('claims_settlement_receipt_months', 'remittance_count'),
+    ('claims_outstanding_periods', 'provisional_withholding_tax_amount'),
+    ('claims_outstanding_periods', 'actual_withholding_tax_amount'),
+    ('claims_outstanding_periods', 'approved_gross_amount'),
+    ('claims_outstanding_periods', 'approval_variance'),
+    ('claims_outstanding_periods', 'approved_unpaid_balance'),
+    ('claims_outstanding_periods', 'certificate_entry_count'),
+    ('claims_outstanding_periods', 'certified_withholding_tax_amount')
 ),
 required_functions(function_name) AS (
   VALUES
     ('record_settlement_exception'),
     ('transition_settlement_exception_atomic'),
     ('record_claims_settlement_remittance'),
+    ('reverse_claims_settlement_remittance'),
+    ('record_withholding_tax_receipt'),
     ('get_report_letterhead_settings'),
-    ('create_claim_case'),
-    ('transition_claim_case'),
+    ('get_facility_letterhead_settings'),
+    ('save_facility_letterhead_settings'),
+    ('create_individual_claim_case'),
+    ('transition_individual_claim_case'),
     ('finalize_preauthorization_handoff')
 ),
 relation_checks AS (
@@ -100,7 +124,7 @@ preauth_finalizer_contract AS (
   FROM (SELECT 1) seed
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
-   AND p.pronamespace = 'security_internal'::regnamespace
+   AND p.pronamespace = to_regnamespace('security_internal')
    AND pg_get_function_identity_arguments(p.oid) =
        'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
 ),
@@ -119,7 +143,7 @@ preauth_finalizer_status_contract AS (
   FROM (SELECT 1) seed
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
-   AND p.pronamespace = 'security_internal'::regnamespace
+   AND p.pronamespace = to_regnamespace('security_internal')
    AND pg_get_function_identity_arguments(p.oid) =
        'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
 ),
@@ -131,8 +155,8 @@ preauth_public_wrapper_security AS (
       WHEN p.oid IS NULL THEN 'missing public wrapper'
       WHEN NOT p.prosecdef
        AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
-       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-       AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+       AND EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'authenticated' AND has_function_privilege(r.oid, p.oid, 'EXECUTE'))
+       AND EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'anon' AND NOT has_function_privilege(r.oid, p.oid, 'EXECUTE'))
         THEN 'SECURITY INVOKER, empty search_path, authenticated execute, anon denied'
       ELSE 'security/grant contract mismatch'
     END AS observed
@@ -143,46 +167,354 @@ preauth_public_wrapper_security AS (
    AND pg_get_function_identity_arguments(p.oid) =
        'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
 ),
+preauth_private_finalizer_security AS (
+  SELECT
+    'pre-authorization private finalizer security and grants' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing private finalizer'
+      WHEN NOT p.prosecdef THEN 'private finalizer is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'private finalizer search_path is not empty'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_roles r
+        WHERE r.rolname = 'authenticated'
+          AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+      ) THEN 'authenticated execute is missing'
+      WHEN EXISTS (
+        SELECT 1 FROM pg_roles r
+        WHERE r.rolname = 'anon'
+          AND has_function_privilege(r.oid, p.oid, 'EXECUTE')
+      ) THEN 'anon or PUBLIC can execute private finalizer'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT 1) seed
+  LEFT JOIN pg_proc p
+    ON p.proname = 'finalize_preauthorization_handoff'
+   AND p.pronamespace = to_regnamespace('security_internal')
+   AND pg_get_function_identity_arguments(p.oid) =
+       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+),
 permission_schema_contract AS (
   SELECT
-    'permission schema compatibility: public.app_permissions, role_permissions, user_permission_overrides' AS check_name,
-    'supported legacy or canonical column contract'::text AS expected,
+    'permission schema compatibility: public.app_permissions, role_permissions, user_permission_overrides, user_roles' AS check_name,
+    'supported RBAC relation and column contract'::text AS expected,
     CASE
-      WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_permissions' AND column_name IN ('key','permission_key'))
+      WHEN to_regclass('public.app_permissions') IS NOT NULL
+       AND to_regclass('public.role_permissions') IS NOT NULL
+       AND to_regclass('public.user_permission_overrides') IS NOT NULL
+       AND to_regclass('public.user_roles') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='app_permissions' AND column_name IN ('key','permission_key'))
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='role_permissions' AND column_name='role')
        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='role_permissions' AND column_name='permission_key')
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='user_id')
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='permission_key')
        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name IN ('granted','allowed'))
-        THEN 'supported legacy or canonical column contract'
-      ELSE 'unsupported permission schema'
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_roles' AND column_name='user_id')
+       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_roles' AND column_name='role')
+        THEN 'supported RBAC relation and column contract'
+      ELSE 'unsupported or incomplete RBAC schema'
     END AS observed
 ),
 permission_role_contract AS (
   SELECT
-    'role permission: claims_officer claims.settlement.read' AS check_name,
+    'role permission grants: claims_officer settlement and accounts_officer payments' AS check_name,
     'present in catalogue and role grants'::text AS expected,
-    CASE WHEN EXISTS (SELECT 1 FROM public.role_permissions rp WHERE rp.role::text='claims_officer' AND rp.permission_key='claims.settlement.read')
-      AND EXISTS (SELECT 1 FROM public.app_permissions ap WHERE coalesce(to_jsonb(ap)->>'key',to_jsonb(ap)->>'permission_key')='claims.settlement.read')
-      THEN 'present in catalogue and role grants' ELSE 'missing' END AS observed
-  UNION ALL
+    CASE
+      WHEN schema_check.observed <> 'supported RBAC relation and column contract'
+        THEN 'REVIEW: RBAC schema is incomplete; role-grant rows cannot be queried safely'
+      WHEN position(
+        '<missing_count>0</missing_count>' IN query_to_xml(
+          $permission_check$
+            SELECT count(*) AS missing_count
+            FROM (VALUES
+              ('claims_officer', 'claims.settlement.read'),
+              ('claims_officer', 'claims.settlement.write'),
+              ('accounts_officer', 'payments.read'),
+              ('accounts_officer', 'payments.write')
+            ) AS required(role_name, permission_key)
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM public.role_permissions rp
+              WHERE rp.role::text = required.role_name
+                AND rp.permission_key = required.permission_key
+                AND coalesce(to_jsonb(rp)->>'granted', 'true') = 'true'
+            )
+            OR NOT EXISTS (
+              SELECT 1
+              FROM public.app_permissions ap
+              WHERE coalesce(to_jsonb(ap)->>'key', to_jsonb(ap)->>'permission_key') = required.permission_key
+            )
+          $permission_check$,
+          false,
+          true,
+          ''
+        )::text
+      ) > 0 THEN 'present in catalogue and role grants'
+      ELSE 'missing one or more required catalogue or role-grant rows'
+    END AS observed
+  FROM permission_schema_contract schema_check
+),
+receipt_month_view_contract AS (
   SELECT
-    'role permission: claims_officer claims.settlement.write',
-    'present in catalogue and role grants'::text,
-    CASE WHEN EXISTS (SELECT 1 FROM public.role_permissions rp WHERE rp.role::text='claims_officer' AND rp.permission_key='claims.settlement.write')
-      AND EXISTS (SELECT 1 FROM public.app_permissions ap WHERE coalesce(to_jsonb(ap)->>'key',to_jsonb(ap)->>'permission_key')='claims.settlement.write')
-      THEN 'present in catalogue and role grants' ELSE 'missing' END
-  UNION ALL
+    'receipt-month view: actual receipt date, security invoker and reversal exclusion' AS check_name,
+    'verified'::text AS expected,
+    CASE
+      WHEN to_regclass('public.claims_settlement_receipt_months') IS NULL
+        THEN 'missing receipt-month view'
+      WHEN c.relkind <> 'v'
+        THEN 'receipt-month relation is not a view'
+      WHEN NOT coalesce(c.reloptions, ARRAY[]::text[]) @> ARRAY['security_invoker=true']::text[]
+        THEN 'receipt-month view is not SECURITY INVOKER'
+      WHEN position('receipt_date' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'receipt-month view does not use actual receipt date'
+      WHEN position('reversal_of_id' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('entry_source' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'receipt-month view does not exclude reversed remittances'
+      ELSE 'verified'
+    END AS observed
+  FROM (SELECT to_regclass('public.claims_settlement_receipt_months') AS relation_oid) target
+  LEFT JOIN pg_class c ON c.oid = target.relation_oid
+),
+outstanding_certificate_view_contract AS (
   SELECT
-    'role permission: accounts_officer payments.read',
-    'present in catalogue and role grants'::text,
-    CASE WHEN EXISTS (SELECT 1 FROM public.role_permissions rp WHERE rp.role::text='accounts_officer' AND rp.permission_key='payments.read')
-      AND EXISTS (SELECT 1 FROM public.app_permissions ap WHERE coalesce(to_jsonb(ap)->>'key',to_jsonb(ap)->>'permission_key')='payments.read')
-      THEN 'present in catalogue and role grants' ELSE 'missing' END
-  UNION ALL
+    'outstanding view: certificate-backed WHT credits only' AS check_name,
+    'verified'::text AS expected,
+    CASE
+      WHEN to_regclass('public.claims_outstanding_periods') IS NULL
+        THEN 'missing outstanding view'
+      WHEN c.relkind <> 'v'
+        THEN 'outstanding relation is not a view'
+      WHEN NOT coalesce(c.reloptions, ARRAY[]::text[]) @> ARRAY['security_invoker=true']::text[]
+        THEN 'outstanding view is not SECURITY INVOKER'
+      WHEN position('withholding_tax_receipts' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not join certificate receipts'
+      WHEN position('certified_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('provisional_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        OR position('actual_withholding_tax_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not separate provisional, actual and certified WHT'
+      WHEN position('approved_gross_amount' IN lower(coalesce(pg_get_viewdef(c.oid, true), ''))) = 0
+        THEN 'outstanding view does not use insurer-approved gross'
+      ELSE 'verified'
+    END AS observed
+  FROM (SELECT to_regclass('public.claims_outstanding_periods') AS relation_oid) target
+  LEFT JOIN pg_class c ON c.oid = target.relation_oid
+),
+
+
+configured_wht_rate_rpc_contract AS (
   SELECT
-    'role permission: accounts_officer payments.write',
-    'present in catalogue and role grants'::text,
-    CASE WHEN EXISTS (SELECT 1 FROM public.role_permissions rp WHERE rp.role::text='accounts_officer' AND rp.permission_key='payments.write')
-      AND EXISTS (SELECT 1 FROM public.app_permissions ap WHERE coalesce(to_jsonb(ap)->>'key',to_jsonb(ap)->>'permission_key')='payments.write')
-      THEN 'present in catalogue and role grants' ELSE 'missing' END
+    'facility configured WHT rate reader security' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact get_configured_withholding_tax_rate(uuid) signature'
+      WHEN NOT p.prosecdef THEN 'configured WHT rate reader is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'configured WHT rate reader search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute configured WHT rate reader'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.get_configured_withholding_tax_rate(uuid)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
+wht_receipt_rpc_contract AS (
+  SELECT
+    'WHT certificate RPC signature and security' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact record_withholding_tax_receipt signature'
+      WHEN NOT p.prosecdef THEN 'WHT receipt RPC is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'WHT receipt RPC search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute WHT receipt RPC'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
+facility_letterhead_rpc_contract AS (
+  SELECT
+    'facility letterhead RPC signatures and security' AS check_name,
+    'both SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN get_rpc.oid IS NULL OR save_rpc.oid IS NULL
+        THEN 'missing exact facility letterhead RPC signature'
+      WHEN NOT get_rpc.prosecdef OR NOT save_rpc.prosecdef
+        THEN 'facility letterhead RPC is not SECURITY DEFINER'
+      WHEN NOT coalesce(get_rpc.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        OR NOT coalesce(save_rpc.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'facility letterhead RPC search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', get_rpc.oid, 'EXECUTE')
+        OR NOT has_function_privilege('authenticated', save_rpc.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', get_rpc.oid, 'EXECUTE')
+        OR has_function_privilege('anon', save_rpc.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute facility letterhead RPC'
+      ELSE 'both SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT
+    to_regprocedure('public.get_facility_letterhead_settings(uuid)') AS get_oid,
+    to_regprocedure('public.save_facility_letterhead_settings(uuid,jsonb)') AS save_oid
+  ) target
+  LEFT JOIN pg_proc get_rpc ON get_rpc.oid = target.get_oid
+  LEFT JOIN pg_proc save_rpc ON save_rpc.oid = target.save_oid
+),
+
+wht_receipt_table_contract AS (
+  SELECT
+    'WHT certificate table RLS, append-only and duplicate protection' AS check_name,
+    'RLS enabled, client writes denied, immutable trigger and unique certificate index present'::text AS expected,
+    CASE
+      WHEN c.oid IS NULL THEN 'WHT certificate table is missing'
+      WHEN NOT c.relrowsecurity THEN 'WHT certificate table does not have RLS enabled'
+      WHEN has_table_privilege('authenticated', c.oid, 'INSERT')
+        OR has_table_privilege('authenticated', c.oid, 'UPDATE')
+        OR has_table_privilege('authenticated', c.oid, 'DELETE')
+        OR has_table_privilege('anon', c.oid, 'INSERT')
+        OR has_table_privilege('anon', c.oid, 'UPDATE')
+        OR has_table_privilege('anon', c.oid, 'DELETE')
+        THEN 'direct client writes to WHT certificate rows are not fully revoked'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname = 'public' AND tablename = 'withholding_tax_receipts'
+          AND indexname = 'withholding_tax_receipts_certificate_once'
+      ) THEN 'unique facility/period/certificate reference index is missing'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_trigger
+        WHERE tgrelid = c.oid AND tgname = 'withholding_tax_receipts_immutable'
+          AND NOT tgisinternal AND tgenabled <> 'D'
+      ) THEN 'WHT certificate append-only trigger is missing or disabled'
+      ELSE 'RLS enabled, client writes denied, immutable trigger and unique certificate index present'
+    END AS observed
+  FROM (SELECT to_regclass('public.withholding_tax_receipts') AS oid) target
+  LEFT JOIN pg_class c ON c.oid = target.oid
+),
+facility_logo_bucket_contract AS (
+  SELECT
+    'facility logo storage bucket' AS check_name,
+    'facility-logos bucket present with 2 MB image allowlist'::text AS expected,
+    CASE
+      WHEN b.id IS NULL THEN 'facility-logos bucket is missing'
+      WHEN b.public IS DISTINCT FROM true THEN 'facility-logos bucket is not public-read'
+      WHEN b.file_size_limit IS DISTINCT FROM 2097152
+        OR b.allowed_mime_types IS DISTINCT FROM ARRAY['image/png','image/jpeg','image/webp']::text[]
+        THEN 'facility-logos bucket limits or MIME allowlist differ'
+      ELSE 'facility-logos bucket present with 2 MB image allowlist'
+    END AS observed
+  FROM (SELECT id, public, file_size_limit, allowed_mime_types FROM storage.buckets WHERE id = 'facility-logos') b
+),
+
+facility_logo_policy_contract AS (
+  SELECT
+    'facility logo storage facility-scope policies' AS check_name,
+    'public read and facility-member settings.manage write policies present'::text AS expected,
+    CASE
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_public_read' AND cmd = 'SELECT'
+      ) THEN 'facility logo public-read policy is missing'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_upload' AND cmd = 'INSERT'
+          AND coalesce(with_check, '') LIKE '%user_has_facility_access%'
+          AND coalesce(with_check, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped upload policy is missing or incomplete'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_update' AND cmd = 'UPDATE'
+          AND coalesce(qual, '') LIKE '%user_has_facility_access%'
+          AND coalesce(with_check, '') LIKE '%user_has_facility_access%'
+          AND coalesce(qual, '') LIKE '%settings.manage%'
+          AND coalesce(with_check, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped update policy is missing or incomplete'
+      WHEN NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname = 'facility_logos_member_delete' AND cmd = 'DELETE'
+          AND coalesce(qual, '') LIKE '%user_has_facility_access%'
+          AND coalesce(qual, '') LIKE '%settings.manage%'
+      ) THEN 'facility logo facility-scoped delete policy is missing or incomplete'
+      ELSE 'public read and facility-member settings.manage write policies present'
+    END AS observed
+),
+anonymous_operational_acl_contract AS (
+  SELECT
+    'anonymous operational table ACLs: ' || t.table_name AS check_name,
+    'anon and PUBLIC have no SELECT/INSERT/UPDATE/DELETE'::text AS expected,
+    CASE
+      WHEN c.oid IS NULL THEN 'relation missing'
+      WHEN has_table_privilege('anon', c.oid, 'SELECT')
+        OR has_table_privilege('anon', c.oid, 'INSERT')
+        OR has_table_privilege('anon', c.oid, 'UPDATE')
+        OR has_table_privilege('anon', c.oid, 'DELETE')
+        OR EXISTS (
+          SELECT 1 FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+          WHERE a.grantee = 0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
+        ) THEN 'anonymous or PUBLIC operational privilege remains'
+      ELSE 'anon and PUBLIC have no SELECT/INSERT/UPDATE/DELETE'
+    END AS observed
+  FROM (VALUES
+    ('app_permissions'), ('claims'), ('claims_settlement_periods'),
+    ('client_companies'), ('doctors'), ('facilities'), ('facility_memberships'),
+    ('insurance_companies'), ('patients'), ('payments'), ('pre_authorizations'),
+    ('preauth_document_registry'), ('preauth_email_log'), ('preauth_handoff_log'),
+    ('preauth_items'), ('preauthorization_submissions'), ('preauthorization_versions'),
+    ('procedures'), ('role_permissions'), ('user_permission_overrides'),
+    ('user_roles'), ('withholding_tax'), ('claims_outstanding_periods')
+  ) AS t(table_name)
+  LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
+),
+inspected_tables(table_name) AS (
+  SELECT relation_name FROM required_relations
+  UNION
+  SELECT table_name FROM (VALUES
+    ('insurance_companies'), ('client_companies'), ('doctors'), ('procedures'),
+    ('patients'), ('claims'), ('payments'), ('withholding_tax')
+  ) AS core(table_name)
+),
+table_access_inventory AS (
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'table', t.table_name,
+    'owner', pg_get_userbyid(c.relowner),
+    'rls_enabled', c.relrowsecurity,
+    'rls_forced', c.relforcerowsecurity,
+    'acl', COALESCE(c.relacl::text, '<default ACL>')
+  ) ORDER BY t.table_name), '[]'::jsonb) AS details
+  FROM inspected_tables t
+  LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
+),
+policy_definition_inventory AS (
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'table', p.tablename,
+    'policy', p.policyname,
+    'permissive', p.permissive,
+    'command', p.cmd,
+    'roles', p.roles,
+    'using', p.qual,
+    'with_check', p.with_check
+  ) ORDER BY p.tablename, p.policyname), '[]'::jsonb) AS details
+  FROM pg_policies p
+  JOIN inspected_tables t ON t.table_name = p.tablename
+  WHERE p.schemaname = 'public'
+),
+table_access_inventory_check AS (
+  SELECT 'inventory: table owner, RLS flags and raw ACLs' AS check_name,
+    'manual least-privilege review required'::text AS expected, details::text AS observed
+  FROM table_access_inventory
+),
+policy_definition_inventory_check AS (
+  SELECT 'inventory: exact RLS policy definitions' AS check_name,
+    'manual predicate and role review required'::text AS expected, details::text AS observed
+  FROM policy_definition_inventory
 ),
 ledger_check AS (
   SELECT
@@ -198,6 +530,8 @@ SELECT
   expected,
   observed,
   CASE
+    WHEN check_name LIKE 'inventory:%' THEN 'REVIEW'
+    WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'
     WHEN observed = expected THEN 'PASS'
     WHEN observed LIKE 'present (signature%' OR observed LIKE 'present (rows%' THEN 'REVIEW'
     ELSE 'BLOCKED'
@@ -211,7 +545,19 @@ FROM (
   UNION ALL SELECT * FROM preauth_finalizer_contract
   UNION ALL SELECT * FROM preauth_finalizer_status_contract
   UNION ALL SELECT * FROM preauth_public_wrapper_security
+  UNION ALL SELECT * FROM preauth_private_finalizer_security
   UNION ALL SELECT * FROM permission_schema_contract
+  UNION ALL SELECT * FROM receipt_month_view_contract
+  UNION ALL SELECT * FROM outstanding_certificate_view_contract
+  UNION ALL SELECT * FROM configured_wht_rate_rpc_contract
+  UNION ALL SELECT * FROM wht_receipt_rpc_contract
+  UNION ALL SELECT * FROM wht_receipt_table_contract
+  UNION ALL SELECT * FROM facility_letterhead_rpc_contract
+  UNION ALL SELECT * FROM facility_logo_bucket_contract
+  UNION ALL SELECT * FROM facility_logo_policy_contract
+  UNION ALL SELECT * FROM anonymous_operational_acl_contract
+  UNION ALL SELECT * FROM table_access_inventory_check
+  UNION ALL SELECT * FROM policy_definition_inventory_check
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY

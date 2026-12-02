@@ -70,3 +70,65 @@ export function calculateAppliedWithholdingTax(periods: readonly WithholdingPeri
     0,
   );
 }
+
+
+export interface ClaimsScheduleBalanceInput {
+  cashReceived: number;
+  certifiedWithholdingTax: number;
+  approvedGross: number | null;
+}
+
+/**
+ * Calculate outstanding only from insurer-confirmed approved gross.
+ * Submitted less rejected is not a substitute for an insurer advice amount.
+ * A missing approved amount keeps both official figures unavailable.
+ */
+export function calculateClaimsScheduleBalance(input: ClaimsScheduleBalanceInput) {
+  if (input.approvedGross == null || !Number.isFinite(input.approvedGross)) {
+    return { approvedGross: null, outstanding: null };
+  }
+  const approvedGross = Math.max(input.approvedGross, 0);
+  const cashReceived = Number.isFinite(input.cashReceived) ? Math.max(input.cashReceived, 0) : 0;
+  const certifiedWithholdingTax = Number.isFinite(input.certifiedWithholdingTax)
+    ? Math.max(input.certifiedWithholdingTax, 0)
+    : 0;
+  const outstanding = Math.max(approvedGross - cashReceived - certifiedWithholdingTax, 0);
+  return { approvedGross, outstanding };
+}
+
+
+export interface CertificateBackedScheduleSourceRow {
+  approved_gross_amount?: number | string | null;
+  certified_withholding_tax_amount?: number | string | null;
+  certificate_entry_count?: number | string | null;
+  outstanding_amount?: number | string | null;
+}
+
+/**
+ * An official schedule requires explicit insurer-approved gross and the
+ * certificate-backed view contract. Empty or legacy/incomplete rows are not
+ * interpreted as zero balances.
+ */
+export function hasCompleteCertificateBackedScheduleSource(
+  rows: readonly CertificateBackedScheduleSourceRow[],
+): boolean {
+  const isFiniteNonNegative = (value: number | string | null | undefined) =>
+    value != null && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
+  return rows.length > 0 && rows.every((row) =>
+    isFiniteNonNegative(row.approved_gross_amount)
+    && "certified_withholding_tax_amount" in row
+    && isFiniteNonNegative(row.certified_withholding_tax_amount)
+    && "certificate_entry_count" in row
+    && row.certificate_entry_count != null
+    && Number.isInteger(Number(row.certificate_entry_count))
+    && Number(row.certificate_entry_count) >= 0
+    && isFiniteNonNegative(row.outstanding_amount)
+  );
+}
+
+export function calculateCertificateBackedOutstanding(
+  rows: readonly CertificateBackedScheduleSourceRow[],
+): number | null {
+  if (!hasCompleteCertificateBackedScheduleSource(rows)) return null;
+  return rows.reduce((sum, row) => sum + Number(row.outstanding_amount), 0);
+}

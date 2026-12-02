@@ -7,9 +7,10 @@ import { listOffline, type OfflineEntity } from "@/modules/offline/offline-store
 import { enqueueSyncOperation } from "@/modules/offline/sync-queue";
 import { isFacilityInfrastructureAvailable, isMissingSchemaError, MissingSchemaError } from "@/lib/schemaFallback";
 import { usePermissions } from "@/modules/security/usePermissions";
+import { assertDatabaseCapabilityAvailable, assertDirectTableMutationAllowed, DatabaseCapabilityUnavailableError, isDatabaseCapabilityAvailable } from "@/config/databaseTableCapabilities";
 import type { Permission } from "@/modules/security";
 
-type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
+type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "withholding_tax_receipts" | "withholding_tax_receipt_corrections" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
 
 const REALTIME_TABLES = ["claims", "payments", "withholding_tax", "ledger_entries"];
 const OFFLINE_ENTITY_BY_TABLE: Partial<Record<TableName, OfflineEntity>> = {
@@ -26,10 +27,10 @@ const READ_PERMISSIONS_BY_TABLE: Partial<Record<TableName, Permission[]>> = {
   client_companies: ["masterdata.write", "claims.read"], doctors: ["masterdata.write"], procedures: ["masterdata.write", "claims.read"],
   patients: ["claims.read", "preauth.read"], pre_authorizations: ["preauth.read"], preauth_items: ["preauth.read"],
   preauth_versions: ["preauth.read"], preauth_email_log: ["preauth.read"], claims: ["claims.read"], payments: ["payments.read"],
-  withholding_tax: ["payments.read", "ledger.read", "reports.read"], system_settings: ["settings.manage"],
+  withholding_tax: ["payments.read", "ledger.read", "reports.read"], withholding_tax_receipts: ["payments.read", "ledger.read"], withholding_tax_receipt_corrections: ["payments.read", "ledger.read"], system_settings: ["settings.manage"],
   diagnosis_codes: ["preauth.read", "claims.read"], procedure_templates: ["preauth.read"], preauth_catalog_items: ["preauth.read", "claims.read"],
   ledger_entries: ["ledger.read", "reports.read"], audit_logs: ["audit.read"], user_roles: ["users.manage"],
-  claims_settlement_periods: ["payments.read", "claims.settlement.read"], claims_settlement_remittances: ["payments.read", "claims.settlement.read"], claims_settlement_receipt_months: ["payments.read", "claims.settlement.read"], settlement_exceptions: ["payments.read", "claims.settlement.read"], settlement_exception_audit_events: ["payments.read", "claims.settlement.read"],
+  claims_settlement_periods: ["payments.read", "claims.settlement.read", "reports.read"], claims_settlement_remittances: ["payments.read", "claims.settlement.read"], claims_settlement_receipt_months: ["payments.read", "claims.settlement.read"], settlement_exceptions: ["payments.read", "claims.settlement.read"], settlement_exception_audit_events: ["payments.read", "claims.settlement.read"],
   claims_outstanding_periods: ["claims.read"],
   claim_diagnosis_drafts: ["claims.read"],
 };
@@ -71,7 +72,7 @@ export function useSupabaseQuery(table: TableName, options?: { select?: string; 
   const { can, loading: permissionsLoading } = usePermissions(); const enabled = options?.enabled ?? true;
   const requiredPermissions = READ_PERMISSIONS_BY_TABLE[table];
   const permissionAllowed = !requiredPermissions || requiredPermissions.some((permission) => can(permission));
-  const queryEnabled = enabled && !permissionsLoading && permissionAllowed;
+  const queryEnabled = enabled && !permissionsLoading && permissionAllowed && (offline || isDatabaseCapabilityAvailable(table));
   useEffect(() => {
     if (!queryEnabled || offline || !REALTIME_TABLES.includes(table)) return;
     const channel = supabase.channel(`realtime-${table}`).on("postgres_changes", { event: "*", schema: "public", table }, () => queryClient.invalidateQueries({ queryKey: [table] })).subscribe();
@@ -81,6 +82,7 @@ export function useSupabaseQuery(table: TableName, options?: { select?: string; 
     queryKey: [table, options?.select, options?.orderBy, options?.filters, options?.limit, options?.missingSchemaBehavior, offline, queryEnabled], enabled: queryEnabled,
     queryFn: async () => {
       if (offline) return listOfflineTable(table, options);
+      assertDatabaseCapabilityAvailable(table);
       let query = ((supabase as any).from(table)).select(options?.select || "*");
       if (options?.filters) Object.entries(options.filters).forEach(([key, value]) => { query = query.eq(key, value); });
       query = options?.orderBy ? query.order(options.orderBy, { ascending: false }) : table === "claims_settlement_receipt_months" ? query.order("receipt_month", { ascending: false }) : table === "claims_outstanding_periods" ? query.order("period_year", { ascending: false }).order("period_month", { ascending: false }) : table === "audit_logs" ? query.order("changed_at", { ascending: false }) : table === "system_settings" ? query.order("updated_at", { ascending: false }) : table === "preauth_items" ? query.order("id", { ascending: false }) : query.order("created_at", { ascending: false });
@@ -88,7 +90,7 @@ export function useSupabaseQuery(table: TableName, options?: { select?: string; 
       const { data, error } = await query;
       if (error) { if (isMissingSchemaError(error)) { if (options?.missingSchemaBehavior === "error") throw new MissingSchemaError(table); return []; } throw error; }
       return data;
-    }, staleTime: STALE_TIME_MS, gcTime: GC_TIME_MS, retry: (failureCount, error) => !(error instanceof MissingSchemaError) && !isMissingSchemaError(error) && failureCount < 1, refetchOnWindowFocus: false,
+    }, staleTime: STALE_TIME_MS, gcTime: GC_TIME_MS, retry: (failureCount, error) => !(error instanceof MissingSchemaError) && !(error instanceof DatabaseCapabilityUnavailableError) && !isMissingSchemaError(error) && failureCount < 1, refetchOnWindowFocus: false,
   });
 }
 
@@ -108,6 +110,7 @@ export function useSupabaseInsert(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (values: Record<string, any>) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
@@ -115,6 +118,7 @@ export function useSupabaseInsert(table: TableName) {
         const { putOffline } = await import("@/modules/offline/offline-store"); await putOffline(entity, record);
         await enqueueSyncOperation({ table, type: "insert", recordId: record.id, payload: record }); return record;
       }
+      assertDatabaseCapabilityAvailable(table);
       const { data, error } = await ((supabase as any).from(table)).insert(scopeInsertValues(table, values)).select().single(); if (error) throw error; return data;
     }, onSuccess: () => queryClient.invalidateQueries({ queryKey: [table] }),
   });
@@ -124,6 +128,7 @@ export function useSupabaseBulkInsert(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (rows: Record<string, any>[]) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
@@ -131,6 +136,7 @@ export function useSupabaseBulkInsert(table: TableName) {
         const scopedRows = rows.map((row) => ({ id: row.id || crypto.randomUUID(), ...scopeInsertValues(table, row) }));
         await putManyOffline(entity, scopedRows); await Promise.all(scopedRows.map((record) => enqueueSyncOperation({ table, type: "insert", recordId: record.id, payload: record }))); return scopedRows;
       }
+      assertDatabaseCapabilityAvailable(table);
       const { data, error } = await ((supabase as any).from(table)).insert(rows.map((row) => scopeInsertValues(table, row))).select(); if (error) throw error; return data;
     }, onSuccess: () => queryClient.invalidateQueries({ queryKey: [table] }),
   });
@@ -161,6 +167,7 @@ export function useSupabaseUpdate(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async ({ id, ...values }: Record<string, any>) => {
+      assertDirectTableMutationAllowed(table);
       const targetState = table === "pre_authorizations" && (Object.prototype.hasOwnProperty.call(values, "current_state") || Object.prototype.hasOwnProperty.call(values, "status")) ? normalizePreauthTransitionState(values) : null;
       assertMutationPermission(table, permissionsLoading, can, targetState === "Approved" ? "preauth.approve" : undefined);
       const offline = getCareFlowDataMode() === "offline";
@@ -177,6 +184,7 @@ export function useSupabaseUpdate(table: TableName) {
         const baseVersion = existing.updated_at ?? existing.updatedAt; const record = { ...existing, ...values, id, updated_at: new Date().toISOString() };
         await putOffline(entity, record); await enqueueSyncOperation({ table, type: "update", recordId: id, payload: record, ...(baseVersion != null ? { baseVersion } : {}) }); return record;
       }
+      assertDatabaseCapabilityAvailable(table);
       const { data, error } = await ((supabase as any).from(table)).update(values).eq("id", id).select().single(); if (error) throw error; return data;
     }, onSuccess: () => queryClient.invalidateQueries({ queryKey: [table] }),
   });
@@ -186,6 +194,7 @@ export function useSupabaseDelete(table: TableName) {
   const queryClient = useQueryClient(); const { can, loading: permissionsLoading } = usePermissions();
   return useMutation({
     mutationFn: async (id: string) => {
+      assertDirectTableMutationAllowed(table);
       assertMutationPermission(table, permissionsLoading, can);
       if (getCareFlowDataMode() === "offline") {
         const entity = OFFLINE_ENTITY_BY_TABLE[table]; if (!entity) throw new Error(`Offline storage is not configured for ${table}.`);
@@ -193,6 +202,7 @@ export function useSupabaseDelete(table: TableName) {
         if (!existing) throw new Error(`Offline record ${id} was not found.`); const baseVersion = existing.updated_at ?? existing.updatedAt;
         await deleteOffline(entity, id); await enqueueSyncOperation({ table, type: "delete", recordId: id, payload: existing, ...(baseVersion != null ? { baseVersion } : {}) }); return;
       }
+      assertDatabaseCapabilityAvailable(table);
       const { error } = await ((supabase as any).from(table)).delete().eq("id", id); if (error) throw error;
     }, onSuccess: () => queryClient.invalidateQueries({ queryKey: [table] }),
   });

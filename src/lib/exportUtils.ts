@@ -10,7 +10,7 @@ interface GrandTotals {
   grandRejected: number;
 }
 
-export function exportClaimsPDF(data: any[], totals: GrandTotals) {
+export function exportClaimsPDF(data: Array<Array<string | number>>, totals: GrandTotals) {
   const doc = new jsPDF();
   doc.setFontSize(18);
   doc.text("Claims Management Report", 14, 22);
@@ -40,7 +40,7 @@ export function exportClaimsPDF(data: any[], totals: GrandTotals) {
   doc.save("claims-report.pdf");
 }
 
-export function exportClaimsExcel(data: any[], totals: GrandTotals) {
+export function exportClaimsExcel(data: Array<Array<string | number>>, totals: GrandTotals) {
   const rows = data.map((a: any) => ({
     "Insurance Company": a.company_name,
     "Claims": a.claimCount,
@@ -115,9 +115,22 @@ export async function loadImageDataUrl(url?: string): Promise<{ data: string; fo
   }
 }
 
-export async function exportPreAuthPDF(preauth: any, items: any[], companyInfo: LetterheadConfig) {
+export async function buildPreAuthPDFBlob(preauth: any, items: any[], companyInfo: LetterheadConfig) {
   const doc = await buildPreAuthDoc(preauth, items, companyInfo);
-  doc.save(`preauth-${preauth.id?.slice(0, 8) || "request"}.pdf`);
+  return {
+    blob: doc.output("blob"),
+    fileName: `preauth-${preauth.id?.slice(0, 8) || "request"}.pdf`,
+  };
+}
+
+export async function exportPreAuthPDF(preauth: any, items: any[], companyInfo: LetterheadConfig) {
+  const { blob, fileName } = await buildPreAuthPDFBlob(preauth, items, companyInfo);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 export async function preAuthPdfBase64(preauth: any, items: any[], companyInfo: LetterheadConfig): Promise<{ base64: string; filename: string }> {
@@ -250,6 +263,10 @@ async function buildPreAuthDoc(preauth: any, items: any[], companyInfo: Letterhe
   };
   addLine("Patient:", preauth.patient_name || "—");
   addLine("Insurance:", preauth.insurance_name || "—");
+  if (preauth.insurance_address) addLine("Insurer address:", preauth.insurance_address);
+  if (preauth.insurance_contact_person) addLine("Insurer contact:", preauth.insurance_contact_person);
+  if (preauth.insurance_phone) addLine("Insurer telephone:", preauth.insurance_phone);
+  if (preauth.insurance_email) addLine("Insurer email:", preauth.insurance_email);
   addLine("Doctor:", preauth.doctor_name || "—");
   addLine("Diagnosis:", preauth.diagnosis || "—");
   addLine("Date:", preauth.procedure_date || "—");
@@ -275,9 +292,53 @@ async function buildPreAuthDoc(preauth: any, items: any[], companyInfo: Letterhe
   return doc;
 }
 
-export async function exportReportPDF(title: string, data: any[], columns: string[], companyInfo: LetterheadConfig) {
+export type ReportCounterparty = {
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  contactPerson?: string | null;
+};
+
+export async function buildReportPDFBlob(
+  title: string,
+  data: Array<Array<string | number>>,
+  columns: string[],
+  companyInfo: LetterheadConfig,
+  counterparty?: ReportCounterparty,
+): Promise<Blob> {
   const doc = new jsPDF("landscape");
-  const y = await drawLetterhead(doc, companyInfo || {}, title);
+  let y = await drawLetterhead(doc, companyInfo || {}, title);
+
+  if (counterparty?.name) {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const details = [
+      counterparty.address,
+      counterparty.contactPerson ? `Attn: ${counterparty.contactPerson}` : null,
+      counterparty.phone ? `Tel: ${counterparty.phone}` : null,
+      counterparty.email,
+    ].filter(Boolean).join("   •   ");
+    const nameLines = doc.splitTextToSize(counterparty.name, pageWidth - 42);
+    const detailLines = details ? doc.splitTextToSize(details, pageWidth - 42) : [];
+    const blockHeight = 12 + nameLines.length * 5 + detailLines.length * 4;
+    doc.setFillColor(246, 248, 252);
+    doc.roundedRect(14, y, pageWidth - 28, blockHeight, 2, 2, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(120);
+    doc.text("DOCUMENT FOR", 20, y + 5);
+    doc.setFontSize(10);
+    doc.setTextColor(35);
+    doc.text(nameLines, 20, y + 10);
+    if (detailLines.length) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(90);
+      doc.text(detailLines, 20, y + 10 + nameLines.length * 5);
+    }
+    y += blockHeight + 4;
+  }
+
   doc.setFontSize(9);
   doc.setTextColor(120);
   doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, y);
@@ -291,8 +352,28 @@ export async function exportReportPDF(title: string, data: any[], columns: strin
   });
 
   drawBankingFooter(doc, companyInfo || {});
-  doc.save(`${title.toLowerCase().replace(/\s+/g, "-")}.pdf`);
+
+  return doc.output("blob");
 }
+
+export async function exportReportPDF(
+  title: string,
+  data: Array<Array<string | number>>,
+  columns: string[],
+  companyInfo: LetterheadConfig,
+  counterparty?: ReportCounterparty,
+) {
+  const blob = await buildReportPDFBlob(title, data, columns, companyInfo, counterparty);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${title.toLowerCase().replace(/\s+/g, "-")}.pdf`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 
 export function exportReportExcel(title: string, rows: any[], sheetName: string) {
   const ws = XLSX.utils.json_to_sheet(rows);

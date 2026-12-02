@@ -26,4 +26,8 @@ for test_file in "${test_files[@]}"; do
   echo "::endgroup::"
 done
 
-echo "All ${#test_files[@]} SQL contract tests passed."
+echo "::group::Running read-only production release preflight against disposable schema"
+psql "$db_url" --no-psqlrc --set ON_ERROR_STOP=1 --file "supabase/diagnostics/production-release-preflight.sql"
+echo "::endgroup::"
+
+echo "All ${#test_files[@]} SQL contract tests and the production release preflight executed successfully."

@@ -15,7 +15,12 @@
     "verify:migrations": "node scripts/check-migration-versions.mjs",
     "test:backup": "node --test scripts/tests/backup-restore.test.mjs",
     "audit:migrations": "node scripts/audit-migration-reconciliation.mjs",
-    "test:migration-audit": "node --test scripts/tests/migration-audit.test.mjs"
+    "test:migration-audit": "node --test scripts/tests/migration-audit.test.mjs",
+    "audit:migration-statements": "node scripts/audit-migration-statements.mjs",
+    "test:migration-statement-audit": "node --test scripts/tests/migration-statement-audit.test.mjs",
+    "test:migration-token-provenance": "node --test scripts/tests/sql-token-provenance.test.mjs",
+    "audit:migration-provenance": "node scripts/audit-migration-provenance-crosswalk.mjs",
+    "test:migration-provenance": "node --test scripts/tests/migration-provenance-crosswalk.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
@@ -66,7 +71,7 @@
     "react-hook-form": "^7.61.1",
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^2.1.9",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.7",
     "recharts": "^2.15.4",
     "sonner": "^1.7.4",
     "tailwind-merge": "^2.6.0",
@@ -104,6 +109,7 @@
   },
   "overrides": {
     "postcss-selector-parser": "^6.1.6",
+    "ws": "8.23.1",
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.0"
     }

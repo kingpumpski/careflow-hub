@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: disposable-db-${{ github.workflow }}-${{ github.ref }}
+  # Push and pull_request events for the same head branch must share one
+  # local Supabase project/port namespace; otherwise parallel replays collide.
+  group: disposable-db-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -69,11 +71,21 @@ jobs:
       - name: Start disposable local Supabase
         run: supabase start -x studio,mailpit,storage-api,edge-runtime,logflare,vector,imgproxy
 
-      - name: Replay the complete migration chain on disposable PostgreSQL
-        run: supabase db reset --local --no-seed
-
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Verify release preflight tolerates an empty application schema
+        run: |
+          status_output="$(supabase status -o env)"
+          db_url="$(printf '%s\n' "$status_output" | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+          if [[ -z "$db_url" ]]; then
+            echo "Unable to resolve the disposable local Supabase DB_URL." >&2
+            exit 1
+          fi
+          psql "$db_url" --no-psqlrc --set ON_ERROR_STOP=1 --file "supabase/diagnostics/production-release-preflight.sql"
+
+      - name: Replay the complete migration chain on disposable PostgreSQL
+        run: supabase db reset --local --no-seed
 
       - name: Run database SQL contract tests
         run: bash scripts/run-sql-contract-tests.sh

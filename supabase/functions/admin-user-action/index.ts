@@ -17,6 +17,15 @@ const corsHeaders = (req: Request) => {
 const json = (req: Request, body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(req), "Content-Type": "application/json" } });
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const cleanText = (value: unknown, max = 200) => typeof value === "string" ? value.trim().slice(0, max) : "";
+type ListedAuthUser = {
+  id: string;
+  email?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+  email_confirmed_at?: string | null;
+  created_at: string;
+  last_sign_in_at?: string | null;
+};
+
 type PermissionSchema = {
   overrideFlag: "granted" | "allowed";
   catalogKey: "key" | "permission_key";
@@ -120,7 +129,7 @@ Deno.serve(async (req) => {
         const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
         if (error) throw error;
         const batch = data.users ?? [];
-        users.push(...batch.map((u) => ({ id: u.id, email: u.email ?? null, full_name: cleanText(u.user_metadata?.full_name, 160) || null, email_confirmed_at: u.email_confirmed_at ?? null, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null })));
+        users.push(...batch.map((u: ListedAuthUser) => ({ id: u.id, email: u.email ?? null, full_name: cleanText(u.user_metadata?.full_name, 160) || null, email_confirmed_at: u.email_confirmed_at ?? null, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null })));
         if (batch.length < 1000) break;
       }
       const permissionSchema = await resolvePermissionSchema(admin);
