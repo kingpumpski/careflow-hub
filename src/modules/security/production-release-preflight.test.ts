@@ -73,6 +73,21 @@ describe("production release preflight safety", () => {
     expect(preflight).toContain("authenticated execute is missing");
   });
 
+  it("exposes table ACL, RLS state and exact policy predicates for manual review", () => {
+    expect(preflight).toContain("table_access_inventory AS (");
+    expect(preflight).toContain("'owner', pg_get_userbyid(c.relowner)");
+    expect(preflight).toContain("'rls_enabled', c.relrowsecurity");
+    expect(preflight).toContain("'rls_forced', c.relforcerowsecurity");
+    expect(preflight).toContain("'acl', COALESCE(c.relacl::text, '<default ACL>')");
+    expect(preflight).toContain("policy_definition_inventory AS (");
+    expect(preflight).toContain("'permissive', p.permissive");
+    expect(preflight).toContain("'command', p.cmd");
+    expect(preflight).toContain("'roles', p.roles");
+    expect(preflight).toContain("'using', p.qual");
+    expect(preflight).toContain("'with_check', p.with_check");
+    expect(preflight).toContain("WHEN check_name LIKE 'inventory:%' THEN 'REVIEW'");
+  });
+
   it("handles an absent private schema and absent database roles without raising lookup errors", () => {
     expect(preflight).toContain("p.pronamespace = to_regnamespace('security_internal')");
     expect(preflight).toContain("FROM pg_roles r WHERE r.rolname = 'authenticated'");

@@ -446,6 +446,49 @@ facility_logo_policy_contract AS (
       ELSE 'public read and facility-member settings.manage write policies present'
     END AS observed
 ),
+inspected_tables(table_name) AS (
+  SELECT relation_name FROM required_relations
+  UNION
+  SELECT table_name FROM (VALUES
+    ('insurance_companies'), ('client_companies'), ('doctors'), ('procedures'),
+    ('patients'), ('claims'), ('payments'), ('withholding_tax')
+  ) AS core(table_name)
+),
+table_access_inventory AS (
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'table', t.table_name,
+    'owner', pg_get_userbyid(c.relowner),
+    'rls_enabled', c.relrowsecurity,
+    'rls_forced', c.relforcerowsecurity,
+    'acl', COALESCE(c.relacl::text, '<default ACL>')
+  ) ORDER BY t.table_name), '[]'::jsonb) AS details
+  FROM inspected_tables t
+  LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
+),
+policy_definition_inventory AS (
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'table', p.tablename,
+    'policy', p.policyname,
+    'permissive', p.permissive,
+    'command', p.cmd,
+    'roles', p.roles,
+    'using', p.qual,
+    'with_check', p.with_check
+  ) ORDER BY p.tablename, p.policyname), '[]'::jsonb) AS details
+  FROM pg_policies p
+  JOIN inspected_tables t ON t.table_name = p.tablename
+  WHERE p.schemaname = 'public'
+),
+table_access_inventory_check AS (
+  SELECT 'inventory: table owner, RLS flags and raw ACLs' AS check_name,
+    'manual least-privilege review required'::text AS expected, details::text AS observed
+  FROM table_access_inventory
+),
+policy_definition_inventory_check AS (
+  SELECT 'inventory: exact RLS policy definitions' AS check_name,
+    'manual predicate and role review required'::text AS expected, details::text AS observed
+  FROM policy_definition_inventory
+),
 ledger_check AS (
   SELECT
     'migration ledger: supabase_migrations.schema_migrations' AS check_name,
@@ -460,6 +503,7 @@ SELECT
   expected,
   observed,
   CASE
+    WHEN check_name LIKE 'inventory:%' THEN 'REVIEW'
     WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'
     WHEN observed = expected THEN 'PASS'
     WHEN observed LIKE 'present (signature%' OR observed LIKE 'present (rows%' THEN 'REVIEW'
@@ -484,6 +528,8 @@ FROM (
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract
   UNION ALL SELECT * FROM facility_logo_bucket_contract
   UNION ALL SELECT * FROM facility_logo_policy_contract
+  UNION ALL SELECT * FROM table_access_inventory_check
+  UNION ALL SELECT * FROM policy_definition_inventory_check
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY
