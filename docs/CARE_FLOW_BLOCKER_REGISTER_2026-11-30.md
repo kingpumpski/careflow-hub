@@ -17,7 +17,7 @@ The latest execution of `supabase/diagnostics/production-release-preflight.sql` 
 | PASS | 16 |
 | REVIEW | 2 |
 
-These are diagnostic checks, not 48 separate root causes. They group into the release blockers below.
+These are diagnostic checks, not 48 separate root causes. They group into the release blockers below. The preflight is read-only.
 
 ## Blocker register
 
@@ -78,15 +78,74 @@ A broader read-only catalog inspection found that eight core operational tables 
 
 The read-only diagnostic `supabase/diagnostics/core-facility-backfill-readiness.sql` in PR #172 reports facility-column presence, assigned/unassigned row counts, candidate lineage from insurer/pre-authorization/claim parents, conflicting claim parent facilities, and facility/membership counts. Candidate lineage is a review aid only; it is not authorization to backfill. Tables without a verified parent mapping require an explicit data-owner decision.
 
+The new read-only backfill diagnostic was executed against the configured production project. It found zero facilities, zero memberships and zero active memberships. All eight core tables still lack `facility_id`. Current row counts are: `insurance_companies` 14; `claims` 1; `payments` 1; `withholding_tax` 1; `procedures` 1; `client_companies` 0; `doctors` 0; `patients` 0. No safe lineage candidates or conflicting parent assignments were identified because the relevant facility columns are not yet present. These are catalog/row-count findings only; no data was changed. The 14 insurer rows and the other legacy rows cannot be assigned to a facility until the data owner confirms the intended facility ownership and an authorized facility/membership bootstrap is approved.
+
+
+
+A targeted read-only recheck of the pre-authorization finalizer confirms that the five audited public SECURITY DEFINER functions are owned by postgres, pin an empty search_path and deny anon execution. The private `security_internal.finalize_preauthorization_handoff(...)` helper is also owned by postgres, SECURITY DEFINER and pins an empty search_path, but its `proacl` is NULL (default PUBLIC EXECUTE). `has_function_privilege` therefore reports EXECUTE for anon and authenticated; however, anon currently lacks `USAGE` on the `security_internal` schema and cannot resolve/invoke the helper through that schema today. Authenticated has schema USAGE and helper EXECUTE, so it can reach the helper directly without going through the public wrapper. This is a latent ACL defect for anon if schema USAGE is ever granted. Authenticated direct execution is consistent with the source contract, which grants authenticated execute so the SECURITY INVOKER wrapper can call the private helper; it should not be described as an independent privilege bypass because the helper itself performs the permission, facility, idempotency and payload checks. The helper body inserts into `public.pre_auth_submissions`, which is absent; `public.preauth_submissions` exists as a different legacy queue relation, and canonical `public.preauthorization_submissions` is also absent, so the helper remains functionally blocked. Source migration `20261126150000_restore_prepared_preauthorization_handoff_contract.sql` (PR #161) revokes PUBLIC/anon execution in the source chain; production has not received that correction. Keep prepared handoff disabled until the exact relation, helper ACL, wrapper security mode and end-to-end prepared-only semantics are verified. An expanded read-only audit of all SECURITY DEFINER functions in `public` and `security_internal` found two additional PUBLIC-executable internal functions: `transition_preauthorization_atomic(...)` and the trigger-only `guard_preauth_lifecycle_mutation()`. Anon lacks schema USAGE on `security_internal`, but authenticated has schema USAGE and effective execution on both; the transition function performs facility and permission checks, while the guard is a trigger function. The same audit flagged four functions with non-empty `search_path=public` for call-context review (`audit_trigger_fn`, `handle_new_user`, `has_role`, `set_preauth_request_number`); no blanket conversion or revocation is justified without inspecting their trigger/caller contracts. PR #174's expanded diagnostic reports schema USAGE alongside ACLs and distinguishes anonymous reachability from a PUBLIC grant. No production ACL or schema changes were made.
+
+A fresh rerun of `supabase/diagnostics/production-release-preflight.sql` returned the same 48 BLOCKED / 16 PASS / 2 REVIEW results (66 checks total). The targeted settlement permission query further isolated CF-SET-04: accounts-officer payment read/write catalogue entries and grants are present, while both claims-officer settlement permission keys are missing from the catalogue and role grants. No permission rows were changed.
+
+Read-only inspection of `claims_outstanding_periods` confirmed that its current `outstanding_amount` expression subtracts `withholding_tax_amount` and that the tax CTE aggregates all `withholding_tax` rows, including provisional (`is_actual=false`) rows. The existing August 2026 WHT row is GH¢5,600 × 5.00% = GH¢280 and is explicitly provisional; the global setting is currently 7.5% (updated 2026-11-27). The `claims_settlement_periods` table has no rows, but its default rate is also 5.00%. The source migration `20261128153000_correct_claims_outstanding_actual_wht.sql` already corrects the outstanding view to subtract certificate-backed credits only and keep provisional/actual WHT separate; production remains unreleased. The existing Reports and Schedule paths are fail-closed while the certificate capability is disabled. No historical rate or tax record was changed.
+
+These checks are additional evidence and do not change the 48 BLOCKED / 16 PASS / 2 REVIEW snapshot.
+
+## Capability state
+
+Keep all production-dependent feature flags disabled until the matching database objects and behavior are released and verified. This includes prepared handoff, claim cases, settlement exceptions, remittances, facility administration, claim-diagnosis drafts, notification events, report letterhead, WHT certificate capture and facility-specific letterhead. The exact flag names and per-capability prerequisites are documented in [PRODUCTION_DATABASE_CAPABILITIES.md](PRODUCTION_DATABASE_CAPABILITIES.md).
+
+The source features are retained for reintegration; they are not deprecated. WHT certificate capture and facility letterhead are important capabilities but cannot safely be activated against missing or semantically incompatible production objects.
+
+## Received production migration-ledger evidence
+
+The read-only `schema_migrations(version, name, statements)` JSON export has been received and structurally inspected:
+
+- 74 rows; every row contains exactly one SQL statement string.
+- All 74 version identifiers and all 74 ledger names are unique; the final version is `20260921160938`.
+- No empty statement payloads were found.
+- The export's SQL does not contain `withholding_tax_receipts`, `claims_settlement_remittances`, `claims_settlement_receipt_months`, `settlement_exceptions`, `claim_cases`, or the `facility-logos` bucket contract.
+- Pre-authorization naming drift is evidenced in the exported SQL: `preauth_submissions` and `pre_auth_submissions` occur, while canonical `preauthorization_submissions` does not. Later finalizer SQL also retains legacy `queued` status semantics.
+
+The exact SHA-256 crosswalk has **not** yet been completed; initial exact-byte checks against sampled repository files did not match, consistent with the production export's comment-stripped/compacted SQL representation. Exact-byte mismatch is therefore not a safe provenance conclusion; a reviewed token-level comparison and Git-history crosswalk are still required. Run the repository audit against the received export as documented in [MIGRATION_STATEMENT_PROVENANCE_AUDIT.md](MIGRATION_STATEMENT_PROVENANCE_AUDIT.md). A non-match is unresolved provenance, not proof that SQL was never applied. Do not infer equivalence from filenames or timestamps.
+
+## Safety boundary
+
+- This snapshot used read-only production inspection. No production DDL, migrations, data writes, grants, RLS, Auth settings, Storage objects, Edge Functions or feature flags were changed.
+- The configured project ref is `jajfdgknctzqypdtvmxo`; retain the explicit production-write/deployment approval gate and verify the target ref in the protected release workflow immediately before any change.
+- Do not run `supabase db push --linked`, edit the production migration ledger, arbitrarily rename duplicate migrations, or seed test facilities/claims.
+- Do not create a paid Supabase branch/project.
+- Backup feature development remains paused; PR #128 remains open and intentionally untouched.
+- Preserve the claims accounting boundary: submitted/provisional WHT, insurer-advice actual WHT and certificate-backed WHT credits are distinct. Only a received certificate may reduce Accounts Receivable as a WHT credit.
+
+
 ## 2026-12-02 targeted internal-function ACL follow-up
 
-A fresh read-only production catalog inspection confirms that the private transition helper and trigger guard still have broader effective EXECUTE privileges in the connected database than the corrected source contract in PR #231. The source fix remains unreleased; production remains unchanged.
+A fresh read-only catalog inspection of the connected Supabase project found:
+
+- The security_internal schema denies USAGE to anon and grants it to authenticated.
+- The security_internal.transition_preauthorization_atomic(uuid,text,text) function has default PUBLIC execution. The public.transition_preauthorization_atomic(...) wrapper is SECURITY INVOKER, so authenticated execution of the internal helper is required; source hardening must revoke PUBLIC/anon and explicitly retain authenticated execution.
+- The security_internal.guard_preauth_lifecycle_mutation() function is a SECURITY DEFINER trigger-only function with default PUBLIC execution. It is attached to public.pre_authorizations; client execution is not required for PostgreSQL to invoke the trigger. Source hardening removes client EXECUTE while retaining the trigger binding.
+- The private security_internal.finalize_preauthorization_handoff(...) helper intentionally retains authenticated execution in the current source contract because its public wrapper is SECURITY INVOKER. The live production implementation remains stale: its public wrapper is SECURITY DEFINER and its helper references absent public.pre_auth_submissions; the prepared-only feature must remain disabled until the exact source contract is safely released and verified.
+- public.role_permissions remains RLS-enabled with no client policies. This is intentional deny-by-default behavior; permission resolution uses guarded RPCs. Do not add a broad client-read policy to suppress the advisor INFO finding.
+
+PR #230 has now merged the explicit anonymous table-ACL revocation for the 33 relations confirmed by the live ACL inventory. Neither PR #230 nor the targeted internal-function ACL source correction changes production. Production migration release remains blocked by provenance, backup/restore, and coordinated approval gates.
+
 
 ## 2026-12-02 SECURITY DEFINER search_path follow-up
 
-A fresh read-only production catalog query still shows the four reviewed functions configured with `search_path=public`; PR #232 now pins them to an empty search_path in source only. The source fix remains unreleased; production remains unchanged.
+A full read-only catalog review counted 22 SECURITY DEFINER functions across public and security_internal. Three private security_internal functions reported effective anon EXECUTE due to default PUBLIC ACLs; anon currently has no USAGE on that schema, so these are not presently API-reachable. The internal finalizer helper and transition helper have authenticated execution paths required by SECURITY INVOKER wrappers; their permission/facility checks and wrapper modes must be preserved.
 
-The same catalog query shows the live `security_internal.guard_preauth_lifecycle_mutation()` trigger guard has effective anon and authenticated EXECUTE because its production ACL has not yet received PR #231's source correction. It is trigger-only; the schema's lack of anon USAGE currently prevents API reachability. Preserve the trigger while releasing the restricted ACL.
+The four functions previously flagged for search_path=public were inspected individually:
+
+- public.audit_trigger_fn(): all table references are explicitly public.audit_logs; trigger-only; no anon/authenticated EXECUTE.
+- public.handle_new_user(): all table references are explicitly public.profiles and public.user_roles; trigger-only; no anon/authenticated EXECUTE.
+- public.has_role(uuid,public.app_role): table reference is explicitly public.user_roles; no anon/authenticated EXECUTE.
+- security_internal.set_preauth_request_number(): derives a value from NEW fields and built-in PostgreSQL functions only; trigger-only; no anon/authenticated EXECUTE.
+
+A repository migration and regression test now pin all four functions to an empty search_path without changing their bodies, security mode, grants, or trigger bindings. This is a source-only correction until the normal production release approval gates are satisfied.
+
+PR #231 merged as 79198afad0ee691b2b1d9ca180e3fa85c8c9c09c; its explicit transition-helper and trigger-guard ACL correction remains repository-only.
+
 
 ## 2026-12-02 WHT rate trigger ACL follow-up
 
