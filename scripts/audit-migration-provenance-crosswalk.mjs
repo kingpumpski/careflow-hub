@@ -28,6 +28,10 @@ function printReport(report) {
   console.log("CareFlow migration provenance crosswalk (read-only; candidate-only token layer)");
   console.log(`Original ledger export SHA-256: ${report.evidence.ledgerExportSha256 ?? "not supplied"}`);
   for (const [key, value] of Object.entries(report.summary)) console.log(`${key}: ${value}`);
+  for (const row of report.filenameHints) {
+    if (row.status === "filename-hint-only") console.log("FILENAME HINT ONLY " + row.version + " " + row.name + " -> " + row.candidateFiles[0]);
+    else if (row.status === "ambiguous-filename-hint") console.warn("AMBIGUOUS FILENAME HINT " + row.version + " " + row.name + ": " + row.candidateFiles.join(", "));
+  }
   for (const row of report.candidateOnly) {
     console.warn(`CANDIDATE ONLY ${row.version} ${row.name} -> ${row.source}`);
   }
