@@ -5,6 +5,19 @@ DECLARE
   v_relation regclass;
   v_name text;
   v_relations text[] := ARRAY[
+    'system_settings',
+    'security_audit_log',
+    'profiles',
+    'procedure_templates',
+    'preauth_versions',
+    'preauth_submissions',
+    'preauth_insurer_tariffs',
+    'preauth_client_suggestions',
+    'preauth_catalog_items',
+    'notifications',
+    'diagnosis_codes',
+    'chat_messages',
+    'audit_logs',
     'app_permissions',
     'claims',
     'claims_settlement_periods',
@@ -40,7 +53,10 @@ BEGIN
     IF has_table_privilege('anon', v_relation, 'SELECT')
        OR has_table_privilege('anon', v_relation, 'INSERT')
        OR has_table_privilege('anon', v_relation, 'UPDATE')
-       OR has_table_privilege('anon', v_relation, 'DELETE') THEN
+       OR has_table_privilege('anon', v_relation, 'DELETE')
+       OR has_table_privilege('anon', v_relation, 'TRUNCATE')
+       OR has_table_privilege('anon', v_relation, 'REFERENCES')
+       OR has_table_privilege('anon', v_relation, 'TRIGGER') THEN
       RAISE EXCEPTION 'Anonymous role retains table privileges on public.%', v_name;
     END IF;
   END LOOP;

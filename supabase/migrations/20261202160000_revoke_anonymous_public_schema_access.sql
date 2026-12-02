@@ -1,0 +1,38 @@
+-- Revoke all anonymous access from the complete observed public application surface.
+-- The list is based on a read-only production ACL inventory; authenticated access
+-- remains governed by the existing grants and RLS policies.
+REVOKE ALL ON TABLE
+  public.app_permissions,
+  public.audit_logs,
+  public.chat_messages,
+  public.claims,
+  public.claims_outstanding_periods,
+  public.client_companies,
+  public.diagnosis_codes,
+  public.doctors,
+  public.facilities,
+  public.facility_memberships,
+  public.insurance_companies,
+  public.ledger_entries,
+  public.notifications,
+  public.patients,
+  public.payments,
+  public.pre_authorizations,
+  public.preauth_catalog_items,
+  public.preauth_client_suggestions,
+  public.preauth_email_log,
+  public.preauth_insurer_tariffs,
+  public.preauth_items,
+  public.preauth_submissions,
+  public.preauth_versions,
+  public.preauthorization_versions,
+  public.procedure_templates,
+  public.procedures,
+  public.profiles,
+  public.role_permissions,
+  public.security_audit_log,
+  public.system_settings,
+  public.user_permission_overrides,
+  public.user_roles,
+  public.withholding_tax
+FROM PUBLIC, anon;
