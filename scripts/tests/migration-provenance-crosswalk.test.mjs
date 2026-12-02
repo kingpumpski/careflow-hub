@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildTokenCandidateCrosswalk } from "../migration-provenance-crosswalk.mjs";
+import { buildMigrationFilenameHints, buildTokenCandidateCrosswalk } from "../migration-provenance-crosswalk.mjs";
 
 function exactAudit(unmatched) {
   return {
@@ -81,4 +81,35 @@ test("does not reuse sources already consumed by exact or ambiguous matches", ()
   });
   assert.equal(report.candidateOnly.length, 0);
   assert.equal(report.unresolved.length, 1);
+});
+
+test("filename hints normalize source timestamps and punctuation without claiming provenance", () => {
+  const hints = buildMigrationFilenameHints({
+    unmatchedRows: [
+      { version: "1", name: "20260908182730_finalize_permission_aware_rls" },
+      { version: "2", name: "legacy_missing" },
+      { version: "3", name: "20260908182730_finalize_permission_aware_rls" },
+    ],
+    migrationFiles: [
+      { name: "20260908190000_finalize_permission_aware_rls.sql" },
+      { name: "unrelated.sql" },
+    ],
+  });
+  assert.equal(hints[0].status, "filename-hint-only");
+  assert.equal(hints[0].candidateFiles[0], "20260908190000_finalize_permission_aware_rls.sql");
+  assert.equal(hints[1].status, "no-filename-hint");
+  assert.equal(hints[2].status, "filename-hint-only");
+  assert.ok(hints.every((row) => row.status !== "verified"));
+});
+
+test("filename hints flag duplicate normalized source names as ambiguous", () => {
+  const hints = buildMigrationFilenameHints({
+    unmatchedRows: [{ version: "1", name: "legacy_name" }],
+    migrationFiles: [
+      { name: "20260101000000_legacy-name.sql" },
+      { name: "20260102000000_legacy_name.sql" },
+    ],
+  });
+  assert.equal(hints[0].status, "ambiguous-filename-hint");
+  assert.equal(hints[0].candidateFiles.length, 2);
 });

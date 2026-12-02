@@ -12,6 +12,32 @@ function readLedgerRows(value) {
 }
 
 /**
+ * Produces filename-only hints for ledger rows not matched by exact bytes.
+ * These hints are navigation aids only; they are not SQL/content provenance.
+ */
+export function buildMigrationFilenameHints({ unmatchedRows, migrationFiles }) {
+  const normalize = (value) => value
+    .replace(/\.sql$/i, "")
+    .replace(/^\d{14}_?/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return unmatchedRows.map((row) => {
+    const key = normalize(row.name);
+    const candidates = migrationFiles
+      .filter((file) => file.name.endsWith(".sql") && normalize(file.name) === key)
+      .map((file) => file.name)
+      .sort();
+    return {
+      version: row.version,
+      name: row.name,
+      candidateFiles: candidates,
+      status: candidates.length === 1 ? "filename-hint-only"
+        : candidates.length > 1 ? "ambiguous-filename-hint" : "no-filename-hint",
+    };
+  });
+}
+
+/**
  * Adds conservative token-equivalence candidates to an exact-byte audit.
  * Candidate matches are never promoted to verified provenance.
  */
@@ -21,6 +47,7 @@ export function buildTokenCandidateCrosswalk({ exactAudit, migrationFiles, ledge
   }
 
   const ledgerRows = readLedgerRows(ledgerExport);
+  const filenameHints = buildMigrationFilenameHints({ unmatchedRows: exactAudit.unmatched, migrationFiles });
   const rowByKey = new Map(ledgerRows.map((row) => [`${row.version}\0${row.name}`, row]));
   const exactSourceNames = new Set([
     ...exactAudit.matched.map((row) => row.source),
@@ -121,8 +148,12 @@ export function buildTokenCandidateCrosswalk({ exactAudit, migrationFiles, ledge
       skippedRows: skipped.length,
       sourceTokenizationErrors: sourceErrors.length,
       sourceReuseConflicts: sourceReuseConflicts.length,
+      filenameHintOnly: filenameHints.filter((row) => row.status === "filename-hint-only").length,
+      ambiguousFilenameHints: filenameHints.filter((row) => row.status === "ambiguous-filename-hint").length,
+      rowsWithoutFilenameHints: filenameHints.filter((row) => row.status === "no-filename-hint").length,
     },
     exactMatches: exactAudit.matched,
+    filenameHints,
     candidateOnly,
     ambiguous,
     unresolved,
