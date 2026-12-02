@@ -129,3 +129,19 @@ A fresh read-only catalog inspection of the connected Supabase project found:
 - public.role_permissions remains RLS-enabled with no client policies. This is intentional deny-by-default behavior; permission resolution uses guarded RPCs. Do not add a broad client-read policy to suppress the advisor INFO finding.
 
 PR #230 has now merged the explicit anonymous table-ACL revocation for the 33 relations confirmed by the live ACL inventory. Neither PR #230 nor the targeted internal-function ACL source correction changes production. Production migration release remains blocked by provenance, backup/restore, and coordinated approval gates.
+
+
+## 2026-12-02 SECURITY DEFINER search_path follow-up
+
+A full read-only catalog review counted 22 SECURITY DEFINER functions across public and security_internal. Three private security_internal functions reported effective anon EXECUTE due to default PUBLIC ACLs; anon currently has no USAGE on that schema, so these are not presently API-reachable. The internal finalizer helper and transition helper have authenticated execution paths required by SECURITY INVOKER wrappers; their permission/facility checks and wrapper modes must be preserved.
+
+The four functions previously flagged for search_path=public were inspected individually:
+
+- public.audit_trigger_fn(): all table references are explicitly public.audit_logs; trigger-only; no anon/authenticated EXECUTE.
+- public.handle_new_user(): all table references are explicitly public.profiles and public.user_roles; trigger-only; no anon/authenticated EXECUTE.
+- public.has_role(uuid,public.app_role): table reference is explicitly public.user_roles; no anon/authenticated EXECUTE.
+- security_internal.set_preauth_request_number(): derives a value from NEW fields and built-in PostgreSQL functions only; trigger-only; no anon/authenticated EXECUTE.
+
+A repository migration and regression test now pin all four functions to an empty search_path without changing their bodies, security mode, grants, or trigger bindings. This is a source-only correction until the normal production release approval gates are satisfied.
+
+PR #231 merged as 79198afad0ee691b2b1d9ca180e3fa85c8c9c09c; its explicit transition-helper and trigger-guard ACL correction remains repository-only.
