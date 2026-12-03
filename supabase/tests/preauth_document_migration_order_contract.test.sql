@@ -86,7 +86,7 @@ BEGIN
      OR has_table_privilege('anon',v_table,'INSERT')
      OR has_table_privilege('anon',v_table,'UPDATE')
      OR has_table_privilege('anon',v_table,'DELETE') THEN
-    RAISE EXCEPTION 'Preauth document metadata must not expose direct anon/authenticated writes';
+    RAISE EXCEPTION 'Preauth document ACL must deny PUBLIC/anon access and authenticated direct writes';
   END IF;
 
   IF v_function IS NULL THEN
