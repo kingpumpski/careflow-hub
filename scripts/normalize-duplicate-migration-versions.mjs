@@ -1,5 +1,6 @@
 import { readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const SOURCE_ORDER = new Map([
   ["20260907140000", ["preauth_atomic_hardening.sql", "preauth_versions_workflow_hardening.sql"]],
@@ -60,7 +61,7 @@ export async function normalizeDuplicateMigrationVersions(directory) {
   return mapping;
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const directory = process.argv[2] ?? "supabase/migrations";
     const mapping = await normalizeDuplicateMigrationVersions(directory);
