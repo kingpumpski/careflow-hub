@@ -125,8 +125,7 @@ preauth_finalizer_contract AS (
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
    AND p.pronamespace = to_regnamespace('security_internal')
-   AND pg_get_function_identity_arguments(p.oid) =
-       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 ),
 preauth_finalizer_status_contract AS (
   SELECT
@@ -144,8 +143,7 @@ preauth_finalizer_status_contract AS (
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
    AND p.pronamespace = to_regnamespace('security_internal')
-   AND pg_get_function_identity_arguments(p.oid) =
-       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 ),
 preauth_public_wrapper_security AS (
   SELECT
@@ -164,8 +162,7 @@ preauth_public_wrapper_security AS (
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
    AND p.pronamespace = 'public'::regnamespace
-   AND pg_get_function_identity_arguments(p.oid) =
-       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 ),
 preauth_private_finalizer_security AS (
   SELECT
@@ -192,8 +189,7 @@ preauth_private_finalizer_security AS (
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
    AND p.pronamespace = to_regnamespace('security_internal')
-   AND pg_get_function_identity_arguments(p.oid) =
-       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 ),
 permission_schema_contract AS (
   SELECT
