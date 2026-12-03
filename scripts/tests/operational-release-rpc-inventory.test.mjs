@@ -51,3 +51,20 @@ test("prepared handoff diagnostics resolve the exact finalizer overload by typed
   assert.ok(preflight.includes("to_regprocedure('public.finalize_preauthorization_handoff(" + exactTypes + ")')"), "production preflight must resolve the public wrapper by exact type signature");
   assert.doesNotMatch(handoff + preflight, /pg_get_function_identity_arguments/);
 });
+
+
+test("production release preflight includes the full outstanding relation and RPC inventory", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  for (const relation of [
+    "withholding_tax_receipt_corrections",
+    "claim_diagnosis_drafts",
+    "preauth_documents",
+    "facility_letterhead_settings",
+  ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
+  for (const rpc of [
+    "get_report_letterhead_settings",
+    "create_facility_with_owner",
+    "add_facility_member_by_email",
+    "deactivate_facility_member",
+  ]) assert.ok(preflight.includes("('" + rpc + "')"), "preflight must include RPC " + rpc);
+});
