@@ -106,7 +106,7 @@ BEGIN
      OR position('preauthorization_versions' IN v_definition)=0
      OR position('version_not_found' IN v_definition)=0 THEN
     RAISE EXCEPTION 'Lifecycle RPC must enforce format-aware idempotency and immutable version binding (conflict clause %, version table %, not-found guard %)',
-      position('on conflict (preauth_id, version_number, document_type, format)' IN v_definition)>0,
+      position('onconflict(preauth_id,version_number,document_type,format)' IN v_definition)>0,
       position('preauthorization_versions' IN v_definition)>0,
       position('version_not_found' IN v_definition)>0;
   END IF;
@@ -115,7 +115,8 @@ BEGIN
      OR has_function_privilege('anon',v_function,'EXECUTE')
      OR EXISTS (
        SELECT 1
-       FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+       FROM pg_proc p
+       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
        WHERE p.oid=v_function
          AND acl.grantee=0
          AND acl.privilege_type='EXECUTE'
