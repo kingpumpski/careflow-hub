@@ -21,7 +21,8 @@
     "test:migration-token-provenance": "node --test scripts/tests/sql-token-provenance.test.mjs",
     "audit:migration-provenance": "node scripts/audit-migration-provenance-crosswalk.mjs",
     "test:migration-provenance": "node --test scripts/tests/migration-provenance-crosswalk.test.mjs",
-    "test:release-diagnostics": "node --test scripts/tests/operational-release-rpc-inventory.test.mjs"
+    "test:release-diagnostics": "node --test scripts/tests/operational-release-rpc-inventory.test.mjs",
+    "test:migration-ordering": "node --test scripts/tests/normalize-duplicate-migration-versions.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
