@@ -55,6 +55,8 @@ jobs:
         run: npm run test:migration-token-provenance
       - name: Migration provenance crosswalk tests
         run: npm run test:migration-provenance
+      - name: Duplicate migration ordering contract tests
+        run: npm run test:migration-ordering
       - name: Generate read-only production migration provenance crosswalk
         run: npm run audit:migration-provenance -- --ledger careflow-production-ledger-export.json
       - name: Read-only operational RPC inventory contract tests
