@@ -49,5 +49,5 @@ test("prepared handoff diagnostics resolve the exact finalizer overload by typed
   assert.ok(handoff.includes(exactPrivate), "handoff diagnostic must resolve the private finalizer by exact type signature");
   assert.ok(preflight.includes(exactPrivate), "production preflight must resolve the private finalizer by exact type signature");
   assert.ok(preflight.includes(exactPublic), "production preflight must resolve the public wrapper by exact type signature");
-  assert.doesNotMatch(handoff + preflight, /pg_get_function_identity_arguments\\(p\\.oid\\)\\s*=\\s*'p_preauth_id/);
+  assert.doesNotMatch(handoff + preflight, /pg_get_function_identity_arguments/);
 });
