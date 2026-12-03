@@ -162,7 +162,7 @@ preauth_public_wrapper_security AS (
   LEFT JOIN pg_proc p
     ON p.proname = 'finalize_preauthorization_handoff'
    AND p.pronamespace = 'public'::regnamespace
-   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
+   AND p.oid = to_regprocedure('public.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 ),
 preauth_private_finalizer_security AS (
   SELECT
