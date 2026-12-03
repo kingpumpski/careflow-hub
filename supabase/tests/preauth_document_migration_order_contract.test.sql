@@ -101,7 +101,7 @@ BEGIN
     RAISE EXCEPTION 'Lifecycle RPC parameter contract is not the final expected signature';
   END IF;
 
-  SELECT lower(regexp_replace(pg_get_functiondef(v_function), E'\\s+', ' ', 'g')) INTO v_definition;
+  SELECT lower(regexp_replace(pg_get_functiondef(v_function), '[[:space:]]+', ' ', 'g')) INTO v_definition;
   IF position('on conflict (preauth_id, version_number, document_type, format)' IN v_definition)=0
      OR position('preauthorization_versions' IN v_definition)=0
      OR position('version_not_found' IN v_definition)=0 THEN
