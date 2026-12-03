@@ -38,3 +38,16 @@ test("inventory covers operational tables, required columns, policies and Storag
     "storage.buckets",
   ]) assert.ok(sql.includes(token), `missing operational inventory target: ${token}`);
 });
+
+
+test("prepared handoff diagnostics resolve the exact finalizer overload by typed signature", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const handoff = await readFile(new URL("../../supabase/diagnostics/preauthorization-handoff-release-check.sql", import.meta.url), "utf8");
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const exactPrivate = "to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')";
+  const exactPublic = "to_regprocedure('public.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')";
+  assert.ok(handoff.includes(exactPrivate), "handoff diagnostic must resolve the private finalizer by exact type signature");
+  assert.ok(preflight.includes(exactPrivate), "production preflight must resolve the private finalizer by exact type signature");
+  assert.ok(preflight.includes(exactPublic), "production preflight must resolve the public wrapper by exact type signature");
+  assert.doesNotMatch(handoff + preflight, /pg_get_function_identity_arguments\\(p\\.oid\\)\\s*=\\s*'p_preauth_id/);
+});
