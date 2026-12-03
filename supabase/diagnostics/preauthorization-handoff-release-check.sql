@@ -55,8 +55,7 @@ function_rows AS (
   LEFT JOIN pg_proc p
     ON p.pronamespace = n.oid
    AND p.proname = e.function_name
-   AND pg_get_function_identity_arguments(p.oid) =
-       'p_preauth_id uuid, p_snapshot jsonb, p_total_cost numeric, p_recipient_manifest jsonb, p_attachment_manifest jsonb, p_subject text, p_message_body text, p_idempotency_key text'
+   AND p.oid = to_regprocedure('security_internal.finalize_preauthorization_handoff(uuid,jsonb,numeric,jsonb,jsonb,text,text,text)')
 )
 SELECT 'function_security'::text AS check_type,
        coalesce(schema_name, '') || '.' || function_name AS object_name,
