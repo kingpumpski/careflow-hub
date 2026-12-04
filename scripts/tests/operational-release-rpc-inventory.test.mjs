@@ -107,4 +107,8 @@ test("production preflight verifies exact security boundaries for settlement, cl
   assert.ok(preflight.includes("'SECURITY INVOKER'") || preflight.includes("SECURITY INVOKER"));
   assert.ok(preflight.includes("SECURITY DEFINER"));
   assert.ok(preflight.includes("sensitive_rpc_security_contract"));
+  assert.ok(preflight.includes("('public', 'get_report_letterhead_settings', '', 'invoker')"),
+    "report letterhead public wrapper must be checked by its exact no-argument signature");
+  assert.ok(preflight.includes("('security_internal', 'get_report_letterhead_settings', '', 'definer')"),
+    "report letterhead private helper must be checked by its exact no-argument signature");
 });
