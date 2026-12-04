@@ -15,6 +15,7 @@ const LETTERHEAD_SETTING_KEYS = [
   "letterhead_footer_note",
   "letterhead_show_banking",
   "banking_partners",
+  "document_letterhead_profiles",
 ] as const;
 
 export type DocumentLetterheadSetting = {
