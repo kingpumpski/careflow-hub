@@ -62,6 +62,7 @@ test("production release preflight includes the full outstanding relation and RP
     "facility_letterhead_settings",
   ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
   for (const rpc of [
+    "get_configured_withholding_tax_rate",
     "get_report_letterhead_settings",
     "create_facility_with_owner",
     "add_facility_member_by_email",
