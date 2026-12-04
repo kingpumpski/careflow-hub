@@ -308,6 +308,52 @@ outstanding_certificate_view_contract AS (
 ),
 
 
+sensitive_rpc_security_targets(schema_name, function_name, identity_arguments, expected_security) AS (
+  VALUES
+    ('public', 'record_settlement_exception', 'uuid,text,text,text,text', 'invoker'),
+    ('security_internal', 'record_settlement_exception', 'uuid,text,text,text,text', 'definer'),
+    ('public', 'transition_settlement_exception_atomic', 'uuid,text,text', 'invoker'),
+    ('security_internal', 'transition_settlement_exception_atomic', 'uuid,text,text', 'definer'),
+    ('public', 'create_individual_claim_case', 'uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text', 'invoker'),
+    ('security_internal', 'create_individual_claim_case', 'uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text', 'definer'),
+    ('public', 'transition_individual_claim_case', 'uuid,text,text,numeric,numeric,text', 'invoker'),
+    ('security_internal', 'transition_individual_claim_case', 'uuid,text,text,numeric,numeric,text', 'definer'),
+    ('public', 'create_facility_with_owner', 'text,text,text,text,text,text', 'invoker'),
+    ('security_internal', 'create_facility_with_owner', 'text,text,text,text,text,text', 'definer'),
+    ('public', 'add_facility_member_by_email', 'uuid,text,text', 'invoker'),
+    ('security_internal', 'add_facility_member_by_email', 'uuid,text,text', 'definer'),
+    ('public', 'deactivate_facility_member', 'uuid,text', 'invoker'),
+    ('security_internal', 'deactivate_facility_member', 'uuid,text', 'definer')
+),
+sensitive_rpc_security_contract AS (
+  SELECT
+    'sensitive RPC security: ' || target.schema_name || '.' || target.function_name AS check_name,
+    CASE target.expected_security
+      WHEN 'invoker' THEN 'SECURITY INVOKER, empty search_path, authenticated execute, anon denied'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact signature (' || target.identity_arguments || ')'
+      WHEN target.expected_security = 'invoker' AND p.prosecdef
+        THEN 'public wrapper must remain SECURITY INVOKER'
+      WHEN target.expected_security = 'definer' AND NOT p.prosecdef
+        THEN 'private helper must remain SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'function search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute function'
+      WHEN target.expected_security = 'invoker'
+        THEN 'SECURITY INVOKER, empty search_path, authenticated execute, anon denied'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM sensitive_rpc_security_targets target
+  LEFT JOIN pg_proc p
+    ON p.oid = to_regprocedure(
+      target.schema_name || '.' || target.function_name || '(' || target.identity_arguments || ')'
+    )::oid
+),
 configured_wht_rate_rpc_contract AS (
   SELECT
     'facility configured WHT rate reader security' AS check_name,
@@ -591,6 +637,7 @@ FROM (
   UNION ALL SELECT * FROM permission_schema_contract
   UNION ALL SELECT * FROM receipt_month_view_contract
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
+  UNION ALL SELECT * FROM sensitive_rpc_security_contract
   UNION ALL SELECT * FROM configured_wht_rate_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_rpc_contract
   UNION ALL SELECT * FROM facility_provisional_wht_rate_rpc_contract
