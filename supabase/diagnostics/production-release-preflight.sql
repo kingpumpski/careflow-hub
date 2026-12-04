@@ -64,6 +64,7 @@ required_functions(function_name) AS (
     ('record_claims_settlement_remittance'),
     ('reverse_claims_settlement_remittance'),
     ('record_withholding_tax_receipt'),
+    ('get_configured_withholding_tax_rate'),
     ('get_report_letterhead_settings'),
     ('get_facility_letterhead_settings'),
     ('save_facility_letterhead_settings'),
