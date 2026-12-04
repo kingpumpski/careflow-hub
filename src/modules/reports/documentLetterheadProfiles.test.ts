@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import {
+  normaliseDocumentLetterheadLayout,
+  resolveDocumentLetterheadLayout,
+} from "./documentLetterheadProfiles";
+
+describe("document letterhead layout profiles", () => {
+  it("provides backward-compatible defaults", () => {
+    expect(normaliseDocumentLetterheadLayout(null)).toEqual({
+      logo_position: "left",
+      logo_width_mm: 22,
+      header_alignment: "left",
+      title_alignment: "left",
+      title_position: "below-header",
+      header_spacing_mm: 5,
+      header_columns: 1,
+      footer_columns: 2,
+      show_separator: true,
+    });
+  });
+
+  it("clamps dimensions and rejects unsupported layout values", () => {
+    expect(normaliseDocumentLetterheadLayout({
+      logo_width_mm: 500,
+      header_spacing_mm: -20,
+      logo_position: "floating",
+      header_columns: 9,
+      show_separator: false,
+    })).toMatchObject({
+      logo_width_mm: 50,
+      header_spacing_mm: 0,
+      logo_position: "left",
+      header_columns: 1,
+      show_separator: false,
+    });
+  });
+
+  it("allows a document profile to override layout without replacing facility defaults", () => {
+    const resolved = resolveDocumentLetterheadLayout(
+      { logo_position: "left", header_alignment: "left", logo_width_mm: 25 },
+      { logo_position: "right", header_alignment: "center" },
+    );
+    expect(resolved).toMatchObject({
+      logo_position: "right",
+      header_alignment: "center",
+      logo_width_mm: 25,
+    });
+  });
+
+  it("ignores non-object profile values", () => {
+    expect(resolveDocumentLetterheadLayout({ header_columns: 3 }, "invalid"))
+      .toMatchObject({ header_columns: 3 });
+  });
+});
