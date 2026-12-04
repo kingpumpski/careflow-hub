@@ -28,7 +28,8 @@ export async function exportCompanyStatementPDF(
     parseInt(accentHex.slice(1, 3), 16), parseInt(accentHex.slice(3, 5), 16), parseInt(accentHex.slice(5, 7), 16),
   ] as [number, number, number] : [30, 64, 120] as [number, number, number];
   const pageWidth = doc.internal.pageSize.getWidth();
-  let y = await drawLetterhead(doc, letterhead, "Statement of Account");
+  const documentConfig: LetterheadConfig = { ...letterhead, document_type: "statement_of_account" };
+  let y = await drawLetterhead(doc, documentConfig, "Statement of Account");
   y += 2;
 
   doc.setFont("helvetica", "bold");
