@@ -252,7 +252,8 @@ export function drawBankingFooter(doc: jsPDF, cfg: LetterheadConfig) {
   const accent = hexToRgb(cfg.accent_color);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const rows = Math.ceil(partners.length / 2);
+  const columns = Math.min(3, Math.max(1, cfg.layout?.footer_columns ?? 2));
+  const rows = Math.ceil(partners.length / columns);
   const bandH = 16 + rows * 12;
   const top = pageH - bandH - 8;
 
@@ -266,9 +267,9 @@ export function drawBankingFooter(doc: jsPDF, cfg: LetterheadConfig) {
   doc.text("BANKING PARTNERS", 14, top + 6);
   doc.setFont("helvetica", "normal");
 
-  const colW = (pageW - 28) / 2;
+  const colW = (pageW - 28) / columns;
   partners.forEach((b, i) => {
-    const col = i % 2;
+    const col = i % columns;
     const row = Math.floor(i / 2);
     const x = 14 + col * colW;
     const y = top + 11 + row * 12;
