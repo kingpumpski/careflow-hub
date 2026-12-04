@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getDocumentLetterheadGridPosition,
   normaliseDocumentLetterheadLayout,
+  parseDocumentLetterheadProfiles,
   resolveDocumentLetterheadLayout,
 } from "./documentLetterheadProfiles";
 
@@ -57,6 +58,28 @@ describe("document letterhead layout profiles", () => {
     expect(getDocumentLetterheadGridPosition(2, 3)).toEqual({ column: 2, row: 0 });
     expect(getDocumentLetterheadGridPosition(2, 2)).toEqual({ column: 0, row: 1 });
     expect(getDocumentLetterheadGridPosition(4, 1)).toEqual({ column: 0, row: 4 });
+  });
+
+  it("parses valid persisted profiles and normalises their layout", () => {
+    const profiles = parseDocumentLetterheadProfiles(JSON.stringify([
+      { document_type: "statement_of_account", label: "Statement", layout: { logo_width_mm: 90, title_alignment: "center" } },
+      { document_type: "default", label: "Not a profile", layout: {} },
+      { document_type: "statement_of_account", label: "Duplicate", layout: { logo_width_mm: 12 } },
+      { document_type: "unknown", label: "Unknown", layout: {} },
+      null,
+    ]));
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]).toMatchObject({
+      document_type: "statement_of_account",
+      label: "Statement",
+      layout: { logo_width_mm: 50, title_alignment: "center" },
+    });
+  });
+
+  it("returns no profiles for malformed or non-array persisted data", () => {
+    expect(parseDocumentLetterheadProfiles("{broken")).toEqual([]);
+    expect(parseDocumentLetterheadProfiles(JSON.stringify({ profiles: [] }))).toEqual([]);
+    expect(parseDocumentLetterheadProfiles(null)).toEqual([]);
   });
 
   it("ignores non-object profile values", () => {
