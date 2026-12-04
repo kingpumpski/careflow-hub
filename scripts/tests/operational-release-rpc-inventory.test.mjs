@@ -84,3 +84,24 @@ test("production preflight verifies exact WHT correction and facility rate sette
   assert.equal((preflight.match(/\('get_report_letterhead_settings'\)/g) || []).length, 1,
     "report letterhead RPC should appear once in the required function inventory");
 });
+
+
+test("production preflight verifies exact security boundaries for settlement, claim-case and facility-admin RPCs", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const signatures = [
+    "record_settlement_exception(uuid,text,text,text,text)",
+    "transition_settlement_exception_atomic(uuid,text,text)",
+    "create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)",
+    "transition_individual_claim_case(uuid,text,text,numeric,numeric,text)",
+    "create_facility_with_owner(text,text,text,text,text,text)",
+    "add_facility_member_by_email(uuid,text,text)",
+    "deactivate_facility_member(uuid,text)",
+  ];
+  for (const signature of signatures) {
+    assert.ok(preflight.includes(signature), "preflight must verify exact signature " + signature);
+  }
+  assert.ok(preflight.includes("sensitive_rpc_security_targets"));
+  assert.ok(preflight.includes("'SECURITY INVOKER'") || preflight.includes("SECURITY INVOKER"));
+  assert.ok(preflight.includes("SECURITY DEFINER"));
+  assert.ok(preflight.includes("sensitive_rpc_security_contract"));
+});
