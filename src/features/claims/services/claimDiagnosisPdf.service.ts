@@ -42,7 +42,8 @@ export async function buildClaimDiagnosisDraftPdfBlob(draft: ClaimDiagnosisPdfDa
   const margin = 15;
   const workflow = draft.workflow_type === "rejected_claim" ? "Rejected claim response" : "Claim update";
 
-  const headerY = await drawLetterhead(doc, letterhead, "Claim Review Draft");
+  const documentConfig: LetterheadConfig = { ...letterhead, document_type: "other_reports" };
+  const headerY = await drawLetterhead(doc, documentConfig, "Claim Review Draft");
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text(`${workflow} · Generated ${new Date().toLocaleString()}`, margin, headerY);
