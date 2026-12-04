@@ -91,6 +91,9 @@ test("production preflight verifies exact security boundaries for settlement, cl
   const signatures = [
     ["record_settlement_exception", "uuid,text,text,text,text"],
     ["transition_settlement_exception_atomic", "uuid,text,text"],
+    ["record_claims_settlement_remittance", "uuid,text,date,date,numeric,numeric,numeric,numeric"],
+    ["reverse_claims_settlement_remittance", "uuid,text"],
+    ["record_withholding_tax_receipt", "uuid,text,date,date,numeric,text"],
     ["create_individual_claim_case", "uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text"],
     ["transition_individual_claim_case", "uuid,text,text,numeric,numeric,text"],
     ["create_facility_with_owner", "text,text,text,text,text,text"],
