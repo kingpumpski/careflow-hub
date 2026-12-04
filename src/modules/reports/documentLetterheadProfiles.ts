@@ -81,6 +81,34 @@ export function normaliseDocumentLetterheadLayout(
   };
 }
 
+/** Parse persisted profile JSON defensively; invalid entries never reach the PDF renderer. */
+export function parseDocumentLetterheadProfiles(raw: unknown): DocumentLetterheadProfile[] {
+  if (typeof raw !== "string" || !raw.trim()) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+
+  const allowedTypes = DOCUMENT_LETTERHEAD_TYPES.filter((type) => type !== "default");
+  const seen = new Set<string>();
+  const profiles: DocumentLetterheadProfile[] = [];
+  for (const candidate of parsed) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
+    const value = candidate as Record<string, unknown>;
+    if (typeof value.document_type !== "string" || !allowedTypes.includes(value.document_type as Exclude<DocumentLetterheadType, "default">)) continue;
+    if (seen.has(value.document_type)) continue;
+    seen.add(value.document_type);
+    const fallbackLabel = value.document_type.replace(/_/g, " ");
+    profiles.push({
+      document_type: value.document_type as Exclude<DocumentLetterheadType, "default">,
+      label: typeof value.label === "string" && value.label.trim()
+        ? value.label.trim().slice(0, 60)
+        : fallbackLabel,
+      layout: normaliseDocumentLetterheadLayout(value.layout),
+    });
+  }
+  return profiles;
+}
+
 /** Return a stable zero-based grid position for a footer item. */
 export function getDocumentLetterheadGridPosition(index: number, columns: number): { column: number; row: number } {
   const safeIndex = Number.isInteger(index) && index >= 0 ? index : 0;
