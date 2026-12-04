@@ -47,6 +47,11 @@ describe("document letterhead layout profiles", () => {
     });
   });
 
+  it("normalises the banking footer column count", () => {
+    expect(normaliseDocumentLetterheadLayout({ footer_columns: 3 }).footer_columns).toBe(3);
+    expect(normaliseDocumentLetterheadLayout({ footer_columns: 0 }).footer_columns).toBe(2);
+  });
+
   it("ignores non-object profile values", () => {
     expect(resolveDocumentLetterheadLayout({ header_columns: 3 }, "invalid"))
       .toMatchObject({ header_columns: 3 });
