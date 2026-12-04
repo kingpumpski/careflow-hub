@@ -310,6 +310,9 @@ outstanding_certificate_view_contract AS (
 
 sensitive_rpc_security_targets(schema_name, function_name, identity_arguments, expected_security) AS (
   VALUES
+    ('public', 'record_claims_settlement_remittance', 'uuid,text,date,date,numeric,numeric,numeric,numeric', 'definer'),
+    ('public', 'reverse_claims_settlement_remittance', 'uuid,text', 'definer'),
+    ('public', 'record_withholding_tax_receipt', 'uuid,text,date,date,numeric,text', 'definer'),
     ('public', 'record_settlement_exception', 'uuid,text,text,text,text', 'invoker'),
     ('security_internal', 'record_settlement_exception', 'uuid,text,text,text,text', 'definer'),
     ('public', 'transition_settlement_exception_atomic', 'uuid,text,text', 'invoker'),
