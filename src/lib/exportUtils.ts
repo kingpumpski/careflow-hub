@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import { normaliseDocumentLetterheadLayout, type DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
+import { getDocumentLetterheadGridPosition, normaliseDocumentLetterheadLayout, type DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
 
 interface GrandTotals {
   grandTotalSubmitted: number;
@@ -177,8 +177,7 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
     identityX += logoWidth + spacing;
     identityW -= logoWidth + spacing;
   } else if (logo && logoPosition === "top-center") {
-    logoX = (pageW - logoWidth) / 2;
-    logoY = layout.title_position === "above-header" ? 22 : 8;
+    logoX = (pageW - logoWidth) / 2;    logoY = layout.title_position === "above-header" ? 22 : 8;
     identityY = logoY + logoHeight + spacing + 5;
     identityAlign = "center";
   }
@@ -269,8 +268,7 @@ export function drawBankingFooter(doc: jsPDF, cfg: LetterheadConfig) {
 
   const colW = (pageW - 28) / columns;
   partners.forEach((b, i) => {
-    const col = i % columns;
-    const row = Math.floor(i / 2);
+    const { column: col, row } = getDocumentLetterheadGridPosition(i, columns);
     const x = 14 + col * colW;
     const y = top + 11 + row * 12;
 
@@ -357,8 +355,7 @@ export async function buildReportPDFBlob(
   title: string,
   data: Array<Array<string | number>>,
   columns: string[],
-  companyInfo: LetterheadConfig,
-  counterparty?: ReportCounterparty,
+  companyInfo: LetterheadConfig,  counterparty?: ReportCounterparty,
 ): Promise<Blob> {
   const doc = new jsPDF("landscape");
   let y = await drawLetterhead(doc, companyInfo || {}, title);

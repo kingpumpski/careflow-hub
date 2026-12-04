@@ -81,6 +81,13 @@ export function normaliseDocumentLetterheadLayout(
   };
 }
 
+/** Return a stable zero-based grid position for a footer item. */
+export function getDocumentLetterheadGridPosition(index: number, columns: number): { column: number; row: number } {
+  const safeIndex = Number.isInteger(index) && index >= 0 ? index : 0;
+  const safeColumns = columns === 1 || columns === 2 || columns === 3 ? columns : 2;
+  return { column: safeIndex % safeColumns, row: Math.floor(safeIndex / safeColumns) };
+}
+
 /** Document profiles override only layout; organisation identity remains inherited. */
 export function resolveDocumentLetterheadLayout(
   defaultLayout: unknown,
