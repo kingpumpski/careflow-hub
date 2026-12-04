@@ -25,6 +25,8 @@ test("inventory reports all overload identity arguments and function security", 
 test("inventory covers operational tables, required columns, policies and Storage", () => {
   for (const token of [
     "withholding_tax_receipts",
+    "correct_withholding_tax_receipt",
+    "set_facility_provisional_wht_rate",
     "claims_settlement_remittances",
     "settlement_exceptions",
     "claim_cases",
