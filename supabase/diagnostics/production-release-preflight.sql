@@ -64,13 +64,14 @@ required_functions(function_name) AS (
     ('record_claims_settlement_remittance'),
     ('reverse_claims_settlement_remittance'),
     ('record_withholding_tax_receipt'),
+    ('correct_withholding_tax_receipt'),
     ('get_configured_withholding_tax_rate'),
+    ('set_facility_provisional_wht_rate'),
     ('get_report_letterhead_settings'),
     ('get_facility_letterhead_settings'),
     ('save_facility_letterhead_settings'),
     ('create_individual_claim_case'),
     ('transition_individual_claim_case'),
-    ('get_report_letterhead_settings'),
     ('create_facility_with_owner'),
     ('add_facility_member_by_email'),
     ('deactivate_facility_member'),
@@ -343,6 +344,42 @@ wht_receipt_rpc_contract AS (
   FROM (SELECT to_regprocedure('public.record_withholding_tax_receipt(uuid,text,date,date,numeric,text)') AS oid) target
   LEFT JOIN pg_proc p ON p.oid = target.oid
 ),
+facility_provisional_wht_rate_rpc_contract AS (
+  SELECT
+    'facility provisional WHT rate setter security' AS check_name,
+    'SECURITY INVOKER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact set_facility_provisional_wht_rate(uuid,numeric) signature'
+      WHEN p.prosecdef THEN 'facility provisional WHT rate setter must remain SECURITY INVOKER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'facility provisional WHT rate setter search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute facility provisional WHT rate setter'
+      ELSE 'SECURITY INVOKER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.set_facility_provisional_wht_rate(uuid,numeric)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
+wht_receipt_correction_rpc_contract AS (
+  SELECT
+    'WHT certificate correction RPC signature and security' AS check_name,
+    'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact correct_withholding_tax_receipt(uuid,text) signature'
+      WHEN NOT p.prosecdef THEN 'WHT certificate correction RPC is not SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'WHT certificate correction RPC search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute WHT certificate correction RPC'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon denied'
+    END AS observed
+  FROM (SELECT to_regprocedure('public.correct_withholding_tax_receipt(uuid,text)') AS oid) target
+  LEFT JOIN pg_proc p ON p.oid = target.oid
+),
 facility_letterhead_rpc_contract AS (
   SELECT
     'facility letterhead RPC signatures and security' AS check_name,
@@ -556,6 +593,8 @@ FROM (
   UNION ALL SELECT * FROM outstanding_certificate_view_contract
   UNION ALL SELECT * FROM configured_wht_rate_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_rpc_contract
+  UNION ALL SELECT * FROM facility_provisional_wht_rate_rpc_contract
+  UNION ALL SELECT * FROM wht_receipt_correction_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_table_contract
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract
   UNION ALL SELECT * FROM facility_logo_bucket_contract
