@@ -13,8 +13,10 @@ required_relations(relation_name) AS (
     ('claims_settlement_remittances'),
     ('claims_settlement_receipt_months'),
     ('withholding_tax_receipts'),
+    ('withholding_tax_receipt_corrections'),
     ('claim_cases'),
     ('claim_case_events'),
+    ('claim_diagnosis_drafts'),
     ('claims_settlement_periods'),
     ('claims_outstanding_periods'),
     ('facilities'),
@@ -28,10 +30,12 @@ required_relations(relation_name) AS (
     ('preauth_items'),
     ('preauthorization_versions'),
     ('preauthorization_submissions'),
+    ('preauth_documents'),
     ('preauthorization_audit_events'),
     ('preauth_document_registry'),
     ('preauth_handoff_log'),
-    ('preauth_email_log')
+    ('preauth_email_log'),
+    ('facility_letterhead_settings')
 ),
 required_columns(table_name, column_name) AS (
   VALUES
@@ -65,6 +69,10 @@ required_functions(function_name) AS (
     ('save_facility_letterhead_settings'),
     ('create_individual_claim_case'),
     ('transition_individual_claim_case'),
+    ('get_report_letterhead_settings'),
+    ('create_facility_with_owner'),
+    ('add_facility_member_by_email'),
+    ('deactivate_facility_member'),
     ('finalize_preauthorization_handoff')
 ),
 relation_checks AS (
