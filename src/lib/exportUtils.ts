@@ -164,11 +164,11 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
   const logo = await loadImageDataUrl(cfg.logo_url);
   const logoHeight = logo ? logoWidth : 0;
   let identityX = margin;
-  let identityY = 19;
+  let identityY = layout.title_position === "above-header" ? 31 : 19;
   let identityW = contentW;
   let identityAlign = alignment;
   let logoX = margin;
-  let logoY = 10;
+  let logoY = layout.title_position === "above-header" ? 22 : 10;
 
   if (logo && logoPosition === "right") {
     logoX = pageW - margin - logoWidth;
@@ -178,7 +178,7 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
     identityW -= logoWidth + spacing;
   } else if (logo && logoPosition === "top-center") {
     logoX = (pageW - logoWidth) / 2;
-    logoY = 8;
+    logoY = layout.title_position === "above-header" ? 22 : 8;
     identityY = logoY + logoHeight + spacing + 5;
     identityAlign = "center";
   }
@@ -224,7 +224,7 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
     ly += 5;
   }
 
-  const ruleY = Math.max(ly + 1, 34);
+  const ruleY = Math.max(ly + 1, logo ? logoY + logoHeight + 1 : 34, 34);
   if (style !== "minimal" && layout.show_separator !== false) {
     doc.setDrawColor(accent[0], accent[1], accent[2]);
     doc.setLineWidth(0.8);
