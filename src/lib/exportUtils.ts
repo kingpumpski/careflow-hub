@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
+import type { DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
 
 interface GrandTotals {
   grandTotalSubmitted: number;
@@ -86,6 +87,7 @@ export interface LetterheadConfig {
   show_banking?: boolean;
   banking_partners?: BankingPartner[];
   footer_note?: string;
+  layout?: DocumentLetterheadLayout;
 }
 
 function hexToRgb(hex?: string): [number, number, number] {
@@ -145,6 +147,14 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
   const accent = hexToRgb(cfg.accent_color);
   const pageW = doc.internal.pageSize.getWidth();
   const style = cfg.header_style || "bar";
+  const layout = cfg.layout || {};
+  const margin = 14;
+  const contentW = pageW - margin * 2;
+  const alignment = layout.header_alignment || "left";
+  const titleAlignment = layout.title_alignment || "left";
+  const logoPosition = layout.logo_position || "left";
+  const logoWidth = Math.min(50, Math.max(12, layout.logo_width_mm ?? 22));
+  const spacing = Math.min(30, Math.max(0, layout.header_spacing_mm ?? 5));
 
   if (style === "bar") {
     doc.setFillColor(accent[0], accent[1], accent[2]);
@@ -152,44 +162,86 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
   }
 
   const logo = await loadImageDataUrl(cfg.logo_url);
-  let textX = 14;
+  const logoHeight = logo ? logoWidth : 0;
+  let identityX = margin;
+  let identityY = 19;
+  let identityW = contentW;
+  let identityAlign = alignment;
+  let logoX = margin;
+  let logoY = 10;
+
+  if (logo && logoPosition === "right") {
+    logoX = pageW - margin - logoWidth;
+    identityW -= logoWidth + spacing;
+  } else if (logo && logoPosition === "left") {
+    identityX += logoWidth + spacing;
+    identityW -= logoWidth + spacing;
+  } else if (logo && logoPosition === "top-center") {
+    logoX = (pageW - logoWidth) / 2;
+    logoY = 8;
+    identityY = logoY + logoHeight + spacing + 5;
+    identityAlign = "center";
+  }
+
   if (logo) {
     try {
-      doc.addImage(logo.data, logo.format as any, 14, 10, 22, 22);
-      textX = 41;
+      doc.addImage(logo.data, logo.format as any, logoX, logoY, logoWidth, logoHeight);
     } catch { /* unsupported image, fall back to text-only */ }
   }
 
+  const textX = identityAlign === "center"
+    ? identityX + identityW / 2
+    : identityAlign === "right"
+      ? identityX + identityW
+      : identityX;
+  const textOptions = { align: identityAlign as "left" | "center" | "right" };
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(accent[0], accent[1], accent[2]);
-  doc.text(cfg.provider_name || "Medical Facility", textX, 19);
+  doc.text(cfg.provider_name || "Medical Facility", textX, identityY, textOptions);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(110);
-  let ly = 25;
-  if (cfg.provider_address) { doc.text(cfg.provider_address, textX, ly); ly += 5; }
-  const contact = [cfg.provider_phone ? `Tel: ${cfg.provider_phone}` : "", cfg.provider_email || ""].filter(Boolean).join("   •   ");
-  if (contact) { doc.text(contact, textX, ly); ly += 5; }
-
-  const ruleY = Math.max(ly + 1, 34);
-  if (style !== "minimal") {
-    doc.setDrawColor(accent[0], accent[1], accent[2]);
-    doc.setLineWidth(0.8);
-    doc.line(14, ruleY, pageW - 14, ruleY);
-    doc.setLineWidth(0.2);
-    doc.setDrawColor(accent[0], accent[1], accent[2]);
-    doc.line(14, ruleY + 1.6, pageW - 14, ruleY + 1.6);
+  let ly = identityY + 6;
+  if (cfg.provider_address) {
+    doc.text(doc.splitTextToSize(cfg.provider_address, identityW), textX, ly, textOptions);
+    ly += 5;
+  }
+  const contact = [cfg.provider_phone ? `Tel: ${cfg.provider_phone}` : "", cfg.provider_email || ""].filter(Boolean);
+  if (contact.length) {
+    const columns = Math.min(3, Math.max(1, layout.header_columns ?? 1));
+    const colW = identityW / columns;
+    contact.forEach((item, index) => {
+      const col = index % columns;
+      const x = identityAlign === "right"
+        ? identityX + identityW - colW * col
+        : identityAlign === "center"
+          ? identityX + colW * (col + 0.5)
+          : identityX + colW * col;
+      doc.text(item, x, ly, { align: identityAlign });
+    });
+    ly += 5;
   }
 
+  const ruleY = Math.max(ly + 1, 34);
+  if (style !== "minimal" && layout.show_separator !== false) {
+    doc.setDrawColor(accent[0], accent[1], accent[2]);
+    doc.setLineWidth(0.8);
+    doc.line(margin, ruleY, pageW - margin, ruleY);
+    doc.setLineWidth(0.2);
+    doc.line(margin, ruleY + 1.6, pageW - margin, ruleY + 1.6);
+  }
+
+  const titleY = layout.title_position === "above-header" ? 9 : ruleY + 12;
+  const titleX = titleAlignment === "center" ? pageW / 2 : titleAlignment === "right" ? pageW - margin : margin;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(0);
-  doc.text(title.toUpperCase(), 14, ruleY + 12);
+  doc.text(title.toUpperCase(), titleX, titleY, { align: titleAlignment });
   doc.setFont("helvetica", "normal");
 
-  return ruleY + 20;
+  return Math.max(ruleY + 20, titleY + 8);
 }
 
 /** Draws the banking-partner footer band: filled chips for primary banks, outlined for the rest. */
