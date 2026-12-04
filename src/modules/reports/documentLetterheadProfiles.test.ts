@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getDocumentLetterheadGridPosition,
   normaliseDocumentLetterheadLayout,
   resolveDocumentLetterheadLayout,
 } from "./documentLetterheadProfiles";
@@ -50,6 +51,12 @@ describe("document letterhead layout profiles", () => {
   it("normalises the banking footer column count", () => {
     expect(normaliseDocumentLetterheadLayout({ footer_columns: 3 }).footer_columns).toBe(3);
     expect(normaliseDocumentLetterheadLayout({ footer_columns: 0 }).footer_columns).toBe(2);
+  });
+
+  it("places footer items according to the configured column count", () => {
+    expect(getDocumentLetterheadGridPosition(2, 3)).toEqual({ column: 2, row: 0 });
+    expect(getDocumentLetterheadGridPosition(2, 2)).toEqual({ column: 0, row: 1 });
+    expect(getDocumentLetterheadGridPosition(4, 1)).toEqual({ column: 0, row: 4 });
   });
 
   it("ignores non-object profile values", () => {
