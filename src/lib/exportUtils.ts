@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import type { DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
+import { normaliseDocumentLetterheadLayout, type DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
 
 interface GrandTotals {
   grandTotalSubmitted: number;
@@ -147,7 +147,7 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
   const accent = hexToRgb(cfg.accent_color);
   const pageW = doc.internal.pageSize.getWidth();
   const style = cfg.header_style || "bar";
-  const layout = cfg.layout || {};
+  const layout = normaliseDocumentLetterheadLayout(cfg.layout);
   const margin = 14;
   const contentW = pageW - margin * 2;
   const alignment = layout.header_alignment || "left";
