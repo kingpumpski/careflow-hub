@@ -112,3 +112,27 @@ test("production preflight verifies exact security boundaries for settlement, cl
   assert.ok(preflight.includes("('security_internal', 'get_report_letterhead_settings', '', 'definer')"),
     "report letterhead private helper must be checked by its exact no-argument signature");
 });
+
+
+test("production preflight denies anonymous and PUBLIC table privileges across all sensitive operational relations", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const start = preflight.indexOf("anonymous_operational_acl_contract AS (");
+  const end = preflight.indexOf("inspected_tables(table_name) AS (", start);
+  assert.ok(start >= 0 && end > start, "preflight must retain the anonymous operational ACL contract");
+  const aclContract = preflight.slice(start, end);
+  for (const relation of [
+    "claims_settlement_remittances",
+    "claims_settlement_receipt_months",
+    "settlement_exceptions",
+    "settlement_exception_audit_events",
+    "withholding_tax_receipts",
+    "withholding_tax_receipt_corrections",
+    "claim_cases",
+    "claim_case_events",
+    "claim_diagnosis_drafts",
+    "facility_letterhead_settings",
+    "preauth_documents",
+  ]) assert.ok(aclContract.includes("('" + relation + "')"), "anonymous/PUBLIC ACL check must include " + relation);
+  assert.ok(aclContract.includes("has_table_privilege('anon'"), "ACL check must inspect effective anon privileges");
+  assert.ok(aclContract.includes("a.grantee = 0"), "ACL check must inspect explicit PUBLIC grants");
+});

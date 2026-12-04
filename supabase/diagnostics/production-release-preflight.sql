@@ -557,12 +557,18 @@ anonymous_operational_acl_contract AS (
     END AS observed
   FROM (VALUES
     ('app_permissions'), ('claims'), ('claims_settlement_periods'),
+    ('claims_settlement_remittances'), ('claims_settlement_receipt_months'),
+    ('claim_cases'), ('claim_case_events'), ('claim_diagnosis_drafts'),
     ('client_companies'), ('doctors'), ('facilities'), ('facility_memberships'),
-    ('insurance_companies'), ('patients'), ('payments'), ('pre_authorizations'),
-    ('preauth_document_registry'), ('preauth_email_log'), ('preauth_handoff_log'),
-    ('preauth_items'), ('preauthorization_submissions'), ('preauthorization_versions'),
-    ('procedures'), ('role_permissions'), ('user_permission_overrides'),
-    ('user_roles'), ('withholding_tax'), ('claims_outstanding_periods')
+    ('facility_letterhead_settings'), ('insurance_companies'), ('patients'),
+    ('payments'), ('pre_authorizations'), ('preauth_document_registry'),
+    ('preauth_documents'), ('preauth_email_log'), ('preauth_handoff_log'),
+    ('preauth_items'), ('preauthorization_audit_events'),
+    ('preauthorization_submissions'), ('preauthorization_versions'),
+    ('procedures'), ('role_permissions'), ('settlement_exceptions'),
+    ('settlement_exception_audit_events'), ('user_permission_overrides'),
+    ('user_roles'), ('withholding_tax'), ('withholding_tax_receipts'),
+    ('withholding_tax_receipt_corrections'), ('claims_outstanding_periods')
   ) AS t(table_name)
   LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
 ),
