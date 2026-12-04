@@ -25,6 +25,8 @@ test("inventory reports all overload identity arguments and function security", 
 test("inventory covers operational tables, required columns, policies and Storage", () => {
   for (const token of [
     "withholding_tax_receipts",
+    "correct_withholding_tax_receipt",
+    "set_facility_provisional_wht_rate",
     "claims_settlement_remittances",
     "settlement_exceptions",
     "claim_cases",
@@ -63,9 +65,22 @@ test("production release preflight includes the full outstanding relation and RP
   ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
   for (const rpc of [
     "get_configured_withholding_tax_rate",
+    "set_facility_provisional_wht_rate",
+    "correct_withholding_tax_receipt",
     "get_report_letterhead_settings",
     "create_facility_with_owner",
     "add_facility_member_by_email",
     "deactivate_facility_member",
   ]) assert.ok(preflight.includes("('" + rpc + "')"), "preflight must include RPC " + rpc);
+});
+
+
+test("production preflight verifies exact WHT correction and facility rate setter security contracts", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  assert.ok(preflight.includes("to_regprocedure('public.set_facility_provisional_wht_rate(uuid,numeric)')"));
+  assert.ok(preflight.includes("to_regprocedure('public.correct_withholding_tax_receipt(uuid,text)')"));
+  assert.ok(preflight.includes("facility_provisional_wht_rate_rpc_contract"));
+  assert.ok(preflight.includes("wht_receipt_correction_rpc_contract"));
+  assert.equal((preflight.match(/\('get_report_letterhead_settings'\)/g) || []).length, 1,
+    "report letterhead RPC should appear once in the required function inventory");
 });
