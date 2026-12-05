@@ -163,8 +163,17 @@ BEGIN
           USING ERRCODE = '22023';
       END IF;
 
-      IF jsonb_typeof(v_profile->'document_type') <> 'string' THEN
+      IF jsonb_typeof(v_profile->'document_type') IS DISTINCT FROM 'string' THEN
         RAISE EXCEPTION 'Each document profile requires a document_type.'
+          USING ERRCODE = '22023';
+      END IF;
+
+      IF EXISTS (
+        SELECT 1
+          FROM jsonb_object_keys(v_profile) AS profile_key(key)
+         WHERE profile_key.key <> ALL (ARRAY['document_type','label','layout']::TEXT[])
+      ) THEN
+        RAISE EXCEPTION 'Unsupported document letterhead profile field.'
           USING ERRCODE = '22023';
       END IF;
       v_document_type := v_profile->>'document_type';
