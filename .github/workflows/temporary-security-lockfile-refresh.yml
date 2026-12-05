@@ -1,0 +1,38 @@
+name: Temporary dependency lockfile refresh
+
+on:
+  push:
+    branches: [chore/security-lockfile-refresh]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/security-lockfile-refresh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Apply non-breaking audited lockfile fixes
+        run: npm audit fix --package-lock-only --ignore-scripts
+      - name: Verify clean install and full audit
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=moderate
+      - name: Commit regenerated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "The lockfile did not change; refusing to create an empty dependency update."
+            exit 1
+          fi
+          git commit -m "fix(deps): refresh vulnerable development dependencies"
+          git push origin HEAD:chore/security-lockfile-refresh
