@@ -121,6 +121,10 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
 
   const saveLetterheadSettings = async (entries: Array<{ key: string; value: string }>): Promise<boolean> => {
     if (!databaseCapabilities.facilityLetterheadSettings) {
+      if (entries.some(({ key }) => key === "document_letterhead_profiles")) {
+        toast({ title: "Document profiles are facility-specific", description: "Save document-specific layouts only after the facility letterhead database release is enabled. They will not be written to shared system settings.", variant: "destructive" });
+        return false;
+      }
       if (letterheadOnly) {
         toast({ title: "Facility letterhead release pending", description: "This designer will save company-specific branding after the facility letterhead database migration is released. Shared system branding has not been changed.", variant: "destructive" });
         return false;
