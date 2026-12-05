@@ -13,6 +13,8 @@ import BackupCenter from "@/components/settings/BackupCenter";
 import { useDocumentLetterheadSettings } from "@/modules/reports/useDocumentLetterheadSettings";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
 import { getStoredFacilityId } from "@/features/preauth/services/preauthFacility.service";
+import { DocumentLetterheadProfileEditor } from "@/modules/reports/DocumentLetterheadProfileEditor";
+import { parseDocumentLetterheadProfiles, type DocumentLetterheadProfile } from "@/modules/reports/documentLetterheadProfiles";
 
 const SMTP_PRESETS: Record<string, { host: string; port: string; secure: string; hint: string }> = {
   gmail: { host: "smtp.gmail.com", port: "587", secure: "tls", hint: "Gmail requires 2-Step Verification and a 16-character App Password (not your normal password). Username is your full Gmail/Workspace address." },
@@ -66,6 +68,7 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
   const [letterheadStyle, setLetterheadStyle] = useState("bar");
   const [showBanking, setShowBanking] = useState(true);
   const [footerNote, setFooterNote] = useState("");
+  const [documentLetterheadProfiles, setDocumentLetterheadProfiles] = useState<DocumentLetterheadProfile[]>([]);
 
   useEffect(() => {
     if (settings || facilityLetterheadSettings) {
@@ -93,6 +96,7 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
       setLetterheadStyle(getSetting("letterhead_style") || "bar");
       setShowBanking(getSetting("letterhead_show_banking") !== "false");
       setFooterNote(getSetting("letterhead_footer_note"));
+      setDocumentLetterheadProfiles(parseDocumentLetterheadProfiles(getSetting("document_letterhead_profiles")));
       const host = getSetting("smtp_host");
       setSmtpPreset(
         host === "smtp.gmail.com" ? (getSetting("smtp_port") === "465" ? "gmail_ssl" : "gmail")
@@ -469,6 +473,30 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
               ]);
               if (saved) toast({ title: "Letterhead design saved" });
             }} disabled={letterheadOnly && !databaseCapabilities.facilityLetterheadSettings}>Save Letterhead Design</Button>
+          </div>
+
+          <div className="stat-card space-y-4">
+            <DocumentLetterheadProfileEditor
+              profiles={documentLetterheadProfiles}
+              onChange={setDocumentLetterheadProfiles}
+              disabled={!databaseCapabilities.facilityLetterheadSettings || !facilityId}
+              providerName={providerName}
+              providerAddress={providerAddress}
+              providerPhone={providerPhone}
+              providerEmail={providerEmail}
+              logoUrl={logoUrl}
+              accent={letterheadAccent}
+            />
+            <Button size="sm" onClick={async () => {
+              const saved = await saveLetterheadSettings([{
+                key: "document_letterhead_profiles",
+                value: JSON.stringify(documentLetterheadProfiles),
+              }]);
+              if (saved) toast({ title: "Document layouts saved", description: "The selected profiles will be used by their matching PDF exports." });
+            }} disabled={!databaseCapabilities.facilityLetterheadSettings || !facilityId}>
+              Save Document Layout Profiles
+            </Button>
+            {!databaseCapabilities.facilityLetterheadSettings && <p className="text-xs text-muted-foreground">Editing and saving remain disabled until the facility-scoped database release is approved.</p>}
           </div>
         </TabsContent>
 
