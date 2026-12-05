@@ -20,6 +20,7 @@ BEGIN
      OR position('settings.manage' IN v_save_def) = 0
      OR position('system_settings' IN v_get_def) = 0
      OR position('document_letterhead_profiles' IN v_get_def) = 0
+     OR position('allowed.setting_key <> ''document_letterhead_profiles''' IN v_get_def) = 0
      OR position('document_letterhead_profiles' IN v_save_def) = 0
      OR position('jsonb_array_elements' IN v_save_def) = 0
      OR position('Duplicate document letterhead type' IN v_save_def) = 0
