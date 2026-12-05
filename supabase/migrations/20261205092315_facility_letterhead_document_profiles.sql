@@ -51,6 +51,7 @@ BEGIN
     ]::TEXT[]) AS allowed(setting_key)
     LEFT JOIN public.system_settings global_setting
       ON global_setting.key = allowed.setting_key
+     AND allowed.setting_key <> 'document_letterhead_profiles'
    WHERE COALESCE(NULLIF(v_settings->>allowed.setting_key, ''), global_setting.value) IS NOT NULL
    ORDER BY allowed.setting_key;
 END;
