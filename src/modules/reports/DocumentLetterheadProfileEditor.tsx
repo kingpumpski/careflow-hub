@@ -45,12 +45,12 @@ export function DocumentLetterheadProfileEditor({
   const [selectedType, setSelectedType] = useState<Exclude<DocumentLetterheadType, "default">>("preauthorization");
   const profile = useMemo(() => profiles.find((item) => item.document_type === selectedType), [profiles, selectedType]);
   const layout = normaliseDocumentLetterheadLayout(profile?.layout);
-  const label = profile?.label || LABELS[selectedType];
+  const label = profile?.label ?? LABELS[selectedType];
 
   const update = (patch: Partial<DocumentLetterheadLayout>, nextLabel?: string) => {
     const next: DocumentLetterheadProfile = {
       document_type: selectedType,
-      label: (nextLabel ?? label).trim().slice(0, 60) || LABELS[selectedType],
+      label: (nextLabel ?? label).slice(0, 60),
       layout: { ...layout, ...patch },
     };
     onChange([...profiles.filter((item) => item.document_type !== selectedType), next]
