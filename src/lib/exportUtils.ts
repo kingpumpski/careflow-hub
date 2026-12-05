@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import { getDocumentLetterheadGridPosition, normaliseDocumentLetterheadLayout, type DocumentLetterheadLayout } from "@/modules/reports/documentLetterheadProfiles";
+import { getDocumentLetterheadGridPosition, resolveDocumentLetterheadLayout, type DocumentLetterheadLayout, type DocumentLetterheadProfile, type DocumentLetterheadType } from "@/modules/reports/documentLetterheadProfiles";
 
 interface GrandTotals {
   grandTotalSubmitted: number;
@@ -88,6 +88,8 @@ export interface LetterheadConfig {
   banking_partners?: BankingPartner[];
   footer_note?: string;
   layout?: DocumentLetterheadLayout;
+  document_type?: DocumentLetterheadType;
+  document_profiles?: DocumentLetterheadProfile[];
 }
 
 function hexToRgb(hex?: string): [number, number, number] {
@@ -147,7 +149,8 @@ export async function drawLetterhead(doc: jsPDF, cfg: LetterheadConfig, title: s
   const accent = hexToRgb(cfg.accent_color);
   const pageW = doc.internal.pageSize.getWidth();
   const style = cfg.header_style || "bar";
-  const layout = normaliseDocumentLetterheadLayout(cfg.layout);
+  const selectedProfile = cfg.document_profiles?.find((profile) => profile.document_type === cfg.document_type);
+  const layout = resolveDocumentLetterheadLayout(cfg.layout, selectedProfile?.layout);
   const margin = 14;
   const contentW = pageW - margin * 2;
   const alignment = layout.header_alignment || "left";
@@ -251,7 +254,9 @@ export function drawBankingFooter(doc: jsPDF, cfg: LetterheadConfig) {
   const accent = hexToRgb(cfg.accent_color);
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const columns = Math.min(3, Math.max(1, cfg.layout?.footer_columns ?? 2));
+  const selectedProfile = cfg.document_profiles?.find((profile) => profile.document_type === cfg.document_type);
+  const layout = resolveDocumentLetterheadLayout(cfg.layout, selectedProfile?.layout);
+  const columns = layout.footer_columns;
   const rows = Math.ceil(partners.length / columns);
   const bandH = 16 + rows * 12;
   const top = pageH - bandH - 8;
@@ -302,7 +307,8 @@ export function drawBankingFooter(doc: jsPDF, cfg: LetterheadConfig) {
 
 async function buildPreAuthDoc(preauth: any, items: any[], companyInfo: LetterheadConfig): Promise<jsPDF> {
   const doc = new jsPDF();
-  let y = await drawLetterhead(doc, companyInfo || {}, "Pre-Authorization Request");
+  const documentConfig: LetterheadConfig = { ...companyInfo, document_type: "preauthorization" };
+  let y = await drawLetterhead(doc, documentConfig, "Pre-Authorization Request");
 
   doc.setFontSize(10);
   const addLine = (label: string, value: string) => {
@@ -335,11 +341,11 @@ async function buildPreAuthDoc(preauth: any, items: any[], companyInfo: Letterhe
     ]),
     foot: [["", "Total", "", "", `GH¢ ${Number(preauth.total_cost || 0).toLocaleString()}`]],
     theme: "grid",
-    headStyles: { fillColor: hexToRgb(companyInfo?.accent_color) },
+    headStyles: { fillColor: hexToRgb(documentConfig?.accent_color) },
     footStyles: { fillColor: [220, 240, 220], textColor: [0, 0, 0], fontStyle: "bold" },
   });
 
-  drawBankingFooter(doc, companyInfo || {});
+  drawBankingFooter(doc, documentConfig);
   return doc;
 }
 
@@ -356,9 +362,11 @@ export async function buildReportPDFBlob(
   data: Array<Array<string | number>>,
   columns: string[],
   companyInfo: LetterheadConfig,  counterparty?: ReportCounterparty,
+  documentType: DocumentLetterheadType = "other_reports",
 ): Promise<Blob> {
   const doc = new jsPDF("landscape");
-  let y = await drawLetterhead(doc, companyInfo || {}, title);
+  const documentConfig: LetterheadConfig = { ...companyInfo, document_type: documentType };
+  let y = await drawLetterhead(doc, documentConfig, title);
 
   if (counterparty?.name) {
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -398,10 +406,10 @@ export async function buildReportPDFBlob(
     head: [columns],
     body: data,
     theme: "grid",
-    headStyles: { fillColor: hexToRgb(companyInfo?.accent_color) },
+    headStyles: { fillColor: hexToRgb(documentConfig?.accent_color) },
   });
 
-  drawBankingFooter(doc, companyInfo || {});
+  drawBankingFooter(doc, documentConfig);
 
   return doc.output("blob");
 }

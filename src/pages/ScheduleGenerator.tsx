@@ -145,7 +145,7 @@ export default function ScheduleGenerator() {
 
   const fmt = (n: number) => `GH¢ ${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
   const previewPdf = async () => {
-    const blob = await buildReportPDFBlob(title, pdfBody(), columns, companyInfo, insurerDocumentDetails);
+    const blob = await buildReportPDFBlob(title, pdfBody(), columns, companyInfo, insurerDocumentDetails, "claims_schedule");
     setPdfBlob(blob);
     setPreviewOpen(true);
   };

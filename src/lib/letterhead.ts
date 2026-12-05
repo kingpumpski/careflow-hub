@@ -1,4 +1,5 @@
 import type { BankingPartner, LetterheadConfig } from "./exportUtils";
+import { parseDocumentLetterheadProfiles } from "@/modules/reports/documentLetterheadProfiles";
 
 export const LETTERHEAD_STYLES = [
   { value: "bar", label: "Accent bar + double rule" },
@@ -29,5 +30,6 @@ export function buildLetterheadConfig(getS: (key: string) => string): Letterhead
     show_banking: getS("letterhead_show_banking") !== "false",
     banking_partners: parseBankingPartners(getS("banking_partners")),
     footer_note: getS("letterhead_footer_note"),
+    document_profiles: parseDocumentLetterheadProfiles(getS("document_letterhead_profiles")),
   };
 }
