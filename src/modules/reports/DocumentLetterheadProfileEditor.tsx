@@ -51,7 +51,7 @@ export function DocumentLetterheadProfileEditor({
     const next: DocumentLetterheadProfile = {
       document_type: selectedType,
       label: (nextLabel ?? label).slice(0, 60),
-      layout: { ...layout, ...patch },
+      layout: normaliseDocumentLetterheadLayout({ ...layout, ...patch }),
     };
     onChange([...profiles.filter((item) => item.document_type !== selectedType), next]
       .sort((a, b) => PROFILE_TYPES.indexOf(a.document_type) - PROFILE_TYPES.indexOf(b.document_type)));
