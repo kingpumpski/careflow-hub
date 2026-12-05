@@ -24,6 +24,8 @@ BEGIN
      OR position('jsonb_array_elements' IN v_save_def) = 0
      OR position('Duplicate document letterhead type' IN v_save_def) = 0
      OR position('Unsupported document letterhead type' IN v_save_def) = 0
+     OR position('IS DISTINCT FROM ''string''' IN v_save_def) = 0
+     OR position('jsonb_object_keys(v_profile)' IN v_save_def) = 0
      OR position('audit_logs' IN v_save_def) = 0
      OR position('FOR UPDATE' IN v_save_def) = 0 THEN
     RAISE EXCEPTION 'Facility letterhead RPCs are missing profile persistence, facility scope, validation or audit safeguards';
