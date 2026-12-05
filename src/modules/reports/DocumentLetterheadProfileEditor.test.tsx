@@ -52,4 +52,30 @@ describe("DocumentLetterheadProfileEditor", () => {
     expect(screen.getByLabelText("Logo width (mm)")).toBeDisabled();
     expect(screen.getByLabelText("Show header separator")).toBeDisabled();
   });
+  it("allows a profile label to be cleared and replaced", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <DocumentLetterheadProfileEditor
+        profiles={[{ document_type: "preauthorization", label: "Old label", layout: {} }]}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Profile label"), { target: { value: "" } });
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ document_type: "preauthorization", label: "" }),
+    ]);
+
+    rerender(
+      <DocumentLetterheadProfileEditor
+        profiles={[{ document_type: "preauthorization", label: "", layout: {} }]}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Profile label"), { target: { value: "Monthly authorization" } });
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({ document_type: "preauthorization", label: "Monthly authorization" }),
+    ]);
+  });
+
 });
