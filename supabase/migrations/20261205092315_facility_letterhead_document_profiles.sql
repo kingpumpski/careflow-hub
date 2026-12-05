@@ -137,8 +137,11 @@ BEGIN
     EXCEPTION WHEN invalid_text_representation THEN
       RAISE EXCEPTION 'Banking partners must be valid JSON.' USING ERRCODE = '22023';
     END;
-    IF jsonb_typeof(v_profiles) <> 'array' OR jsonb_array_length(v_profiles) > 10 THEN
-      RAISE EXCEPTION 'Banking partners must be an array with no more than ten entries.'
+    IF jsonb_typeof(v_profiles) IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'Banking partners must be a JSON array.' USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_array_length(v_profiles) > 10 THEN
+      RAISE EXCEPTION 'Banking partners cannot contain more than ten entries.'
         USING ERRCODE = '22023';
     END IF;
   END IF;
@@ -151,8 +154,12 @@ BEGIN
         USING ERRCODE = '22023';
     END;
 
-    IF jsonb_typeof(v_profiles) <> 'array' OR jsonb_array_length(v_profiles) > 5 THEN
-      RAISE EXCEPTION 'Document letterhead profiles must be an array with no more than five entries.'
+    IF jsonb_typeof(v_profiles) IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'Document letterhead profiles must be a JSON array.'
+        USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_array_length(v_profiles) > 5 THEN
+      RAISE EXCEPTION 'Document letterhead profiles cannot contain more than five entries.'
         USING ERRCODE = '22023';
     END IF;
 
@@ -196,7 +203,7 @@ BEGIN
         RAISE EXCEPTION 'Document profile labels cannot exceed 60 characters.'
           USING ERRCODE = '22023';
       END IF;
-      IF v_profile ? 'layout' AND jsonb_typeof(v_profile->'layout') <> 'object' THEN
+      IF v_profile ? 'layout' AND jsonb_typeof(v_profile->'layout') IS DISTINCT FROM 'object' THEN
         RAISE EXCEPTION 'Document profile layout must be an object.' USING ERRCODE = '22023';
       END IF;
 
@@ -217,11 +224,14 @@ BEGIN
            OR v_layout->>'logo_position' NOT IN ('left','right','top-center')) THEN
         RAISE EXCEPTION 'Unsupported document profile logo position.' USING ERRCODE = '22023';
       END IF;
-      IF v_layout ? 'logo_width_mm'
-         AND (jsonb_typeof(v_layout->'logo_width_mm') <> 'number'
-           OR (v_layout->>'logo_width_mm')::NUMERIC NOT BETWEEN 12 AND 50) THEN
-        RAISE EXCEPTION 'Document profile logo width must be between 12 and 50 mm.'
-          USING ERRCODE = '22023';
+      IF v_layout ? 'logo_width_mm' THEN
+        IF jsonb_typeof(v_layout->'logo_width_mm') IS DISTINCT FROM 'number' THEN
+          RAISE EXCEPTION 'Document profile logo width must be numeric.' USING ERRCODE = '22023';
+        END IF;
+        IF (v_layout->>'logo_width_mm')::NUMERIC NOT BETWEEN 12 AND 50 THEN
+          RAISE EXCEPTION 'Document profile logo width must be between 12 and 50 mm.'
+            USING ERRCODE = '22023';
+        END IF;
       END IF;
       IF v_layout ? 'header_alignment'
          AND (jsonb_typeof(v_layout->'header_alignment') <> 'string'
@@ -238,23 +248,28 @@ BEGIN
            OR v_layout->>'title_position' NOT IN ('below-header','above-header')) THEN
         RAISE EXCEPTION 'Unsupported document profile title position.' USING ERRCODE = '22023';
       END IF;
-      IF v_layout ? 'header_spacing_mm'
-         AND (jsonb_typeof(v_layout->'header_spacing_mm') <> 'number'
-           OR (v_layout->>'header_spacing_mm')::NUMERIC NOT BETWEEN 0 AND 30) THEN
-        RAISE EXCEPTION 'Document profile header spacing must be between 0 and 30 mm.'
-          USING ERRCODE = '22023';
+      IF v_layout ? 'header_spacing_mm' THEN
+        IF jsonb_typeof(v_layout->'header_spacing_mm') IS DISTINCT FROM 'number' THEN
+          RAISE EXCEPTION 'Document profile header spacing must be numeric.' USING ERRCODE = '22023';
+        END IF;
+        IF (v_layout->>'header_spacing_mm')::NUMERIC NOT BETWEEN 0 AND 30 THEN
+          RAISE EXCEPTION 'Document profile header spacing must be between 0 and 30 mm.'
+            USING ERRCODE = '22023';
+        END IF;
       END IF;
-      IF v_layout ? 'header_columns'
-         AND (jsonb_typeof(v_layout->'header_columns') <> 'number'
-           OR (v_layout->>'header_columns')::NUMERIC NOT IN (1,2,3)) THEN
-        RAISE EXCEPTION 'Document profile header columns must be 1, 2 or 3.'
-          USING ERRCODE = '22023';
+      IF v_layout ? 'header_columns' THEN
+        IF jsonb_typeof(v_layout->'header_columns') IS DISTINCT FROM 'number'
+           OR (v_layout->>'header_columns')::NUMERIC NOT IN (1,2,3) THEN
+          RAISE EXCEPTION 'Document profile header columns must be 1, 2 or 3.'
+            USING ERRCODE = '22023';
+        END IF;
       END IF;
-      IF v_layout ? 'footer_columns'
-         AND (jsonb_typeof(v_layout->'footer_columns') <> 'number'
-           OR (v_layout->>'footer_columns')::NUMERIC NOT IN (1,2,3)) THEN
-        RAISE EXCEPTION 'Document profile footer columns must be 1, 2 or 3.'
-          USING ERRCODE = '22023';
+      IF v_layout ? 'footer_columns' THEN
+        IF jsonb_typeof(v_layout->'footer_columns') IS DISTINCT FROM 'number'
+           OR (v_layout->>'footer_columns')::NUMERIC NOT IN (1,2,3) THEN
+          RAISE EXCEPTION 'Document profile footer columns must be 1, 2 or 3.'
+            USING ERRCODE = '22023';
+        END IF;
       END IF;
       IF v_layout ? 'show_separator'
          AND jsonb_typeof(v_layout->'show_separator') <> 'boolean' THEN
