@@ -78,4 +78,16 @@ describe("DocumentLetterheadProfileEditor", () => {
     ]);
   });
 
+  it("clamps edited layout dimensions before emitting a profile", () => {
+    const onChange = vi.fn();
+    render(<DocumentLetterheadProfileEditor profiles={[]} onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText("Logo width (mm)"), { target: { value: "80" } });
+    expect(onChange).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        document_type: "preauthorization",
+        layout: expect.objectContaining({ logo_width_mm: 50 }),
+      }),
+    ]);
+  });
+
 });
