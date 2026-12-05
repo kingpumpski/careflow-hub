@@ -75,8 +75,7 @@ DECLARE
   v_document_type TEXT;
   v_seen_types TEXT[] := ARRAY[]::TEXT[];
   v_facility_settings JSONB;
-  v_old_profiles TEXT;
-  v_new_profiles TEXT;
+  v_changed_keys JSONB;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication is required to save facility letterhead settings.'
@@ -297,12 +296,13 @@ BEGIN
     RAISE EXCEPTION 'The selected facility is unavailable.' USING ERRCODE = 'P0002';
   END IF;
 
-  v_old_profiles := v_facility_settings #>> '{letterhead,document_letterhead_profiles}';
-  v_new_profiles := CASE
-    WHEN p_settings ? 'document_letterhead_profiles'
-      THEN p_settings->>'document_letterhead_profiles'
-    ELSE v_old_profiles
-  END;
+  -- Record only the names of changed settings. Never copy contact details,
+  -- banking account numbers or raw profile payloads into the audit log.
+  SELECT COALESCE(jsonb_agg(requested.key ORDER BY requested.key), '[]'::JSONB)
+    INTO v_changed_keys
+    FROM jsonb_object_keys(p_settings) AS requested(key)
+   WHERE COALESCE(v_facility_settings->'letterhead', '{}'::JSONB)->requested.key
+         IS DISTINCT FROM p_settings->requested.key;
 
   UPDATE public.facilities f
      SET settings = jsonb_set(
@@ -319,24 +319,17 @@ BEGIN
   END IF;
 
   -- The existing audit-to-notification trigger fans this safe event out to
-  -- active members of the facility. Never copy unrelated facility settings.
-  IF p_settings ? 'document_letterhead_profiles'
-     AND v_old_profiles IS DISTINCT FROM v_new_profiles THEN
+  -- active members of the facility. Never copy setting values or unrelated data.
+  IF jsonb_array_length(v_changed_keys) > 0 THEN
     INSERT INTO public.audit_logs (
       table_name, record_id, action, old_data, new_data, changed_by
     )
     VALUES (
       'facilities',
       p_facility_id::TEXT,
-      'update_document_letterhead_profiles',
-      jsonb_build_object(
-        'facility_id', p_facility_id,
-        'document_letterhead_profiles', v_old_profiles
-      ),
-      jsonb_build_object(
-        'facility_id', p_facility_id,
-        'document_letterhead_profiles', v_new_profiles
-      ),
+      'update_letterhead_settings',
+      jsonb_build_object('facility_id', p_facility_id, 'changed_keys', v_changed_keys),
+      jsonb_build_object('facility_id', p_facility_id, 'changed_keys', v_changed_keys),
       auth.uid()
     );
   END IF;
@@ -351,4 +344,4 @@ GRANT EXECUTE ON FUNCTION public.save_facility_letterhead_settings(UUID, JSONB) 
 COMMENT ON FUNCTION public.get_facility_letterhead_settings(UUID) IS
   'Returns only the approved company letterhead allowlist for a facility member, preferring facility branding over global defaults.';
 COMMENT ON FUNCTION public.save_facility_letterhead_settings(UUID, JSONB) IS
-  'Allows facility settings managers to update only the validated company letterhead allowlist inside facilities.settings; document profile changes are audited and routed to facility members.';
+  'Allows facility settings managers to update only the validated company letterhead allowlist inside facilities.settings; letterhead changes are audited by key only and routed to facility members.';
