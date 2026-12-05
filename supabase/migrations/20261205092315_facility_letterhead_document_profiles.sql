@@ -258,15 +258,21 @@ BEGIN
         END IF;
       END IF;
       IF v_layout ? 'header_columns' THEN
-        IF jsonb_typeof(v_layout->'header_columns') IS DISTINCT FROM 'number'
-           OR (v_layout->>'header_columns')::NUMERIC NOT IN (1,2,3) THEN
+        IF jsonb_typeof(v_layout->'header_columns') IS DISTINCT FROM 'number' THEN
+          RAISE EXCEPTION 'Document profile header columns must be numeric.'
+            USING ERRCODE = '22023';
+        END IF;
+        IF (v_layout->>'header_columns')::NUMERIC NOT IN (1,2,3) THEN
           RAISE EXCEPTION 'Document profile header columns must be 1, 2 or 3.'
             USING ERRCODE = '22023';
         END IF;
       END IF;
       IF v_layout ? 'footer_columns' THEN
-        IF jsonb_typeof(v_layout->'footer_columns') IS DISTINCT FROM 'number'
-           OR (v_layout->>'footer_columns')::NUMERIC NOT IN (1,2,3) THEN
+        IF jsonb_typeof(v_layout->'footer_columns') IS DISTINCT FROM 'number' THEN
+          RAISE EXCEPTION 'Document profile footer columns must be numeric.'
+            USING ERRCODE = '22023';
+        END IF;
+        IF (v_layout->>'footer_columns')::NUMERIC NOT IN (1,2,3) THEN
           RAISE EXCEPTION 'Document profile footer columns must be 1, 2 or 3.'
             USING ERRCODE = '22023';
         END IF;
