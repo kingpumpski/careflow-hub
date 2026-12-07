@@ -31,6 +31,8 @@ DECLARE
     'public.get_department_permission_grants(uuid)'::regprocedure
   ];
   v_wrapper regprocedure;
+  v_actor_id uuid := gen_random_uuid();
+  v_denied boolean;
 BEGIN
   FOREACH v_table IN ARRAY v_expected_tables LOOP
     IF to_regclass(format('public.%I', v_table)) IS NULL THEN
@@ -186,6 +188,42 @@ BEGIN
   IF has_function_privilege('anon', 'security_internal.create_facility_department(uuid,text,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'security_internal.create_facility_department(uuid,text,text,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Private mutation helper ACLs are not restricted to authenticated wrappers';
+  END IF;
+
+  -- Runtime negative check: unauthenticated callers cannot create a department.
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+  v_denied := false;
+  BEGIN
+    PERFORM public.create_facility_department(
+      gen_random_uuid(), 'test-dept', 'Test Department', 'Contract test reason'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Unauthenticated department creation was not rejected';
+  END IF;
+
+  -- Runtime negative check: even a caller with no department membership cannot
+  -- grant a permission to themselves. This guard runs before department lookup.
+  PERFORM set_config('request.jwt.claim.sub', v_actor_id::text, true);
+  v_denied := false;
+  BEGIN
+    PERFORM public.grant_department_permission(
+      gen_random_uuid(), v_actor_id, 'claims.read',
+      now() + interval '1 day', 'Self-grant contract test'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_denied := SQLERRM = 'A different recipient, valid permission, expiry (within 90 days) and reason are required';
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'Self-grant attempt was not rejected by the database';
+  END IF;
+
+  IF security_internal.has_department_permission(
+    v_actor_id, gen_random_uuid(), gen_random_uuid(), 'claims.read'
+  ) THEN
+    RAISE EXCEPTION 'A user without an active scoped grant received a department permission';
   END IF;
 END;
 $test$;
