@@ -1542,21 +1542,21 @@ CREATE OR REPLACE FUNCTION public.set_facility_department_active(
   p_department_id uuid, p_active boolean, p_reason text
 )
 RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path = ''
-AS $ SELECT security_internal.set_facility_department_active($1, $2, $3); $;
+AS $wrapper$ SELECT security_internal.set_facility_department_active($1, $2, $3); $wrapper$;
 
 CREATE OR REPLACE FUNCTION public.get_facility_departments(p_facility_id uuid)
 RETURNS TABLE (
   id uuid, facility_id uuid, code text, name text, active boolean, created_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
-AS $ SELECT * FROM security_internal.get_facility_departments($1); $;
+AS $wrapper$ SELECT * FROM security_internal.get_facility_departments($1); $wrapper$;
 
 CREATE OR REPLACE FUNCTION public.get_department_delegable_permissions()
 RETURNS TABLE (
   permission_key text, enabled boolean, configured_by uuid, configured_at timestamptz, reason text
 )
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
-AS $ SELECT * FROM security_internal.get_department_delegable_permissions(); $;
+AS $wrapper$ SELECT * FROM security_internal.get_department_delegable_permissions(); $wrapper$;
 
 CREATE OR REPLACE FUNCTION public.get_department_permission_delegation_authorities(p_department_id uuid)
 RETURNS TABLE (
@@ -1564,7 +1564,7 @@ RETURNS TABLE (
   created_at timestamptz, expires_at timestamptz, revoked_at timestamptz, revoke_reason text
 )
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
-AS $ SELECT * FROM security_internal.get_department_permission_delegation_authorities($1); $;
+AS $wrapper$ SELECT * FROM security_internal.get_department_permission_delegation_authorities($1); $wrapper$;
 
 CREATE OR REPLACE FUNCTION public.create_facility_department(
   p_facility_id uuid, p_code text, p_name text, p_reason text
