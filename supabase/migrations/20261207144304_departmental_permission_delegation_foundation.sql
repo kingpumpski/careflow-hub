@@ -540,7 +540,7 @@ BEGIN
 
   IF p_enabled AND (
     p_permission_key IN ('users.manage', 'settings.manage', 'audit.read', 'masterdata.write', 'ledger.write', 'payments.write')
-    OR p_permission_key ~ '^(admin|system|roles|permissions|facility|users|settings|audit)\.'
+    OR p_permission_key ~ '^(admin|system|roles|permissions|facility|users|settings|audit|department|tenant|organization|auth|identity)\.'
   ) THEN
     RAISE EXCEPTION 'This permission is protected and cannot be delegated by a department supervisor' USING ERRCODE = '42501';
   END IF;
