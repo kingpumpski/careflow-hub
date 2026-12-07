@@ -107,9 +107,9 @@ BEGIN
 
   -- Verify that the helper boundary remains authenticated-only.
   SELECT count(*) INTO v_count
-  FROM unnest(v_expected) f
-  WHERE has_function_privilege('authenticated', f, 'EXECUTE')
-    AND NOT has_function_privilege('anon', f, 'EXECUTE');
+  FROM unnest(v_expected) AS u(fn)
+  WHERE has_function_privilege('authenticated', u.fn, 'EXECUTE')
+    AND NOT has_function_privilege('anon', u.fn, 'EXECUTE');
   IF v_count <> cardinality(v_expected) THEN
     RAISE EXCEPTION 'Expected authenticated-only execution on all four permission helpers; found %', v_count;
   END IF;
