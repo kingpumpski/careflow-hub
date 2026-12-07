@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PERMISSION_CATALOG, ROLE_PERMISSIONS, hasPermission } from './permissions';
+import { PERMISSION_CATALOG, ROLE_PERMISSIONS, hasPermission, resolveEffectivePermissions } from './permissions';
 
 describe('claims settlement permission boundary', () => {
   it('defines separate read and write permissions for claim settlement advice', () => {
@@ -47,5 +47,27 @@ describe("monthly claim submission permission", () => {
     expect(hasPermission(["viewer"], "claims.submit_monthly")).toBe(false);
     expect(hasPermission(["auditor"], "claims.submit_monthly")).toBe(false);
     expect(hasPermission(["accounts_officer"], "claims.submit_monthly")).toBe(false);
+  });
+});
+
+
+describe("online permission resolution", () => {
+  it("fails closed while the online permission RPC is pending or unavailable", () => {
+    const permissions = resolveEffectivePermissions(["claims_officer"], false, false, null);
+    expect(permissions.size).toBe(0);
+    expect(permissions.has("claims.settlement.write")).toBe(false);
+  });
+
+  it("uses the server permission set as authoritative, including an empty set", () => {
+    expect(resolveEffectivePermissions(["claims_officer"], false, false, new Set()).size).toBe(0);
+    expect(resolveEffectivePermissions(["claims_officer"], false, false, new Set(["claims.read"]))).toEqual(new Set(["claims.read"]));
+  });
+
+  it("retains role defaults only in explicit offline mode", () => {
+    expect(resolveEffectivePermissions(["claims_officer"], false, true, null).has("claims.settlement.write")).toBe(true);
+  });
+
+  it("keeps system administrator permissions independent of the RPC result", () => {
+    expect(resolveEffectivePermissions(["admin"], true, false, null).size).toBe(PERMISSION_CATALOG.length);
   });
 });
