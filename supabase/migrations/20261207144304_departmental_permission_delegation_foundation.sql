@@ -1215,6 +1215,239 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION security_internal.set_facility_department_active(
+  p_department_id uuid,
+  p_active boolean,
+  p_reason text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_actor uuid := security_internal.assert_department_superuser();
+  v_facility_id uuid;
+  v_department public.facility_departments%ROWTYPE;
+  v_grant record;
+  v_authority record;
+  v_membership record;
+BEGIN
+  IF p_department_id IS NULL OR p_active IS NULL
+     OR length(trim(coalesce(p_reason, ''))) NOT BETWEEN 3 AND 300 THEN
+    RAISE EXCEPTION 'Department, active state and a 3-300 character reason are required';
+  END IF;
+
+  SELECT d.facility_id INTO v_facility_id
+  FROM public.facility_departments d
+  WHERE d.id = p_department_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Department not found';
+  END IF;
+
+  PERFORM 1 FROM public.facilities f
+  WHERE f.id = v_facility_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Facility not found';
+  END IF;
+
+  SELECT * INTO v_department
+  FROM public.facility_departments d
+  WHERE d.id = p_department_id AND d.facility_id = v_facility_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Department not found';
+  END IF;
+
+  IF p_active AND NOT EXISTS (
+    SELECT 1 FROM public.facilities f
+    WHERE f.id = v_facility_id AND f.active = true
+  ) THEN
+    RAISE EXCEPTION 'An inactive facility cannot have an active department';
+  END IF;
+
+  IF v_department.active = p_active THEN
+    RETURN true;
+  END IF;
+
+  IF NOT p_active THEN
+    FOR v_grant IN
+      SELECT g.id, g.user_id, g.department_id, g.permission_key
+      FROM public.department_permission_grants g
+      WHERE g.department_id = p_department_id AND g.revoked_at IS NULL
+      FOR UPDATE
+    LOOP
+      UPDATE public.department_permission_grants
+         SET revoked_at = now(), revoked_by = v_actor,
+             revoke_reason = 'Department deactivated'
+       WHERE id = v_grant.id;
+      PERFORM security_internal.write_department_audit_event(
+        'department_permission_grants', v_grant.id::text, 'revoke_department_deactivated',
+        v_grant.user_id, v_grant.department_id, v_grant.permission_key,
+        'Department deactivated'
+      );
+    END LOOP;
+
+    FOR v_authority IN
+      SELECT a.id, a.supervisor_user_id, a.department_id, a.permission_key
+      FROM public.department_permission_delegation_authorities a
+      WHERE a.department_id = p_department_id AND a.revoked_at IS NULL
+      FOR UPDATE
+    LOOP
+      UPDATE public.department_permission_delegation_authorities
+         SET revoked_at = now(), revoked_by = v_actor,
+             revoke_reason = 'Department deactivated'
+       WHERE id = v_authority.id;
+      PERFORM security_internal.write_department_audit_event(
+        'department_permission_delegation_authorities', v_authority.id::text,
+        'revoke_department_deactivated', v_authority.supervisor_user_id,
+        v_authority.department_id, v_authority.permission_key,
+        'Department deactivated'
+      );
+    END LOOP;
+
+    FOR v_membership IN
+      SELECT dm.id, dm.user_id, dm.department_id
+      FROM public.department_memberships dm
+      WHERE dm.department_id = p_department_id AND dm.active = true
+      FOR UPDATE
+    LOOP
+      UPDATE public.department_memberships
+         SET active = false, is_supervisor = false,
+             updated_by = v_actor, updated_at = now()
+       WHERE id = v_membership.id;
+      PERFORM security_internal.write_department_audit_event(
+        'department_memberships', v_membership.id::text,
+        'deactivate_department', v_membership.user_id,
+        v_membership.department_id, NULL, 'Department deactivated'
+      );
+    END LOOP;
+  END IF;
+
+  UPDATE public.facility_departments
+     SET active = p_active, updated_at = now()
+   WHERE id = p_department_id;
+
+  PERFORM security_internal.write_department_audit_event(
+    'facility_departments', p_department_id::text,
+    CASE WHEN p_active THEN 'activate' ELSE 'deactivate' END,
+    v_actor, p_department_id, NULL, trim(p_reason)
+  );
+  RETURN true;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION security_internal.get_facility_departments(p_facility_id uuid)
+RETURNS TABLE (
+  id uuid,
+  facility_id uuid,
+  code text,
+  name text,
+  active boolean,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM security_internal.assert_department_superuser();
+  IF p_facility_id IS NULL THEN
+    RAISE EXCEPTION 'Facility id is required';
+  END IF;
+
+  RETURN QUERY
+  SELECT d.id, d.facility_id, d.code, d.name, d.active, d.created_at
+  FROM public.facility_departments d
+  WHERE d.facility_id = p_facility_id
+  ORDER BY d.name, d.code;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION security_internal.get_department_delegable_permissions()
+RETURNS TABLE (
+  permission_key text,
+  enabled boolean,
+  configured_by uuid,
+  configured_at timestamptz,
+  reason text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM security_internal.assert_department_superuser();
+  RETURN QUERY
+  SELECT dp.permission_key, dp.enabled, dp.configured_by, dp.configured_at, dp.reason
+  FROM public.department_delegable_permissions dp
+  ORDER BY dp.permission_key;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION security_internal.get_department_permission_delegation_authorities(
+  p_department_id uuid
+)
+RETURNS TABLE (
+  id uuid,
+  supervisor_user_id uuid,
+  permission_key text,
+  granted_by uuid,
+  reason text,
+  created_at timestamptz,
+  expires_at timestamptz,
+  revoked_at timestamptz,
+  revoke_reason text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_actor uuid := (SELECT auth.uid());
+  v_is_superuser boolean;
+BEGIN
+  IF v_actor IS NULL OR p_department_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication and department id are required' USING ERRCODE = '42501';
+  END IF;
+
+  v_is_superuser := security_internal.current_user_has_any_role(ARRAY['superuser'::public.app_role]);
+  IF NOT v_is_superuser AND NOT EXISTS (
+    SELECT 1
+    FROM public.department_memberships dm
+    JOIN public.facility_memberships fm
+      ON fm.id = dm.facility_membership_id
+     AND fm.facility_id = dm.facility_id
+     AND fm.user_id = dm.user_id
+    JOIN public.facility_departments d
+      ON d.id = dm.department_id
+     AND d.facility_id = dm.facility_id
+     AND d.active = true
+    JOIN public.facilities f
+      ON f.id = dm.facility_id AND f.active = true
+    WHERE dm.department_id = p_department_id
+      AND dm.user_id = v_actor
+      AND dm.active = true
+      AND dm.is_supervisor = true
+      AND fm.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Only a system superuser or active supervisor of this department may view delegation authorities' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT a.id, a.supervisor_user_id, a.permission_key, a.granted_by,
+         a.reason, a.created_at, a.expires_at, a.revoked_at, a.revoke_reason
+  FROM public.department_permission_delegation_authorities a
+  WHERE a.department_id = p_department_id
+    AND (v_is_superuser OR a.supervisor_user_id = v_actor)
+  ORDER BY a.created_at DESC;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION security_internal.sync_department_membership_on_facility_suspension()
 RETURNS trigger
 LANGUAGE plpgsql
