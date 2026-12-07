@@ -1538,6 +1538,34 @@ EXECUTE FUNCTION security_internal.sync_department_membership_on_facility_suspen
 
 -- Public RPC wrappers are SECURITY INVOKER. Privileged logic stays in the
 -- non-exposed security_internal schema and verifies auth.uid() on every call.
+CREATE OR REPLACE FUNCTION public.set_facility_department_active(
+  p_department_id uuid, p_active boolean, p_reason text
+)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path = ''
+AS $ SELECT security_internal.set_facility_department_active($1, $2, $3); $;
+
+CREATE OR REPLACE FUNCTION public.get_facility_departments(p_facility_id uuid)
+RETURNS TABLE (
+  id uuid, facility_id uuid, code text, name text, active boolean, created_at timestamptz
+)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
+AS $ SELECT * FROM security_internal.get_facility_departments($1); $;
+
+CREATE OR REPLACE FUNCTION public.get_department_delegable_permissions()
+RETURNS TABLE (
+  permission_key text, enabled boolean, configured_by uuid, configured_at timestamptz, reason text
+)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
+AS $ SELECT * FROM security_internal.get_department_delegable_permissions(); $;
+
+CREATE OR REPLACE FUNCTION public.get_department_permission_delegation_authorities(p_department_id uuid)
+RETURNS TABLE (
+  id uuid, supervisor_user_id uuid, permission_key text, granted_by uuid, reason text,
+  created_at timestamptz, expires_at timestamptz, revoked_at timestamptz, revoke_reason text
+)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = ''
+AS $ SELECT * FROM security_internal.get_department_permission_delegation_authorities($1); $;
+
 CREATE OR REPLACE FUNCTION public.create_facility_department(
   p_facility_id uuid, p_code text, p_name text, p_reason text
 )
@@ -1636,6 +1664,16 @@ REVOKE ALL ON FUNCTION security_internal.get_my_department_permissions() FROM PU
 REVOKE ALL ON FUNCTION security_internal.get_department_members(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION security_internal.get_department_permission_grants(uuid) FROM PUBLIC, anon, authenticated;
 
+REVOKE ALL ON FUNCTION security_internal.set_facility_department_active(uuid, boolean, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_facility_departments(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_department_delegable_permissions() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_department_permission_delegation_authorities(uuid) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION security_internal.set_facility_department_active(uuid, boolean, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION security_internal.get_facility_departments(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION security_internal.get_department_delegable_permissions() TO authenticated;
+GRANT EXECUTE ON FUNCTION security_internal.get_department_permission_delegation_authorities(uuid) TO authenticated;
+
 GRANT EXECUTE ON FUNCTION security_internal.create_facility_department(uuid, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.set_department_member(uuid, uuid, boolean, boolean, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.set_department_delegable_permission(text, boolean, text) TO authenticated;
@@ -1648,6 +1686,16 @@ GRANT EXECUTE ON FUNCTION security_internal.get_my_department_permissions() TO a
 GRANT EXECUTE ON FUNCTION security_internal.get_department_members(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.get_department_permission_grants(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.has_department_permission(uuid, uuid, uuid, text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.set_facility_department_active(uuid, boolean, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_facility_departments(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_department_delegable_permissions() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_department_permission_delegation_authorities(uuid) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.set_facility_department_active(uuid, boolean, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_facility_departments(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_department_delegable_permissions() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_department_permission_delegation_authorities(uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.create_facility_department(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.set_department_member(uuid, uuid, boolean, boolean, text) FROM PUBLIC, anon, authenticated;
