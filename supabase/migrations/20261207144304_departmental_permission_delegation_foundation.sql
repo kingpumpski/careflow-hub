@@ -405,6 +405,7 @@ DECLARE
   v_facility_id uuid;
   v_facility_membership_id uuid;
   v_membership_id uuid;
+  v_was_supervisor boolean := false;
   v_grant record;
   v_authority record;
 BEGIN
@@ -445,6 +446,12 @@ BEGIN
     RAISE EXCEPTION 'The user must have active membership in this facility';
   END IF;
 
+  SELECT dm.is_supervisor INTO v_was_supervisor
+  FROM public.department_memberships dm
+  WHERE dm.department_id = p_department_id AND dm.user_id = p_user_id
+  FOR UPDATE;
+  v_was_supervisor := coalesce(v_was_supervisor, false);
+
   INSERT INTO public.department_memberships (
     department_id, facility_id, facility_membership_id, user_id,
     active, is_supervisor, created_by, updated_by
@@ -462,13 +469,13 @@ BEGIN
     updated_at = now()
   RETURNING id INTO v_membership_id;
 
-  IF NOT p_active THEN
+  IF NOT p_active OR (v_was_supervisor AND NOT coalesce(p_is_supervisor, false)) THEN
     FOR v_grant IN
       SELECT g.id, g.user_id, g.department_id, g.permission_key
       FROM public.department_permission_grants g
       WHERE g.department_id = p_department_id
         AND g.revoked_at IS NULL
-        AND (g.recipient_membership_id = v_membership_id
+        AND ((NOT p_active AND g.recipient_membership_id = v_membership_id)
           OR g.authority_id IN (
             SELECT a.id FROM public.department_permission_delegation_authorities a
             WHERE a.supervisor_membership_id = v_membership_id AND a.revoked_at IS NULL
@@ -477,12 +484,17 @@ BEGIN
     LOOP
       UPDATE public.department_permission_grants
          SET revoked_at = now(), revoked_by = v_actor,
-             revoke_reason = 'Department membership deactivated'
+             revoke_reason = CASE WHEN NOT p_active
+               THEN 'Department membership deactivated'
+               ELSE 'Department supervisor designation removed' END
        WHERE id = v_grant.id;
       PERFORM security_internal.write_department_audit_event(
-        'department_permission_grants', v_grant.id::text, 'revoke_membership_deactivated',
+        'department_permission_grants', v_grant.id::text,
+        CASE WHEN NOT p_active THEN 'revoke_membership_deactivated' ELSE 'revoke_supervisor_designation_removed' END,
         v_grant.user_id, v_grant.department_id, v_grant.permission_key,
-        'Department membership deactivated'
+        CASE WHEN NOT p_active
+          THEN 'Department membership deactivated'
+          ELSE 'Department supervisor designation removed' END
       );
     END LOOP;
 
@@ -495,13 +507,18 @@ BEGIN
     LOOP
       UPDATE public.department_permission_delegation_authorities
          SET revoked_at = now(), revoked_by = v_actor,
-             revoke_reason = 'Department supervisor membership deactivated'
+             revoke_reason = CASE WHEN NOT p_active
+               THEN 'Department supervisor membership deactivated'
+               ELSE 'Department supervisor designation removed' END
        WHERE id = v_authority.id;
       PERFORM security_internal.write_department_audit_event(
         'department_permission_delegation_authorities', v_authority.id::text,
-        'revoke_supervisor_membership_deactivated', v_authority.supervisor_user_id,
-        v_authority.department_id, v_authority.permission_key,
-        'Department supervisor membership deactivated'
+        CASE WHEN NOT p_active THEN 'revoke_supervisor_membership_deactivated' ELSE 'revoke_supervisor_designation_removed' END,
+        v_authority.supervisor_user_id, v_authority.department_id,
+        v_authority.permission_key,
+        CASE WHEN NOT p_active
+          THEN 'Department supervisor membership deactivated'
+          ELSE 'Department supervisor designation removed' END
       );
     END LOOP;
   END IF;
