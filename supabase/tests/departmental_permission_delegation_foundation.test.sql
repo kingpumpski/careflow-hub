@@ -32,6 +32,7 @@ DECLARE
   ];
   v_wrapper regprocedure;
   v_actor_id uuid := gen_random_uuid();
+  v_original_claim text := current_setting('request.jwt.claim.sub', true);
   v_denied boolean;
 BEGIN
   FOREACH v_table IN ARRAY v_expected_tables LOOP
@@ -225,5 +226,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A user without an active scoped grant received a department permission';
   END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', coalesce(v_original_claim, ''), true);
 END;
 $test$;
