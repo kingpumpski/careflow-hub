@@ -126,7 +126,7 @@ BEGIN
     IF v_security_definer IS DISTINCT FROM false THEN
       RAISE EXCEPTION 'Public RPC wrapper % must be SECURITY INVOKER', v_wrapper;
     END IF;
-    IF NOT coalesce(array_to_string(v_config, ','), '') LIKE '%search_path=%' THEN
+    IF NOT coalesce(v_config @> ARRAY['search_path=""'], false) THEN
       RAISE EXCEPTION 'Public RPC wrapper % must pin an empty search_path', v_wrapper;
     END IF;
     IF NOT has_function_privilege('authenticated', v_wrapper, 'EXECUTE')
@@ -140,7 +140,7 @@ BEGIN
   FROM pg_catalog.pg_proc p
   WHERE p.oid = 'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure;
   IF v_security_definer IS DISTINCT FROM true
-     OR NOT coalesce(array_to_string(v_config, ','), '') LIKE '%search_path=%'
+     OR NOT coalesce(v_config @> ARRAY['search_path=""'], false)
      OR position('auth.uid()' IN v_definition) = 0
      OR position('department_permission_grants' IN v_definition) = 0
      OR position('revoked_at' IN v_definition) = 0
@@ -193,12 +193,25 @@ BEGIN
       'department_user_has_explicit_denial',
       'assert_department_superuser',
       'write_department_audit_event',
+      'create_facility_department',
+      'set_department_member',
+      'set_department_delegable_permission',
+      'set_department_permission_delegation_authority',
+      'revoke_department_permission_delegation_authority',
+      'grant_department_permission',
+      'revoke_department_permission_grant',
+      'has_department_permission',
+      'get_my_department_memberships',
+      'get_my_department_permissions',
+      'get_department_members',
+      'get_department_permission_grants',
       'sync_department_membership_on_facility_suspension'
     )
     AND p.prosecdef = true
-    AND coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%';
-  IF v_count <> 6 THEN
-    RAISE EXCEPTION 'Expected six private department helper functions with SECURITY DEFINER and fixed search_path; found %', v_count;
+    AND p.proconfig @> ARRAY['search_path=""']
+    AND NOT has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF v_count <> 18 THEN
+    RAISE EXCEPTION 'Expected 18 private department functions with SECURITY DEFINER, empty search_path and no anon execution; found %', v_count;
   END IF;
 
   FOREACH v_wrapper IN ARRAY v_internal_entrypoints LOOP
