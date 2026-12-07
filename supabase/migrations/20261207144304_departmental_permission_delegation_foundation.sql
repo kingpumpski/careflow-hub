@@ -1002,7 +1002,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
   SELECT
-    p_user_id IS NOT NULL
+    p_user_id = (SELECT auth.uid())
+    AND p_user_id IS NOT NULL
     AND p_facility_id IS NOT NULL
     AND p_department_id IS NOT NULL
     AND p_permission_key IS NOT NULL
@@ -1203,12 +1204,9 @@ DECLARE
   v_membership record;
   v_grant record;
   v_authority record;
-  v_actor uuid := (SELECT auth.uid());
+  v_actor uuid := coalesce((SELECT auth.uid()), NEW.user_id);
 BEGIN
   IF OLD.status = 'active' AND NEW.status <> 'active' THEN
-    IF v_actor IS NULL THEN
-      RAISE EXCEPTION 'An authenticated actor is required to suspend facility department access' USING ERRCODE = '42501';
-    END IF;
     FOR v_membership IN
       SELECT dm.id, dm.user_id, dm.department_id
       FROM public.department_memberships dm
