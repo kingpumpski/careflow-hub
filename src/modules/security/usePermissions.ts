@@ -18,39 +18,57 @@ export function usePermissions() {
   const { userRole, roleLoading } = useAuth();
   const roles = useMemo<AppRole[]>(() => (userRole ? [userRole as AppRole] : []), [userRole]);
   const isSystemAdministrator = roles.some((role) => SYSTEM_ADMIN_ROLES.has(role));
+  const isOffline = getCareFlowDataMode() === "offline";
   const [serverPermissions, setServerPermissions] = useState<Set<Permission> | null>(null);
-  const [permissionLoading, setPermissionLoading] = useState(false);\n  const [permissionError, setPermissionError] = useState(false);\n  const isOffline = getCareFlowDataMode() === "offline";
+  const [permissionLoading, setPermissionLoading] = useState(false);
+  const [permissionError, setPermissionError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    if (!userRole || getCareFlowDataMode() === "offline") {
+    if (!userRole || isOffline) {
       setServerPermissions(null);
+      setPermissionError(false);
       setPermissionLoading(false);
       return () => { active = false; };
     }
-    setPermissionLoading(true);\n    setPermissionError(false);
-    void (async () => {
-      const { data, error } = await fetchMyPermissions();
-      if (!active) return;
-      const effective = Array.isArray(data)
-        ? data.map((row) => row.permission_key).filter((key): key is Permission => Boolean(key))
-        : [];
-      // A successful RPC is authoritative for ordinary users. System administrators
-      // retain full control by role, independent of permission overrides or tenancy.
-      setServerPermissions(error ? null : new Set(effective));
-      setPermissionLoading(false);
-    })();
-    return () => { active = false; };
-  }, [userRole]);
 
-  const fallback = useMemo(() => permissionsFor(roles), [roles]);
-  const permissions = isSystemAdministrator ? ALL_PERMISSIONS : (serverPermissions ?? fallback);
+    setPermissionLoading(true);
+    setPermissionError(false);
+    void (async () => {
+      try {
+        const { data, error } = await fetchMyPermissions();
+        if (!active) return;
+        const effective = Array.isArray(data)
+          ? data.map((row) => row.permission_key).filter((key): key is Permission => Boolean(key && ALL_PERMISSIONS.has(key as Permission)))
+          : [];
+        // The online RPC is authoritative. A failed request produces no ordinary
+        // user permissions; it must never restore broad client-side role defaults.
+        setServerPermissions(error ? new Set() : new Set(effective));
+        setPermissionError(Boolean(error));
+      } catch {
+        if (!active) return;
+        setServerPermissions(new Set());
+        setPermissionError(true);
+      } finally {
+        if (active) setPermissionLoading(false);
+      }
+    })();
+
+    return () => { active = false; };
+  }, [userRole, isOffline]);
+
+  const permissions = useMemo(
+    () => resolveEffectivePermissions(roles, isSystemAdministrator, isOffline, serverPermissions),
+    [roles, isSystemAdministrator, isOffline, serverPermissions],
+  );
   const loading = roleLoading || permissionLoading;
+
   return useMemo(() => ({
     roles,
     roleLabel: roles[0] ? ROLE_LABELS[roles[0]] ?? roles[0] : null,
     loading,
     isSystemAdministrator,
+    permissionError,
     permissions,
     can: (permission: Permission) => isSystemAdministrator || permissions.has(permission),
     hasRolePermission: (permission: Permission) => isSystemAdministrator || hasPermission(roles, permission),
