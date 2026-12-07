@@ -131,7 +131,8 @@ BEGIN
      OR position('auth.uid()' IN v_definition) = 0
      OR position('department_permission_grants' IN v_definition) = 0
      OR position('revoked_at' IN v_definition) = 0
-     OR position('expires_at' IN v_definition) = 0 THEN
+     OR position('expires_at' IN v_definition) = 0
+     OR position('d.active = true' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Scoped permission predicate is missing caller, expiry, revocation or fixed-search-path safeguards';
   END IF;
 
