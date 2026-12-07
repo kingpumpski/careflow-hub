@@ -142,7 +142,8 @@ BEGIN
      OR position('settings.manage' IN v_definition) = 0
      OR position('audit.read' IN v_definition) = 0
      OR position('payments.write' IN v_definition) = 0
-     OR position('ledger.write' IN v_definition) = 0 THEN
+     OR position('ledger.write' IN v_definition) = 0
+     OR position('department|tenant|organization|auth|identity' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Protected permission denylist is missing from the delegation allowlist control';
   END IF;
 
