@@ -39,3 +39,19 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
 export function permissionsFor(roles: AppRole[] = []): Set<Permission> { const set = new Set<Permission>(); roles.forEach((r) => (ROLE_PERMISSIONS[r] ?? []).forEach((p) => set.add(p))); return set; }
 export function applyPermissionOverrides(base: Set<Permission>, overrides: Array<{ permission_key: Permission; granted: boolean }>): Set<Permission> { const effective = new Set(base); overrides.forEach(({ permission_key, granted }) => granted ? effective.add(permission_key) : effective.delete(permission_key)); return effective; }
 export function hasPermission(roles: AppRole[] = [], permission: Permission): boolean { return permissionsFor(roles).has(permission); }
+
+/**
+ * Resolve browser-facing permissions without treating an unavailable online
+ * authorization service as permission to fall back to broad role defaults.
+ * Database RLS remains authoritative; this also keeps the UI fail-closed.
+ */
+export function resolveEffectivePermissions(
+  roles: AppRole[],
+  isSystemAdministrator: boolean,
+  isOffline: boolean,
+  serverPermissions: Set<Permission> | null,
+): Set<Permission> {
+  if (isSystemAdministrator) return new Set(ALL);
+  if (isOffline) return permissionsFor(roles);
+  return new Set(serverPermissions ?? []);
+}
