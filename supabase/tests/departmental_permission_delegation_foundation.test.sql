@@ -17,6 +17,19 @@ DECLARE
     'department_permission_delegation_authorities',
     'department_permission_grants'
   ];
+  v_internal_entrypoints regprocedure[] := ARRAY[
+    'security_internal.create_facility_department(uuid,text,text,text)'::regprocedure,
+    'security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
+    'security_internal.set_department_delegable_permission(text,boolean,text)'::regprocedure,
+    'security_internal.set_department_permission_delegation_authority(uuid,uuid,text,timestamptz,text)'::regprocedure,
+    'security_internal.revoke_department_permission_delegation_authority(uuid,text)'::regprocedure,
+    'security_internal.grant_department_permission(uuid,uuid,text,timestamptz,text)'::regprocedure,
+    'security_internal.revoke_department_permission_grant(uuid,text)'::regprocedure,
+    'security_internal.get_my_department_memberships()'::regprocedure,
+    'security_internal.get_my_department_permissions()'::regprocedure,
+    'security_internal.get_department_members(uuid)'::regprocedure,
+    'security_internal.get_department_permission_grants(uuid)'::regprocedure
+  ];
   v_public_wrappers regprocedure[] := ARRAY[
     'public.create_facility_department(uuid,text,text,text)'::regprocedure,
     'public.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
@@ -188,10 +201,12 @@ BEGIN
     RAISE EXCEPTION 'Expected six private department helper functions with SECURITY DEFINER and fixed search_path; found %', v_count;
   END IF;
 
-  IF has_function_privilege('anon', 'security_internal.create_facility_department(uuid,text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'security_internal.create_facility_department(uuid,text,text,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Private mutation helper ACLs are not restricted to authenticated wrappers';
-  END IF;
+  FOREACH v_wrapper IN ARRAY v_internal_entrypoints LOOP
+    IF has_function_privilege('anon', v_wrapper, 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_wrapper, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Private entrypoint % must be executable by authenticated wrappers only', v_wrapper;
+    END IF;
+  END LOOP;
 
   -- Runtime negative check: unauthenticated callers cannot create a department.
   PERFORM set_config('request.jwt.claim.sub', '', true);
