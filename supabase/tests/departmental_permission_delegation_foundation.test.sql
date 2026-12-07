@@ -160,6 +160,13 @@ BEGIN
     RAISE EXCEPTION 'Protected permission denylist is missing from the delegation allowlist control';
   END IF;
 
+  SELECT pg_get_functiondef('security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure)
+    INTO v_definition;
+  IF position('v_was_supervisor' IN v_definition) = 0
+     OR position('supervisor designation removed' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Removing supervisor designation must revoke the supervisor authority and its grants';
+  END IF;
+
   SELECT pg_get_functiondef('security_internal.grant_department_permission(uuid,uuid,text,timestamptz,text)'::regprocedure)
     INTO v_definition;
   IF position('p_recipient_user_id = v_actor' IN v_definition) = 0
