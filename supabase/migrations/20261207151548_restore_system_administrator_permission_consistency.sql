@@ -144,9 +144,9 @@ BEGIN
       FROM public.app_permissions ap
       WHERE EXISTS (
         SELECT 1
-        FROM public.user_roles admin_role
-        WHERE admin_role.user_id = (SELECT auth.uid())
-          AND admin_role.role::text IN ('superuser', 'admin')
+        FROM public.user_roles ar
+        WHERE ar.user_id = (SELECT auth.uid())
+          AND ar.role::text IN ('superuser', 'admin')
       )
       UNION
       SELECT rp.permission_key::text
@@ -156,9 +156,9 @@ BEGIN
       WHERE ur.user_id = (SELECT auth.uid())
         AND %s
         AND NOT EXISTS (
-          SELECT 1 FROM public.user_roles admin_role
-          WHERE admin_role.user_id = (SELECT auth.uid())
-            AND admin_role.role::text IN ('superuser', 'admin')
+          SELECT 1 FROM public.user_roles ar
+          WHERE ar.user_id = (SELECT auth.uid())
+            AND ar.role::text IN ('superuser', 'admin')
         )
         AND NOT EXISTS (
           SELECT 1 FROM public.user_permission_overrides uo
@@ -171,9 +171,9 @@ BEGIN
       WHERE uo.user_id = (SELECT auth.uid())
         AND %s
         AND NOT EXISTS (
-          SELECT 1 FROM public.user_roles admin_role
-          WHERE admin_role.user_id = (SELECT auth.uid())
-            AND admin_role.role::text IN ('superuser', 'admin')
+          SELECT 1 FROM public.user_roles ar
+          WHERE ar.user_id = (SELECT auth.uid())
+            AND ar.role::text IN ('superuser', 'admin')
         );
     $function$;
   $ddl$, v_catalog_column, v_role_grant_predicate, v_override_grant_predicate);
