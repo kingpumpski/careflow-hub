@@ -1372,6 +1372,20 @@ REVOKE ALL ON FUNCTION security_internal.write_department_audit_event(text, text
 REVOKE ALL ON FUNCTION security_internal.has_department_permission(uuid, uuid, uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION security_internal.sync_department_membership_on_facility_suspension() FROM PUBLIC, anon, authenticated;
 
+-- PostgreSQL grants EXECUTE on new functions to PUBLIC by default. Revoke
+-- those defaults explicitly before granting only the authenticated RPC callers.
+REVOKE ALL ON FUNCTION security_internal.create_facility_department(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.set_department_member(uuid, uuid, boolean, boolean, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.set_department_delegable_permission(text, boolean, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.set_department_permission_delegation_authority(uuid, uuid, text, timestamptz, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.revoke_department_permission_delegation_authority(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.grant_department_permission(uuid, uuid, text, timestamptz, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.revoke_department_permission_grant(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_my_department_memberships() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_my_department_permissions() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_department_members(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_department_permission_grants(uuid) FROM PUBLIC, anon, authenticated;
+
 GRANT EXECUTE ON FUNCTION security_internal.create_facility_department(uuid, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.set_department_member(uuid, uuid, boolean, boolean, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.set_department_delegable_permission(text, boolean, text) TO authenticated;
