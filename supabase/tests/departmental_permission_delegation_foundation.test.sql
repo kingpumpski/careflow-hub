@@ -18,6 +18,10 @@ DECLARE
     'department_permission_grants'
   ];
   v_internal_entrypoints regprocedure[] := ARRAY[
+    'security_internal.set_facility_department_active(uuid,boolean,text)'::regprocedure,
+    'security_internal.get_facility_departments(uuid)'::regprocedure,
+    'security_internal.get_department_delegable_permissions()'::regprocedure,
+    'security_internal.get_department_permission_delegation_authorities(uuid)'::regprocedure,
     'security_internal.create_facility_department(uuid,text,text,text)'::regprocedure,
     'security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
     'security_internal.set_department_delegable_permission(text,boolean,text)'::regprocedure,
@@ -31,6 +35,10 @@ DECLARE
     'security_internal.get_department_permission_grants(uuid)'::regprocedure
   ];
   v_public_wrappers regprocedure[] := ARRAY[
+    'public.set_facility_department_active(uuid,boolean,text)'::regprocedure,
+    'public.get_facility_departments(uuid)'::regprocedure,
+    'public.get_department_delegable_permissions()'::regprocedure,
+    'public.get_department_permission_delegation_authorities(uuid)'::regprocedure,
     'public.create_facility_department(uuid,text,text,text)'::regprocedure,
     'public.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
     'public.set_department_delegable_permission(text,boolean,text)'::regprocedure,
@@ -160,6 +168,23 @@ BEGIN
     RAISE EXCEPTION 'Protected permission denylist is missing from the delegation allowlist control';
   END IF;
 
+  SELECT pg_get_functiondef('security_internal.set_facility_department_active(uuid,boolean,text)'::regprocedure)
+    INTO v_definition;
+  IF position('department_permission_grants' IN v_definition) = 0
+     OR position('department_permission_delegation_authorities' IN v_definition) = 0
+     OR position('department_memberships' IN v_definition) = 0
+     OR position('Department deactivated' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Department deactivation must revoke grants, authorities and memberships';
+  END IF;
+
+  SELECT pg_get_functiondef('security_internal.get_department_permission_delegation_authorities(uuid)'::regprocedure)
+    INTO v_definition;
+  IF position('v_is_superuser' IN v_definition) = 0
+     OR position('a.supervisor_user_id = v_actor' IN v_definition) = 0
+     OR position('is_supervisor = true' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Delegation authority history must be visible only to the system superuser or the supervisor who owns it';
+  END IF;
+
   SELECT pg_get_functiondef('security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure)
     INTO v_definition;
   IF position('v_was_supervisor' IN v_definition) = 0
@@ -212,13 +237,17 @@ BEGIN
       'get_my_department_permissions',
       'get_department_members',
       'get_department_permission_grants',
+      'set_facility_department_active',
+      'get_facility_departments',
+      'get_department_delegable_permissions',
+      'get_department_permission_delegation_authorities',
       'sync_department_membership_on_facility_suspension'
     )
     AND p.prosecdef = true
     AND p.proconfig @> ARRAY['search_path=""']
     AND NOT has_function_privilege('anon', p.oid, 'EXECUTE');
-  IF v_count <> 18 THEN
-    RAISE EXCEPTION 'Expected 18 private department functions with SECURITY DEFINER, empty search_path and no anon execution; found %', v_count;
+  IF v_count <> 22 THEN
+    RAISE EXCEPTION 'Expected 22 private department functions with SECURITY DEFINER, empty search_path and no anon execution; found %', v_count;
   END IF;
 
   FOREACH v_wrapper IN ARRAY v_internal_entrypoints LOOP
