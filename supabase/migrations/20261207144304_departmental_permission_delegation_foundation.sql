@@ -1041,6 +1041,10 @@ AS $function$
        AND supervisor_facility.facility_id = supervisor.facility_id
        AND supervisor_facility.user_id = supervisor.user_id
        AND supervisor_facility.status = 'active'
+      JOIN public.facility_departments d
+        ON d.id = g.department_id
+       AND d.facility_id = g.facility_id
+       AND d.active = true
       JOIN public.facilities f
         ON f.id = g.facility_id AND f.active = true
       WHERE g.user_id = p_user_id
