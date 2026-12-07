@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getCareFlowDataMode } from "@/modules/offline/data-mode";
-import { hasPermission, permissionsFor, PERMISSION_CATALOG, ROLE_LABELS, type AppRole, type Permission } from "./permissions";
+import { hasPermission, PERMISSION_CATALOG, ROLE_LABELS, resolveEffectivePermissions, type AppRole, type Permission } from "./permissions";
 
 const SYSTEM_ADMIN_ROLES = new Set<AppRole>(["superuser", "admin"]);
 const ALL_PERMISSIONS = new Set<Permission>(PERMISSION_CATALOG.map((permission) => permission.key));
@@ -19,7 +19,7 @@ export function usePermissions() {
   const roles = useMemo<AppRole[]>(() => (userRole ? [userRole as AppRole] : []), [userRole]);
   const isSystemAdministrator = roles.some((role) => SYSTEM_ADMIN_ROLES.has(role));
   const [serverPermissions, setServerPermissions] = useState<Set<Permission> | null>(null);
-  const [permissionLoading, setPermissionLoading] = useState(false);
+  const [permissionLoading, setPermissionLoading] = useState(false);\n  const [permissionError, setPermissionError] = useState(false);\n  const isOffline = getCareFlowDataMode() === "offline";
 
   useEffect(() => {
     let active = true;
@@ -28,7 +28,7 @@ export function usePermissions() {
       setPermissionLoading(false);
       return () => { active = false; };
     }
-    setPermissionLoading(true);
+    setPermissionLoading(true);\n    setPermissionError(false);
     void (async () => {
       const { data, error } = await fetchMyPermissions();
       if (!active) return;
@@ -54,5 +54,5 @@ export function usePermissions() {
     permissions,
     can: (permission: Permission) => isSystemAdministrator || permissions.has(permission),
     hasRolePermission: (permission: Permission) => isSystemAdministrator || hasPermission(roles, permission),
-  }), [roles, loading, isSystemAdministrator, permissions]);
+  }), [roles, loading, isSystemAdministrator, permissionError, permissions]);
 }
