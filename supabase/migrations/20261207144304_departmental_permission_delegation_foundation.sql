@@ -77,7 +77,7 @@ CREATE TABLE public.department_permission_delegation_authorities (
   CONSTRAINT department_authority_expiry_ck CHECK (expires_at > created_at),
   CONSTRAINT department_authority_revocation_ck
     CHECK ((revoked_at IS NULL AND revoked_by IS NULL AND revoke_reason IS NULL)
-        OR (revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND length(trim(coalesce(revoke_reason, ''))) BETWEEN 3 AND 300)),
+        OR (revoked_at IS NOT NULL AND length(trim(coalesce(revoke_reason, ''))) BETWEEN 3 AND 300)),
   UNIQUE (id, department_id, facility_id, permission_key)
 );
 
@@ -114,7 +114,7 @@ CREATE TABLE public.department_permission_grants (
   CONSTRAINT department_grant_expiry_ck CHECK (expires_at > created_at),
   CONSTRAINT department_grant_revocation_ck
     CHECK ((revoked_at IS NULL AND revoked_by IS NULL AND revoke_reason IS NULL)
-        OR (revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND length(trim(coalesce(revoke_reason, ''))) BETWEEN 3 AND 300)
+        OR (revoked_at IS NOT NULL AND length(trim(coalesce(revoke_reason, ''))) BETWEEN 3 AND 300)
   )
 );
 
@@ -1204,7 +1204,7 @@ DECLARE
   v_membership record;
   v_grant record;
   v_authority record;
-  v_actor uuid := coalesce((SELECT auth.uid()), NEW.user_id);
+  v_actor uuid := (SELECT auth.uid());
 BEGIN
   IF OLD.status = 'active' AND NEW.status <> 'active' THEN
     FOR v_membership IN
