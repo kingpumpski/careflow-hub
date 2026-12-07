@@ -21,9 +21,9 @@ DECLARE
     'public.create_facility_department(uuid,text,text,text)'::regprocedure,
     'public.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
     'public.set_department_delegable_permission(text,boolean,text)'::regprocedure,
-    'public.set_department_permission_delegation_authority(uuid,uuid,text,timestamp with time zone,text)'::regprocedure,
+    'public.set_department_permission_delegation_authority(uuid,uuid,text,timestamptz,text)'::regprocedure,
     'public.revoke_department_permission_delegation_authority(uuid,text)'::regprocedure,
-    'public.grant_department_permission(uuid,uuid,text,timestamp with time zone,text)'::regprocedure,
+    'public.grant_department_permission(uuid,uuid,text,timestamptz,text)'::regprocedure,
     'public.revoke_department_permission_grant(uuid,text)'::regprocedure,
     'public.get_my_department_memberships()'::regprocedure,
     'public.get_my_department_permissions()'::regprocedure,
@@ -142,7 +142,7 @@ BEGIN
     RAISE EXCEPTION 'Protected permission denylist is missing from the delegation allowlist control';
   END IF;
 
-  SELECT pg_get_functiondef('security_internal.grant_department_permission(uuid,uuid,text,timestamp with time zone,text)'::regprocedure)
+  SELECT pg_get_functiondef('security_internal.grant_department_permission(uuid,uuid,text,timestamptz,text)'::regprocedure)
     INTO v_definition;
   IF position('p_recipient_user_id = v_actor' IN v_definition) = 0
      OR position('90 days' IN v_definition) = 0
