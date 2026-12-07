@@ -329,10 +329,9 @@ AS $function$
 DECLARE
   v_actor uuid := (SELECT auth.uid());
 BEGIN
-  IF v_actor IS NULL THEN
-    RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
-  END IF;
-
+  -- Authenticated RPCs always have an actor. A service-role facility suspension
+  -- can reach this trigger without auth.uid(); in that case keep changed_by NULL
+  -- and notify the affected subject rather than falsely attributing the action.
   INSERT INTO public.audit_logs (table_name, record_id, action, new_data, changed_by)
   VALUES (
     p_table_name,
@@ -541,7 +540,7 @@ BEGIN
 
   IF p_enabled AND (
     p_permission_key IN ('users.manage', 'settings.manage', 'audit.read', 'masterdata.write', 'ledger.write', 'payments.write')
-    OR p_permission_key ~ '^(admin|system|roles|permissions|facility)\.'
+    OR p_permission_key ~ '^(admin|system|roles|permissions|facility|users|settings|audit)\.'
   ) THEN
     RAISE EXCEPTION 'This permission is protected and cannot be delegated by a department supervisor' USING ERRCODE = '42501';
   END IF;
@@ -1044,6 +1043,11 @@ AS $function$
       JOIN public.facilities f
         ON f.id = g.facility_id AND f.active = true
       WHERE g.user_id = p_user_id
+        AND NOT EXISTS (
+          SELECT 1 FROM public.user_roles recipient_roles
+          WHERE recipient_roles.user_id = p_user_id
+            AND recipient_roles.role::text IN ('superuser', 'admin')
+        )
         AND g.facility_id = p_facility_id
         AND g.department_id = p_department_id
         AND g.permission_key = p_permission_key
