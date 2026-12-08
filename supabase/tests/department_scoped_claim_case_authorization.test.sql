@@ -163,9 +163,9 @@ BEGIN
   END IF;
 
   IF position('has_department_permission' IN pg_get_functiondef(
-    'security_internal.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
+    'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 OR position('p_department_id' IN pg_get_functiondef(
-    'security_internal.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
+    'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 THEN
     RAISE EXCEPTION 'Claim-case creation must require a department and accept its scoped permission';
   END IF;
@@ -189,13 +189,35 @@ BEGIN
   END IF;
 
   IF has_function_privilege('anon',
-    'public.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
+    'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
     'EXECUTE'
   ) OR NOT has_function_privilege('authenticated',
-    'public.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
+    'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Department-aware create RPC grants are incorrect';
+  END IF;
+
+  IF to_regprocedure('public.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'The unscoped legacy create RPC overload must be removed';
+  END IF;
+
+  IF position('auth.uid()' IN pg_get_functiondef(
+    'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure
+  )) = 0
+     OR position('department_permission_grants' IN pg_get_functiondef(
+       'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure
+     )) = 0
+     OR position('revoked_at' IN pg_get_functiondef(
+       'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure
+     )) = 0
+     OR position('expires_at' IN pg_get_functiondef(
+       'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure
+     )) = 0
+     OR position('department_user_has_explicit_denial' IN pg_get_functiondef(
+       'security_internal.has_department_permission(uuid,uuid,uuid,text)'::regprocedure
+     )) = 0 THEN
+    RAISE EXCEPTION 'Department permission predicate must enforce caller, explicit denial, expiry and revocation';
   END IF;
 END;
 $test$;
