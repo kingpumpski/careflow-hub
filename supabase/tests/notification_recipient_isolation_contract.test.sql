@@ -52,7 +52,7 @@ BEGIN
   -- source row JSON, clinical notes, claim amounts or patient details.
   IF position('v_entity_label || '' was '' || v_action_label || '' by '' || v_actor_name || ''.''' IN v_definition) = 0
      OR position('jsonb_build_object(''audit_action'', NEW.action, ''audit_log_id'', NEW.id)' IN v_definition) = 0
-     OR position('new_data, old_data' IN v_definition) = 0 THEN
+     OR position('NEW.new_data, NEW.old_data' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Notification payload must remain a safe summary tied to its source audit event';
   END IF;
 
