@@ -16,6 +16,7 @@ import { getCareFlowDataMode } from "@/modules/offline/data-mode";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
+import { resolveDepartmentAccessSnapshot } from "@/modules/claims/departmentAccess";
 
 type ClaimCase = {
   id: string;
@@ -82,6 +83,8 @@ export default function ClaimCases() {
         return;
       }
       setDepartmentAccessLoading(true);
+      setDepartmentMemberships([]);
+      setDepartmentPermissions([]);
       try {
         const rpc = supabase.rpc as unknown as (name: string) => Promise<RpcResult>;
         const [memberships, permissions] = await Promise.all([
@@ -89,12 +92,9 @@ export default function ClaimCases() {
           rpc("get_my_department_permissions"),
         ]);
         if (!active) return;
-        if (!memberships.error && Array.isArray(memberships.data)) {
-          setDepartmentMemberships(memberships.data as DepartmentMembership[]);
-        }
-        if (!permissions.error && Array.isArray(permissions.data)) {
-          setDepartmentPermissions(permissions.data as DepartmentPermission[]);
-        }
+        const snapshot = resolveDepartmentAccessSnapshot(memberships, permissions);
+        setDepartmentMemberships(snapshot.memberships);
+        setDepartmentPermissions(snapshot.permissions);
       } catch {
         if (active) {
           setDepartmentMemberships([]);
