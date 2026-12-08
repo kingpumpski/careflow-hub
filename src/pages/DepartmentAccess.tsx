@@ -13,11 +13,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 type RpcResult = { data: unknown; error: { message: string } | null };
 type Facility = { id: string; name: string; code: string; active: boolean };
-type FacilityMembership = { id: string; facility_id: string; user_id: string; status: string; role: string };
-type Profile = { id: string; full_name: string; email: string | null };
+type FacilityMembership = { id: string; facility_id: string; user_id: string; status: string; role: string; full_name: string; email: string | null };
 type Department = { id: string; facility_id: string; code: string; name: string; active: boolean };
 type MyDepartment = { facility_id: string; facility_name: string; department_id: string; department_code: string; department_name: string; is_supervisor: boolean };
-type DepartmentMember = { user_id: string; active: boolean; is_supervisor: boolean; created_at: string };
+type DepartmentMember = { user_id: string; full_name: string; email: string | null; active: boolean; is_supervisor: boolean; created_at: string };
 type PermissionGrant = { id: string; user_id: string; permission_key: string; granted_by: string; created_at: string; expires_at: string; revoked_at: string | null };
 type DelegationAuthority = { id: string; supervisor_user_id: string; permission_key: string; granted_by: string; reason: string; created_at: string; expires_at: string; revoked_at: string | null; revoke_reason: string | null };
 type AllowlistedPermission = { permission_key: string; enabled: boolean; configured_by: string | null; configured_at: string | null; reason: string | null };
@@ -37,9 +36,7 @@ export default function DepartmentAccess() {
   const enabled = databaseCapabilities.departmentDelegation && !offline;
   const { data: facilityData } = useSupabaseQuery("facilities", { orderBy: "name", enabled: enabled && isSuperuser });
   const facilities = useMemo(() => (facilityData ?? []) as Facility[], [facilityData]);
-  const { data: profileData } = useSupabaseQuery("profiles", { enabled: enabled && isSuperuser });
-  const profiles = useMemo(() => (profileData ?? []) as Profile[], [profileData]);
-  const profileById = useMemo(() => new Map(profiles.map((profile) => [profile.id, profile])), [profiles]);
+  const profileById = useMemo(() => new Map([...facilityMembers, ...members].map((profile) => [profile.user_id, profile])), [facilityMembers, members]);
   const [myDepartments, setMyDepartments] = useState<MyDepartment[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [members, setMembers] = useState<DepartmentMember[]>([]);
@@ -99,7 +96,7 @@ export default function DepartmentAccess() {
       setDepartmentId(nextDepartmentId);
       if (nextDepartmentId) {
         const [memberResult, grantResult, authorityResult] = await Promise.all([
-          rpc("get_department_members", { p_department_id: nextDepartmentId }),
+          rpc("get_department_member_directory", { p_department_id: nextDepartmentId }),
           rpc("get_department_permission_grants", { p_department_id: nextDepartmentId }),
           rpc("get_department_permission_delegation_authorities", { p_department_id: nextDepartmentId }),
         ]);
@@ -131,12 +128,15 @@ export default function DepartmentAccess() {
     if (!enabled || !isSuperuser || !facilityId) { setFacilityMembers([]); return; }
     let active = true;
     const fetchMembers = async () => {
-      const result = await (supabase.from("facility_memberships") as unknown as { select: (columns: string) => { eq: (column: string, value: string) => { eq: (column: string, value: string) => Promise<{ data: unknown; error: { message: string } | null }> } } }).select("id,facility_id,user_id,status,role").eq("facility_id", facilityId).eq("status", "active");
+      const result = await rpc("get_facility_member_directory", { p_facility_id: facilityId });
       if (!active) return;
       if (result.error) {
-        toast({ title: "Unable to load facility members", description: result.error.message, variant: "destructive" });
+        toast({ title: "Unable to load facility member directory", description: result.error.message, variant: "destructive" });
         setFacilityMembers([]);
-      } else setFacilityMembers(Array.isArray(result.data) ? result.data as FacilityMembership[] : []);
+      } else {
+        const rows = Array.isArray(result.data) ? result.data as Array<{ membership_id: string; user_id: string; full_name: string; email: string | null; membership_role: string }> : [];
+        setFacilityMembers(rows.map((row) => ({ id: row.membership_id, facility_id: facilityId, user_id: row.user_id, status: "active", role: row.membership_role, full_name: row.full_name, email: row.email })));
+      }
     };
     void fetchMembers();
     return () => { active = false; };
@@ -148,7 +148,7 @@ export default function DepartmentAccess() {
     setLoading(true);
     try {
       const [m, g, a] = await Promise.all([
-        rpc("get_department_members", { p_department_id: id }),
+        rpc("get_department_member_directory", { p_department_id: id }),
         rpc("get_department_permission_grants", { p_department_id: id }),
         rpc("get_department_permission_delegation_authorities", { p_department_id: id }),
       ]);
