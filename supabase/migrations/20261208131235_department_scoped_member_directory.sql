@@ -117,8 +117,8 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$ SELECT * FROM security_internal.get_department_member_directory($1); $$;
 
-REVOKE ALL ON FUNCTION security_internal.get_facility_member_directory(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION security_internal.get_department_member_directory(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.get_facility_member_directory(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION security_internal.get_department_member_directory(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION security_internal.get_facility_member_directory(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION security_internal.get_department_member_directory(uuid) TO authenticated;
 
