@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Clock3, FilePlus2, History, RefreshCw, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { databaseCapabilities } from "@/config/databaseCapabilities";
 type ClaimCase = {
   id: string;
   facility_id: string;
+  department_id: string | null;
   claim_number: string;
   insurance_company_id: string;
   patient_name: string;
@@ -36,6 +37,8 @@ type ClaimCase = {
 };
 
 type InsuranceCompanyOption = { id: string; company_name: string; is_active: boolean };
+type DepartmentMembership = { facility_id: string; department_id: string; department_code: string; department_name: string; is_supervisor: boolean };
+type DepartmentPermission = { facility_id: string; department_id: string; permission_key: string; expires_at: string };
 
 type PreauthorizationOption = { id: string; request_number: string | null; insurance_company_id: string | null; procedure_date: string | null; provider_name: string | null };
 
@@ -63,8 +66,65 @@ export default function ClaimCases() {
   const offline = getCareFlowDataMode() === "offline";
   const { can, loading: permissionsLoading } = usePermissions();
   const queryClient = useQueryClient();
-  const canRead = !permissionsLoading && can("claims.read");
-  const canWrite = canRead && !permissionsLoading && can("claims.write");
+  const [departmentMemberships, setDepartmentMemberships] = useState<DepartmentMembership[]>([]);
+  const [departmentPermissions, setDepartmentPermissions] = useState<DepartmentPermission[]>([]);
+  const [departmentAccessLoading, setDepartmentAccessLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadDepartmentAccess = async () => {
+      if (offline || !facilityId || !databaseCapabilities.individualClaimCases) {
+        if (active) {
+          setDepartmentMemberships([]);
+          setDepartmentPermissions([]);
+          setDepartmentAccessLoading(false);
+        }
+        return;
+      }
+      setDepartmentAccessLoading(true);
+      try {
+        const rpc = supabase.rpc as unknown as (name: string) => Promise<RpcResult>;
+        const [memberships, permissions] = await Promise.all([
+          rpc("get_my_department_memberships"),
+          rpc("get_my_department_permissions"),
+        ]);
+        if (!active) return;
+        if (!memberships.error && Array.isArray(memberships.data)) {
+          setDepartmentMemberships(memberships.data as DepartmentMembership[]);
+        }
+        if (!permissions.error && Array.isArray(permissions.data)) {
+          setDepartmentPermissions(permissions.data as DepartmentPermission[]);
+        }
+      } catch {
+        if (active) {
+          setDepartmentMemberships([]);
+          setDepartmentPermissions([]);
+        }
+      } finally {
+        if (active) setDepartmentAccessLoading(false);
+      }
+    };
+    void loadDepartmentAccess();
+    return () => { active = false; };
+  }, [offline, facilityId]);
+
+  const facilityDepartments = useMemo(
+    () => departmentMemberships.filter((item) => item.facility_id === facilityId),
+    [departmentMemberships, facilityId],
+  );
+  const hasDepartmentPermission = (departmentId: string | null | undefined, permissionKey: string) =>
+    Boolean(departmentId && departmentPermissions.some((item) =>
+      item.facility_id === facilityId && item.department_id === departmentId && item.permission_key === permissionKey
+    ));
+  const canRead = !permissionsLoading && !departmentAccessLoading &&
+    (can("claims.read") || departmentPermissions.some((item) => item.facility_id === facilityId && item.permission_key === "claims.read"));
+  const canWrite = !permissionsLoading && !departmentAccessLoading &&
+    (can("claims.write") || departmentPermissions.some((item) => item.facility_id === facilityId && item.permission_key === "claims.write"));
+  const creatableDepartments = can("claims.write")
+    ? facilityDepartments
+    : facilityDepartments.filter((department) => hasDepartmentPermission(department.department_id, "claims.write"));
+  const canCreate = canWrite && creatableDepartments.length > 0;
+  const canWriteForCase = (item: ClaimCase) => can("claims.write") || hasDepartmentPermission(item.department_id, "claims.write");
   const { data: cases, isLoading, error: casesError } = useSupabaseQuery("claim_cases", {
     orderBy: "created_at",
     filters: facilityId ? { facility_id: facilityId } : undefined,
@@ -91,6 +151,7 @@ export default function ClaimCases() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [form, setForm] = useState({
     insurance_company_id: "",
+    department_id: "",
     preauth_id: "",
     patient_name: "",
     member_number: "",
@@ -124,7 +185,7 @@ export default function ClaimCases() {
       return;
     }
     const amount = Number(form.submitted_amount);
-    if (!form.insurance_company_id || !form.patient_name.trim() || !form.date_of_service || !Number.isFinite(amount) || amount <= 0) {
+    if (!form.department_id || !form.insurance_company_id || !form.patient_name.trim() || !form.date_of_service || !Number.isFinite(amount) || amount <= 0) {
       toast({ title: "Check the required fields", description: "Insurer, patient name, service date and a positive submitted amount are required.", variant: "destructive" });
       return;
     }
@@ -132,6 +193,7 @@ export default function ClaimCases() {
     try {
       const { data, error } = await callClaimRpc("create_individual_claim_case", {
         p_facility_id: facilityId,
+        p_department_id: form.department_id,
         p_insurance_company_id: form.insurance_company_id,
         p_preauth_id: form.preauth_id || null,
         p_patient_name: form.patient_name.trim(),
@@ -145,7 +207,7 @@ export default function ClaimCases() {
       if (error) throw new Error(error.message);
       const row = Array.isArray(data) ? data[0] as { claim_number?: string } | undefined : data as { claim_number?: string } | null;
       toast({ title: "Individual claim case created", description: row?.claim_number ? `Reference: ${row.claim_number}` : "The new claim case is saved as a draft." });
-      setForm({ insurance_company_id: "", preauth_id: "", patient_name: "", member_number: "", date_of_service: getLocalDateInputValue(), procedure_name: "", diagnosis: "", submitted_amount: "", clinical_notes: "" });
+      setForm({ insurance_company_id: "", department_id: "", preauth_id: "", patient_name: "", member_number: "", date_of_service: getLocalDateInputValue(), procedure_name: "", diagnosis: "", submitted_amount: "", clinical_notes: "" });
       setShowCreate(false);
       await refresh();
     } catch (cause) {
@@ -156,7 +218,7 @@ export default function ClaimCases() {
   };
 
   const transitionCase = async (item: ClaimCase, target: ClaimStatus) => {
-    if (!canWrite) return;
+    if (!canWriteForCase(item)) return;
     const note = window.prompt(`Add a note for ${titleCase(item.status)} → ${titleCase(target)}:`);
     if (!note?.trim()) return;
     let approvedAmount: number | null = null;
@@ -216,7 +278,7 @@ export default function ClaimCases() {
       <div><h1 className="page-title">Individual Claim Cases</h1><p className="page-description">Manage each patient claim independently from monthly insurer-level claims totals.</p></div>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void refresh()} disabled={offline}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
-        {canWrite && <Button onClick={() => setShowCreate((value) => !value)} disabled={offline}><FilePlus2 className="mr-2 h-4 w-4" />New claim case</Button>}
+        {canCreate && <Button onClick={() => setShowCreate((value) => !value)} disabled={offline}><FilePlus2 className="mr-2 h-4 w-4" />New claim case</Button>}
       </div>
     </header>
 
@@ -230,9 +292,10 @@ export default function ClaimCases() {
     {!offline && !facilityId && <div role="alert" className="rounded-lg border p-4 text-sm">An active facility must be selected before individual claims can be viewed or created. Select a facility in <Link className="text-primary underline" to="/pre-auth">Pre-Authorization</Link>, then return here.</div>}
     {casesError && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"><p className="font-semibold">Individual claim-case data is unavailable</p><p>{casesError.message}</p><p className="mt-1 text-muted-foreground">The register and its totals are not being treated as empty or zero. Ask the system administrator to verify the claim-case database release and access policies.</p></div>}
 
-    {showCreate && canWrite && !offline && <section className="stat-card space-y-4">
+    {showCreate && canCreate && !offline && <section className="stat-card space-y-4">
       <div className="flex items-center gap-2"><FilePlus2 className="h-5 w-5" /><h2 className="font-semibold">Register a new claim case</h2></div>
       <form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => void createCase(event)}>
+        <div className="space-y-2"><Label htmlFor="case-department">Department *</Label><select id="case-department" required value={form.department_id} onChange={(event) => setForm((old) => ({ ...old, department_id: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">Select department</option>{creatableDepartments.map((item) => <option key={item.department_id} value={item.department_id}>{item.department_name}</option>)}</select><p className="text-xs text-muted-foreground">A case must be assigned to an active department. Only your department memberships are listed.</p></div>
         <div className="space-y-2"><Label htmlFor="case-insurer">Insurance company *</Label><select id="case-insurer" required value={form.insurance_company_id} onChange={(event) => setForm((old) => ({ ...old, insurance_company_id: event.target.value }))} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">Select insurer</option>{insurerRows.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.company_name}</option>)}</select></div><div className="space-y-2"><Label htmlFor="case-preauth">Link pre-authorization (optional)</Label><select id="case-preauth" value={form.preauth_id} onChange={(event) => { const selected = preauthorizationRows.find((item) => item.id === event.target.value); setForm((old) => ({ ...old, preauth_id: event.target.value, insurance_company_id: selected?.insurance_company_id ?? old.insurance_company_id, date_of_service: selected?.procedure_date ?? old.date_of_service })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">No pre-authorization link</option>{preauthorizationRows.map((item) => <option key={item.id} value={item.id}>{item.request_number || item.id.slice(0, 8)} · {item.provider_name || "Provider not specified"}</option>)}</select><p className="text-xs text-muted-foreground">Only pre-authorizations belonging to the selected facility are listed. The server also verifies that the insurer matches.</p></div>
         <div className="space-y-2"><Label htmlFor="case-patient">Patient name *</Label><Input id="case-patient" required value={form.patient_name} onChange={(event) => setForm((old) => ({ ...old, patient_name: event.target.value }))} maxLength={180} /></div>
         <div className="space-y-2"><Label htmlFor="case-member">Membership number</Label><Input id="case-member" value={form.member_number} onChange={(event) => setForm((old) => ({ ...old, member_number: event.target.value }))} maxLength={100} /></div>
@@ -243,19 +306,20 @@ export default function ClaimCases() {
         <div className="space-y-2 md:col-span-2"><Label htmlFor="case-notes">Clinical / submission notes</Label><Textarea id="case-notes" value={form.clinical_notes} onChange={(event) => setForm((old) => ({ ...old, clinical_notes: event.target.value }))} rows={3} maxLength={4000} /></div>
         <div className="flex flex-wrap gap-2 md:col-span-2"><Button type="submit" disabled={saving || !facilityId}>{saving ? "Saving…" : "Create draft claim"}</Button><Button type="button" variant="outline" onClick={() => setShowCreate(false)} disabled={saving}>Cancel</Button></div>
       </form>
+      {!facilityDepartments.length && can("claims.write") && <p className="text-xs text-muted-foreground">A department membership is required before you can register a new case.</p>}
       <p className="text-xs text-muted-foreground">A claim reference and creation event are generated by the database. This creates a separate individual case; it does not insert or alter a monthly aggregate claim, payment, WHT or ledger entry.</p>
     </section>}
 
     <section className="stat-card space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Claim register</h2><p className="text-xs text-muted-foreground">Facility-scoped individual claims</p></div><div className="flex flex-wrap gap-2"><Input aria-label="Search claim cases" placeholder="Search reference, patient or insurer" value={search} onChange={(event) => setSearch(event.target.value)} className="sm:w-64" /><select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm"><option value="all">All statuses</option>{CLAIM_STATUSES.map((status) => <option key={status} value={status}>{titleCase(status)}</option>)}</select></div></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Claim register</h2><p className="text-xs text-muted-foreground">Facility and department-scoped individual claims</p></div><div className="flex flex-wrap gap-2"><Input aria-label="Search claim cases" placeholder="Search reference, patient or insurer" value={search} onChange={(event) => setSearch(event.target.value)} className="sm:w-64" /><select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm"><option value="all">All statuses</option>{CLAIM_STATUSES.map((status) => <option key={status} value={status}>{titleCase(status)}</option>)}</select></div></div>
       {casesError ? <p className="py-8 text-center text-sm text-muted-foreground">Claim-case records cannot be displayed until the data source is available.</p> : isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading claim cases…</p> : !filteredCases.length ? <div className="rounded-md border p-8 text-center text-sm text-muted-foreground"><Activity className="mx-auto mb-2 h-6 w-6 opacity-60" />No individual claim cases match this view.</div> : <div className="space-y-3">{filteredCases.map((item) => <article key={item.id} className="rounded-lg border p-4 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-1 min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{item.claim_number}</span><Badge variant={item.status === "rejected" ? "destructive" : item.status === "paid" || item.status === "closed" ? "secondary" : "outline"}>{titleCase(item.status)}</Badge></div><p className="text-sm">{item.patient_name}{item.member_number ? <span className="text-muted-foreground"> · {item.member_number}</span> : null}</p><p className="text-xs text-muted-foreground">{String(insurerById.get(item.insurance_company_id) ?? "Insurer unavailable")} · Service {item.date_of_service}{item.procedure_name ? ` · ${item.procedure_name}` : ""}</p><p className="text-sm font-medium">{money(item.submitted_amount, item.currency)} submitted{item.approved_amount != null ? ` · ${money(item.approved_amount, item.currency)} approved` : ""}{item.paid_amount > 0 ? ` · ${money(item.paid_amount, item.currency)} paid` : ""}</p>{item.denial_reason && <p className="text-xs text-destructive">Denial: {item.denial_reason}</p>}</div>
-          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedCaseId((current) => current === item.id ? null : item.id)}><History className="mr-1 h-4 w-4" />{selectedCaseId === item.id ? "Hide history" : "History"}</Button>{canWrite && getAvailableClaimTransitions(item.status).map((target) => <Button key={target} size="sm" variant={target === "rejected" || target === "closed" ? "outline" : "default"} disabled={transitioningId === item.id} onClick={() => void transitionCase(item, target)}>{transitioningId === item.id ? "Saving…" : titleCase(target)}</Button>)}</div>
+          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setSelectedCaseId((current) => current === item.id ? null : item.id)}><History className="mr-1 h-4 w-4" />{selectedCaseId === item.id ? "Hide history" : "History"}</Button>{canWriteForCase(item) && getAvailableClaimTransitions(item.status).map((target) => <Button key={target} size="sm" variant={target === "rejected" || target === "closed" ? "outline" : "default"} disabled={transitioningId === item.id} onClick={() => void transitionCase(item, target)}>{transitioningId === item.id ? "Saving…" : titleCase(target)}</Button>)}</div>
         </div>
         {selectedCaseId === item.id && <div className="border-t pt-3 space-y-2"><div className="flex items-center gap-2 text-sm font-medium"><Clock3 className="h-4 w-4" />Lifecycle history</div>{eventsError ? <p role="alert" className="text-xs text-destructive">Lifecycle history is unavailable: {eventsError.message}</p> : eventsLoading ? <p className="text-xs text-muted-foreground">Loading history…</p> : !(events ?? []).length ? <p className="text-xs text-muted-foreground">No history events found.</p> : eventRows.map((entry) => <div key={entry.id} className="flex flex-col gap-1 border-l-2 pl-3 py-1"><p className="text-sm font-medium">{entry.from_status ? `${titleCase(entry.from_status)} → ${titleCase(entry.to_status)}` : titleCase(entry.to_status)}</p><p className="text-sm text-muted-foreground">{entry.note}</p><p className="text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString()} · {entry.actor_id}</p></div>)}</div>}
       </article>)}</div>}
-      {!canWrite && <p className="text-xs text-muted-foreground">Read-only access. Claims write permission is required to register or transition claim cases.</p>}
+      {!canWrite && <p className="text-xs text-muted-foreground">Read-only access. Global or matching department-scoped claims.write permission is required to register or transition claim cases.</p>}
     </section>
 
     <section className="rounded-lg border bg-muted/20 p-4 flex items-start gap-3"><ShieldCheck className="h-5 w-5 shrink-0 mt-0.5 text-muted-foreground" /><div className="space-y-1"><p className="text-sm font-medium">Separate financial recordkeeping</p><p className="text-xs text-muted-foreground">These case records are not yet posted automatically to monthly insurer totals, payments, withholding tax or the general ledger. Financial posting and reconciliation will be a separately controlled workflow to prevent double counting.</p></div></section>

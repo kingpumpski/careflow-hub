@@ -9,6 +9,7 @@ export type DatabaseCapabilityEnvironment = {
   VITE_CAREFLOW_DOCUMENT_LETTERHEAD_ENABLED?: string;
   VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED?: string;
   VITE_CAREFLOW_FACILITY_LETTERHEAD_ENABLED?: string;
+  VITE_CAREFLOW_DEPARTMENT_DELEGATION_ENABLED?: string;
 };
 
 export type DatabaseCapabilities = {
@@ -22,6 +23,7 @@ export type DatabaseCapabilities = {
   documentLetterheadSettings: boolean;
   withholdingTaxCertificateReceipts: boolean;
   facilityLetterheadSettings: boolean;
+  departmentDelegation: boolean;
 };
 
 /**
@@ -46,6 +48,7 @@ export function resolveDatabaseCapabilities(
     documentLetterheadSettings: environment.VITE_CAREFLOW_DOCUMENT_LETTERHEAD_ENABLED === "true",
     withholdingTaxCertificateReceipts: environment.VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED === "true",
     facilityLetterheadSettings: environment.VITE_CAREFLOW_FACILITY_LETTERHEAD_ENABLED === "true",
+    departmentDelegation: environment.VITE_CAREFLOW_DEPARTMENT_DELEGATION_ENABLED === "true",
   });
 }
 
