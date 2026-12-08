@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ShieldCheck, Users, Building2, RefreshCw, UserPlus, KeyRound, Ban } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,7 @@ export default function DepartmentAccess() {
   const [departmentId, setDepartmentId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const departmentRequestRef = useRef(0);
   const [departmentForm, setDepartmentForm] = useState({ code: "", name: "", reason: "Create department for operational access management" });
   const [memberForm, setMemberForm] = useState({ user_id: "", is_supervisor: false });
   const [authorityForm, setAuthorityForm] = useState({ supervisor_user_id: "", permission_key: "claims.read", expires_at: dateTimeLocal(90), reason: "Authorize scoped Claims permission delegation" });
@@ -67,12 +68,18 @@ export default function DepartmentAccess() {
 
   const load = async (nextFacilityId = facilityId, nextDepartmentId = departmentId) => {
     if (!enabled) { setLoading(false); return; }
+    const requestId = ++departmentRequestRef.current;
     setLoading(true);
+    setDepartments([]);
+    setMembers([]);
+    setGrants([]);
+    setAuthorities([]);
     try {
       const [mine, permissions] = await Promise.all([
         rpc("get_my_department_memberships"),
         isSuperuser ? rpc("get_department_delegable_permissions") : Promise.resolve({ data: [], error: null }),
       ]);
+      if (requestId !== departmentRequestRef.current) return;
       if (mine.error) throw new Error(mine.error.message);
       const mineRows = Array.isArray(mine.data) ? mine.data as MyDepartment[] : [];
       setMyDepartments(mineRows);
@@ -85,6 +92,7 @@ export default function DepartmentAccess() {
         const depResult = isSuperuser
           ? await rpc("get_facility_departments", { p_facility_id: nextFacilityId })
           : { data: mineRows.filter((item) => item.facility_id === nextFacilityId).map((item) => ({ id: item.department_id, facility_id: item.facility_id, code: item.department_code, name: item.department_name, active: true })), error: null };
+        if (requestId !== departmentRequestRef.current) return;
         if (depResult.error) throw new Error(depResult.error.message);
         const depRows = Array.isArray(depResult.data) ? depResult.data as Department[] : [];
         setDepartments(depRows);
@@ -100,6 +108,7 @@ export default function DepartmentAccess() {
           rpc("get_department_permission_grants", { p_department_id: nextDepartmentId }),
           rpc("get_department_permission_delegation_authorities", { p_department_id: nextDepartmentId }),
         ]);
+        if (requestId !== departmentRequestRef.current) return;
         if (memberResult.error) throw new Error(memberResult.error.message);
         if (grantResult.error) throw new Error(grantResult.error.message);
         if (authorityResult.error) throw new Error(authorityResult.error.message);
@@ -110,10 +119,16 @@ export default function DepartmentAccess() {
         setMembers([]); setGrants([]); setAuthorities([]);
       }
     } catch (cause) {
+      if (requestId !== departmentRequestRef.current) return;
       toast({ title: "Unable to load department access", description: cause instanceof Error ? cause.message : "The department access data could not be loaded.", variant: "destructive" });
-      setDepartments([]); setMembers([]); setGrants([]); setAuthorities([]);
+      setMyDepartments([]);
+      setAllowlist([]);
+      setDepartments([]);
+      setMembers([]);
+      setGrants([]);
+      setAuthorities([]);
     } finally {
-      setLoading(false);
+      if (requestId === departmentRequestRef.current) setLoading(false);
     }
   };
 
@@ -143,8 +158,12 @@ export default function DepartmentAccess() {
   }, [enabled, isSuperuser, facilityId]);
 
   const selectDepartment = async (id: string) => {
+    const requestId = ++departmentRequestRef.current;
     setDepartmentId(id);
-    if (!id) { setMembers([]); setGrants([]); setAuthorities([]); return; }
+    setMembers([]);
+    setGrants([]);
+    setAuthorities([]);
+    if (!id) { setLoading(false); return; }
     setLoading(true);
     try {
       const [m, g, a] = await Promise.all([
@@ -152,6 +171,7 @@ export default function DepartmentAccess() {
         rpc("get_department_permission_grants", { p_department_id: id }),
         rpc("get_department_permission_delegation_authorities", { p_department_id: id }),
       ]);
+      if (requestId !== departmentRequestRef.current) return;
       if (m.error) throw new Error(m.error.message);
       if (g.error) throw new Error(g.error.message);
       if (a.error) throw new Error(a.error.message);
@@ -159,8 +179,14 @@ export default function DepartmentAccess() {
       setGrants(Array.isArray(g.data) ? g.data as PermissionGrant[] : []);
       setAuthorities(Array.isArray(a.data) ? a.data as DelegationAuthority[] : []);
     } catch (cause) {
+      if (requestId !== departmentRequestRef.current) return;
       toast({ title: "Unable to load department", description: cause instanceof Error ? cause.message : "The department could not be loaded.", variant: "destructive" });
-    } finally { setLoading(false); }
+      setMembers([]);
+      setGrants([]);
+      setAuthorities([]);
+    } finally {
+      if (requestId === departmentRequestRef.current) setLoading(false);
+    }
   };
 
   const runAction = async (name: string, args: Record<string, unknown>, success: string, refresh = true) => {
