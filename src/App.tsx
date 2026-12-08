@@ -21,6 +21,7 @@ const PreAuthorizationStudioRoute = lazy(() => import("@/pages/PreAuthorizationS
 const Claims = lazy(() => import("@/pages/Claims"));
 const ClaimCases = lazy(() => import("@/pages/ClaimCases"));
 const FacilityManagement = lazy(() => import("@/pages/FacilityManagement"));
+const DepartmentAccess = lazy(() => import("@/pages/DepartmentAccess"));
 const ClaimDiagnosisAssistant = lazy(() => import("@/pages/ClaimDiagnosisAssistant"));
 const ClaimsSettlement = lazy(() => import("@/pages/ClaimsSettlement"));
 const Payments = lazy(() => import("@/pages/Payments"));
@@ -100,6 +101,7 @@ function ProtectedRoutes() {
     <Route path="/claims" element={<PermissionRoute permission="claims.read"><Claims /></PermissionRoute>} />
     <Route path="/claims/cases" element={<PermissionRoute permission="claims.read"><ClaimCases /></PermissionRoute>} />
     <Route path="/facilities" element={<SuperuserRoute><FacilityManagement /></SuperuserRoute>} />
+    <Route path="/department-access" element={<DepartmentAccess />} />
     <Route path="/claims/diagnosis-assistant" element={<PermissionRoute permission="claims.read"><ClaimDiagnosisAssistant /></PermissionRoute>} />
     <Route path="/claims/settlements" element={<PermissionRoute permission="payments.read"><ClaimsSettlement /></PermissionRoute>} />
     <Route path="/payments" element={<PermissionRoute permission="payments.read"><Payments /></PermissionRoute>} />

@@ -61,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { label: "Settings", path: "/settings", permission: "settings.manage" },
     { label: "Letterhead Designer", path: "/letterhead-designer", permission: "settings.manage" },
     { label: "Facilities & Access", path: "/facilities", superuserOnly: true },
+    { label: "Department Access", path: "/department-access" },
   ] },
 ];
 

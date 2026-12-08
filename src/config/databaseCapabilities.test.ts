@@ -14,6 +14,7 @@ describe("resolveDatabaseCapabilities", () => {
       documentLetterheadSettings: false,
       withholdingTaxCertificateReceipts: false,
       facilityLetterheadSettings: false,
+      departmentDelegation: false,
     });
   });
 
@@ -29,6 +30,7 @@ describe("resolveDatabaseCapabilities", () => {
       VITE_CAREFLOW_DOCUMENT_LETTERHEAD_ENABLED: "true",
       VITE_CAREFLOW_WHT_CERTIFICATE_RECEIPTS_ENABLED: "true",
       VITE_CAREFLOW_FACILITY_LETTERHEAD_ENABLED: "true",
+      VITE_CAREFLOW_DEPARTMENT_DELEGATION_ENABLED: "true",
     })).toEqual({
       preAuthPreparedHandoff: true,
       individualClaimCases: false,
@@ -40,6 +42,8 @@ describe("resolveDatabaseCapabilities", () => {
       documentLetterheadSettings: true,
       withholdingTaxCertificateReceipts: true,
       facilityLetterheadSettings: true,
+      departmentDelegation: true,
     });
+    expect(resolveDatabaseCapabilities({ VITE_CAREFLOW_DEPARTMENT_DELEGATION_ENABLED: "TRUE" }).departmentDelegation).toBe(false);
   });
 });
