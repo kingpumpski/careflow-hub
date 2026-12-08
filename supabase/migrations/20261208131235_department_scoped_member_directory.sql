@@ -59,7 +59,8 @@ BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'Authentication is required' USING ERRCODE = '42501';
   END IF;
-  IF p_department_id IS NULL OR NOT EXISTS (
+  IF p_department_id IS NULL OR NOT security_internal.current_user_has_any_role(ARRAY['superuser'::public.app_role])
+     AND NOT EXISTS (
     SELECT 1
     FROM public.department_memberships actor_dm
     JOIN public.facility_memberships actor_fm
