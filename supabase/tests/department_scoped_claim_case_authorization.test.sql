@@ -2,7 +2,7 @@
 -- This test is read-only and verifies the installed claim-case schema contract.
 DO $test$
 DECLARE
-  v_create_signature text := 'public.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)';
+  v_create_signature text := 'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)';
   v_transition_signature text := 'public.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)';
   v_from text;
   v_to text;
@@ -58,12 +58,12 @@ BEGIN
     RAISE EXCEPTION 'Facility-scoped read policies are missing';
   END IF;
 
-  IF has_function_privilege('anon', 'security_internal.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)', 'EXECUTE')
+  IF has_function_privilege('anon', 'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'security_internal.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous execution of private claim-case helpers must remain revoked';
   END IF;
 
-  IF NOT has_function_privilege('authenticated', 'security_internal.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)', 'EXECUTE')
+  IF NOT has_function_privilege('authenticated', 'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'security_internal.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated execution of private claim-case helpers is not granted';
   END IF;
@@ -71,7 +71,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (
-      'security_internal.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure,
+      'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure,
       'security_internal.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)'::regprocedure
     )
     AND (NOT p.prosecdef OR NOT coalesce(array_to_string(p.proconfig, ','), '') LIKE '%search_path=%')
@@ -82,7 +82,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.oid IN (
-      'public.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure,
+      'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure,
       'public.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)'::regprocedure
     )
     AND p.prosecdef
@@ -100,7 +100,7 @@ BEGIN
   END IF;
 
   IF position('v_currency !~ ''^[A-Z]{3}$''' IN pg_get_functiondef(
-    'security_internal.create_individual_claim_case(uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
+    'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 THEN
     RAISE EXCEPTION 'Claim-case RPC must validate currency as three uppercase ISO letters';
   END IF;
@@ -163,9 +163,9 @@ BEGIN
   END IF;
 
   IF position('has_department_permission' IN pg_get_functiondef(
-    'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
+    'security_internal.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 OR position('p_department_id' IN pg_get_functiondef(
-    'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
+    'security_internal.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 THEN
     RAISE EXCEPTION 'Claim-case creation must require a department and accept its scoped permission';
   END IF;
@@ -189,10 +189,10 @@ BEGIN
   END IF;
 
   IF has_function_privilege('anon',
-    'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
+    'public.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
     'EXECUTE'
   ) OR NOT has_function_privilege('authenticated',
-    'public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
+    'public.create_individual_claim_case(uuid,uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Department-aware create RPC grants are incorrect';
