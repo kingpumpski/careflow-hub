@@ -37,7 +37,7 @@ export default function DepartmentAccess() {
   const enabled = databaseCapabilities.departmentDelegation && !offline;
   const { data: facilityData } = useSupabaseQuery("facilities", { orderBy: "name", enabled: enabled && isSuperuser });
   const facilities = useMemo(() => (facilityData ?? []) as Facility[], [facilityData]);
-  const { data: profileData } = useSupabaseQuery("profiles", { enabled });
+  const { data: profileData } = useSupabaseQuery("profiles", { enabled: enabled && isSuperuser });
   const profiles = useMemo(() => (profileData ?? []) as Profile[], [profileData]);
   const profileById = useMemo(() => new Map(profiles.map((profile) => [profile.id, profile])), [profiles]);
   const [myDepartments, setMyDepartments] = useState<MyDepartment[]>([]);
