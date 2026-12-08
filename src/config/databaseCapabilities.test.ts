@@ -14,6 +14,7 @@ describe("resolveDatabaseCapabilities", () => {
       documentLetterheadSettings: false,
       withholdingTaxCertificateReceipts: false,
       facilityLetterheadSettings: false,
+      departmentDelegation: false,
     });
   });
 
