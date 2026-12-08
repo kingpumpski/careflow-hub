@@ -20,8 +20,8 @@ BEGIN
       RAISE EXCEPTION 'Internal directory function % lacks fixed-search-path or caller authorization safeguards', v_function;
     END IF;
     IF has_function_privilege('anon', v_function, 'EXECUTE')
-       OR has_function_privilege('authenticated', v_function, 'EXECUTE') THEN
-      RAISE EXCEPTION 'Internal directory function % must not be directly executable by clients', v_function;
+       OR NOT has_function_privilege('authenticated', v_function, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Internal directory function % must be authenticated-only for SECURITY INVOKER wrappers', v_function;
     END IF;
   END LOOP;
 
