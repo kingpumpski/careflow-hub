@@ -94,11 +94,11 @@ BEGIN
   INSERT INTO public.insurance_companies(company_name,facility_id)
   VALUES('Department Case Insurer B',v_facility_b) RETURNING id INTO v_insurer_b;
 
-  SELECT c.case_id INTO v_case_a
+  SELECT case_id INTO v_case_a
     FROM public.create_individual_claim_case(v_facility_a,v_department_a,v_insurer_a,'Department A Patient',DATE '2026-12-01',100);
-  SELECT c.case_id INTO v_case_b
+  SELECT case_id INTO v_case_b
     FROM public.create_individual_claim_case(v_facility_a,v_department_b,v_insurer_a,'Department B Patient',DATE '2026-12-02',200);
-  SELECT c.case_id INTO v_case_c
+  SELECT case_id INTO v_case_c
     FROM public.create_individual_claim_case(v_facility_b,v_department_c,v_insurer_b,'Facility B Patient',DATE '2026-12-03',300);
 
   PERFORM set_config('request.jwt.claim.sub',v_supervisor_a::text,true);
