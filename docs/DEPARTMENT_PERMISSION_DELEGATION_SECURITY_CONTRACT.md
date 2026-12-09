@@ -1,112 +1,83 @@
-# Department-scoped permission delegation — security contract
+# Department-scoped permission delegation — implemented contract and release gates
 
-Status: design contract for the next database foundation migration  
-Scope: source/repository design only; this document does not authorize production changes.
+Status: **repository implementation present; production capability unreleased**  
+Repository baseline: `main` after PR #283 (merge commit `5e8310da5aaaa54317d0a9907e5f0bf5983ae40f`)  
+Production project: `jajfdgknctzqypdtvmxo`
 
-## Why this foundation is required
+This document records the implemented source contract and the remaining release requirements. It does not authorize production DDL/DML, grants, RLS changes, Auth/Storage changes, migration-ledger edits, deployments, or feature activation.
 
-The production schema inspection on 2026-12-07 found no department catalogue, department memberships, supervisor/delegation relations, department fields on facility memberships, or scope/delegator/expiry fields on `user_permission_overrides`.
+## 1. Production boundary
 
-The existing `user_permission_overrides` table is a global per-user override mechanism. It is not a safe representation of departmental authority. Department supervisors must not be routed through the existing global `admin-user-action` workflow, and a job title or application role such as `claims_officer` must never imply supervisor authority.
+The 2026-12-09 read-only production inspection still finds no department catalogue, department memberships, delegation authorities, permission grants, or audit-to-notification trigger. The production migration ledger still ends at `20260921160938`; the department migrations are source-only and have not been released.
 
-## Target authority model
+Consequently, the Department Access feature must remain gated by its complete database capability preflight. A successful repository merge or disposable PostgreSQL replay is not evidence that production has the required schema or RPCs.
 
-Department authority is a separate axis from application roles and facility membership:
+## 2. Implemented source authority model
 
-1. A facility has explicitly configured departments.
-2. A user must have an active facility membership and an active membership in the relevant department.
-3. A department membership may be explicitly designated as a supervisor membership. Supervisor status is scoped to that department and facility.
-4. Delegation authority is explicit and permission-specific. It is not inferred from supervisor status, an application role, possession of a broad management permission, or user-editable profile/JWT metadata.
-5. A delegated permission is valid only while the recipient's facility and department memberships are active, the grant has not been revoked, and its expiry (if any) has not passed.
+The source migration `20261207144304_departmental_permission_delegation_foundation.sql` introduces:
 
-A user may belong to multiple departments. Do not add a single department identifier to `profiles` or infer department membership from email, role, job title, or historical claim ownership.
+- Facility-scoped departments with stable codes and active state.
+- Department memberships tied by composite foreign keys to the matching facility membership and user.
+- Explicit supervisor designation per department membership; application role or job title never implies supervisor status.
+- A permission allowlist that defaults to disabled.
+- Permission-specific delegation authorities issued and revoked by system superusers.
+- Department-scoped permission grants issued by a designated supervisor only while the supervisor has active authority for that exact permission.
+- Composite facility/department/user/authority foreign keys, active-grant uniqueness, bounded expiry and RLS with direct client table access revoked.
+- Private SECURITY DEFINER helpers with an empty search path and explicit EXECUTE ACLs; public RPC wrappers remain SECURITY INVOKER and authenticated-only.
 
-## Required database concepts
+The grant path rejects self-grants, inactive or cross-scope recipients, system administrators as recipients, missing or expired authority, permissions no longer held by the supervisor, disabled delegation permissions, grants that outlive authority, and explicit global recipient denials. Grants are limited to 90 days and to the authority expiry.
 
-The migration should establish equivalent normalized relations (final names may follow existing repository conventions):
+Revocation, authority expiry/revocation, supervisor removal, department deactivation, permission disablement and facility membership suspension invalidate dependent grants/authorities and write audit events in the same transaction. The source SQL tests inspect these lifecycle contracts.
 
-- **Facility departments** — department identity, facility foreign key, stable code/name, active state, timestamps; unique department code per facility.
-- **Department memberships** — department, user, active state, explicit member/supervisor designation, actor and timestamps; no duplicate active membership for the same user/department.
-- **Delegation authorities** — explicit actor, facility, department and permission key; grantor, reason, effective/expiry/revocation metadata. Only a system-authorized administrator may issue or revoke delegation authority.
-- **Department permission grants** — recipient, facility, department, permission key, granting supervisor, reason, created/expiry/revocation metadata. This relation is distinct from `user_permission_overrides`.
-- **Append-only delegation audit events** — actor, subject, scope, permission, action, reason, correlation identifier and timestamp. Do not copy secrets or unrelated profile data into audit metadata.
+## 3. Deliberate effective-permission boundary
 
-All exposed tables require RLS. Direct client INSERT/UPDATE/DELETE should be denied; mutations must use narrowly scoped transactional RPCs. Internal privileged helpers belong in a non-exposed schema, pin an empty search path, verify `auth.uid()`, and have explicit EXECUTE ACLs. Avoid adding public SECURITY DEFINER entry points unless the caller contract requires one and its ACL is tested.
+**Department grants are not currently merged into the global permission resolver.** The source migration deliberately leaves `current_user_has_permission(text)` and `get_my_permissions()` unchanged so a department grant cannot silently become an unscoped facility-wide or application-wide permission.
 
-## Non-negotiable authorization invariants
+The Department Access UI and history RPCs manage and display scoped grants and authorities. They do not prove that every operational page or RPC consumes a department context. Do not represent a scoped grant as an effective operational permission until a separate context-aware resolver and its consumers are implemented and tested.
 
-Every grant/revoke transaction must enforce all of the following in the database, not only in React or an Edge Function:
+Any future resolver work must preserve global explicit-denial precedence, facility and department scope, supervisor authority validity, recipient membership validity, expiry/revocation, and the protected system/admin permission denylist. It must not change role assignments or global overrides.
 
-- Actor is authenticated and has an active facility membership and active membership in the target department.
-- Actor is explicitly designated as a supervisor for that exact department and facility.
-- Actor has an active, permission-specific delegation authority for the permission being granted. A permission catalogue entry is not delegable by default.
-- Actor's delegation authority is limited to the same facility and department; no cross-department or cross-facility grant.
-- Recipient is a different user and has active facility and department memberships in the same scope.
-- Recipient cannot be assigned a system role or an administrative/system privilege through delegation.
-- The permission key exists in the canonical `app_permissions.key` catalogue and is explicitly marked/authorized as delegable by the authority model.
-- Grant expiry is bounded by the authority expiry and any configured maximum duration.
-- Revocation requires authority in the same scope and records an immutable event; expired or revoked grants never contribute to effective permissions.
-- A supervisor cannot create, renew, or modify their own permission grant or delegation authority.
-- The last active facility owner/system administrator protections remain separate and unchanged.
-- Explicit global denials continue to win over delegated grants; delegated grants must not silently erase or rewrite global overrides.
-- Role changes and global overrides remain system-administrator operations and are not part of department delegation.
+## 4. Audit and notification delivery
 
-Use row locks or equivalent concurrency control when checking authority, memberships and active grants so a concurrent revocation/deactivation cannot race a grant into existence.
+Department mutation helpers write structured audit events to `public.audit_logs`. The audit-to-notification trigger is intended to create idempotent, summary-only notifications and to keep direct client execution of the trigger function revoked.
 
-## Effective permission resolution
+**Source correction completed in PR #283:** the forward-only migration `20261209143934_department_notification_recipient_scoping.sql` now resolves the department's authoritative facility and includes it in the audit payload. Department events bypass the generic facility-wide fan-out and notify only the affected subject, actor, active supervisors of the exact department with active facility membership, and system administrators. Auth-recipient validation, recipient-only RLS, source-audit idempotency and summary-only notification content are preserved.
 
-The authoritative server-side permission resolver must combine:
+The PR also adds a multi-facility behavioral SQL test proving that a subject, actor and supervisor of the exact department receive the event, while an ordinary member, another department's supervisor and another facility's supervisor do not. The full migration chain and SQL contract/behavior tests passed on disposable PostgreSQL; CI, Quality Gate and Dependency Security Audit passed before merge.
 
-1. system role permissions and existing system-administrator rules;
-2. existing global user overrides, preserving their current precedence;
-3. active department grants whose facility membership, department membership, grantor authority and expiry are all still valid.
+**Production remains unreleased:** this source correction does not create the production tables, notification metadata columns or trigger in the live database. Department Access remains gated by the complete production capability preflight.
 
-A global explicit denial must take precedence over a department grant. A department grant must never elevate a user to superuser/admin or grant a permission outside the explicit delegation allowlist. Update `get_my_permissions()` and `current_user_has_permission(text)` together, with tests proving they agree. Until that complete contract is deployed and verified, the existing resolver remains authoritative and department-granted permissions must not be surfaced in the UI.
+## 5. Verification evidence and remaining test depth
 
-## Transactional RPC contract
+The repository currently has SQL contracts for:
+- Department table RLS and revoked direct client table privileges.
+- Composite scope constraints and active grant/authority uniqueness.
+- Authenticated-only public wrappers and private helper execution boundaries.
+- Self-grant rejection and unauthenticated mutation rejection.
+- Explicit delegation authority, permission possession, expiry and global-denial checks.
+- Revocation and invalidation on supervisor removal, membership suspension, department deactivation, facility suspension and permission disablement.
+- Audit-trigger installation, generic notification recipient isolation/idempotency/safe-payload requirements, and department-specific multi-facility recipient behavior.
+- Authority-history access limited to the system superuser or the supervisor who owns the authority record.
 
-The migration should expose narrowly scoped operations for:
+The notification behavior test creates two facilities and three departments, then inspects actual notification rows for the subject, actor, exact-department supervisor and unrelated users. Other department lifecycle and authorization contracts still include source-definition assertions; broader actor-by-actor grant/revoke race and rollback testing remains a release prerequisite.
 
-- creating/updating a facility department (system-administrator-only);
-- adding/deactivating department members and explicitly assigning/removing supervisor designation (system-administrator-only);
-- issuing/revoking a permission-specific delegation authority (system-administrator-only);
-- granting/revoking a department permission (authorized supervisor only);
-- listing effective grants within the actor's permitted department/facility scope.
+## 6. Required rollout sequence
 
-Grant/revoke operations must atomically validate authority, write the grant state, append audit events, and create notifications for the affected recipient and relevant actor/department administrators. A failed audit or notification insert must roll back the mutation. Notifications must not reveal permission details to unrelated users.
+1. Keep the source migrations additive and forward-only; do not rewrite historical migrations or production ledger rows.
+2. Notification routing and multi-facility recipient isolation are implemented and merged in PR #283; keep this source-only until the production capability preflight passes.
+3. Complete context-aware effective-permission design separately; keep department grants out of global permission resolution until then.
+4. Replay the full source migration chain and SQL tests on disposable PostgreSQL; inspect ownership, SECURITY DEFINER modes, empty search paths, schema USAGE, role-effective EXECUTE, RLS and indexes.
+5. Reconcile all 74 production migration-ledger rows against exact source provenance. Candidate-only and ambiguous matches must remain explicitly unresolved.
+6. Rehearse the reviewed migration bundle against a restored production copy. Do not create a paid Supabase branch.
+7. Confirm the production project identity and obtain explicit owner approval for the exact release bundle and change window.
+8. Only then apply approved production migrations and verify the post-release catalog and behavior. Never use `supabase db push --linked` as a shortcut.
 
-## Required SQL contract tests
+## 7. Safety invariants
 
-Tests must cover:
-
-- unauthenticated caller and ordinary member denied;
-- claims officer without supervisor designation denied;
-- supervisor without explicit permission-specific delegation authority denied;
-- actor cannot grant to self;
-- recipient outside department or facility denied;
-- cross-department and cross-facility attempts denied;
-- inactive/suspended facility or department membership denied;
-- unknown and non-delegable permission keys denied;
-- admin/superuser/system-management permissions denied even if mistakenly listed as delegable;
-- grant expiry cannot exceed delegation-authority expiry or maximum duration;
-- revoked/expired authority prevents new grants and invalidates existing grants according to policy;
-- global explicit denial wins over a department grant;
-- supervisor cannot alter roles or global overrides;
-- concurrent membership deactivation/revocation and grant cannot produce an unauthorized active grant;
-- audit and notification rows are created atomically and contain no sensitive payload;
-- direct table writes are denied and RLS prevents cross-scope reads;
-- resolver and `current_user_has_permission` return consistent answers.
-
-## Rollout and release gates
-
-1. Generate the migration filename with the project's installed Supabase CLI (currently reported as 2.111.0); do not invent a timestamp or hand-create the migration file.
-2. Implement schema, private helpers, RPCs, resolver integration and SQL contract tests in that generated migration/test pair.
-3. Replay the complete migration sequence and tests against a disposable PostgreSQL database.
-4. Review function ownership, SECURITY DEFINER status, search paths, schema USAGE and role-effective EXECUTE grants.
-5. Run the repository permission/RLS diagnostics and full quality workflows.
-6. Keep all department-delegation UI disabled until the database capability preflight confirms the entire contract.
-7. Production deployment requires separate migration-history reconciliation, restored-copy rehearsal and explicit owner approval. Never run `supabase db push --linked` as part of this work.
-
-## Current implementation boundary
-
-This document is a source design contract only. It does not change production tables, grants, Auth settings, users, permissions, notifications, or migration history. The paused backup workstream remains out of scope.
+- No inferred department membership from role, job title, email, profile metadata or historical claim ownership.
+- No self-grant, cross-department grant, cross-facility grant or system/admin privilege delegation.
+- No global permission override mutation by department supervisors.
+- No direct client writes to delegation tables.
+- No facility-wide broadcast for department-only events.
+- No production DDL/DML, grants, RLS, Auth, Storage, Edge Function, migration-ledger or feature-flag changes without explicit approval.
+- Backup development remains paused; PR #128 is outside this workstream.
