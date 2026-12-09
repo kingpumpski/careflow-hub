@@ -44,7 +44,7 @@ BEGIN
   v_department_branch := substring(
     v_notify_definition
     FROM position('IF NEW.table_name = ANY' IN v_notify_definition)
-    FOR position('END IF;' IN substring(v_notify_definition FROM position('IF NEW.table_name = ANY' IN v_notify_definition))) + 7
+    FOR position('v_facility_text :=' IN substring(v_notify_definition FROM position('IF NEW.table_name = ANY' IN v_notify_definition))) - 1
   );
 
   IF v_department_branch IS NULL
