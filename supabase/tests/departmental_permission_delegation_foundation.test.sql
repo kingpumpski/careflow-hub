@@ -22,6 +22,7 @@ DECLARE
     'security_internal.get_facility_departments(uuid)'::regprocedure,
     'security_internal.get_department_delegable_permissions()'::regprocedure,
     'security_internal.get_department_permission_delegation_authorities(uuid)'::regprocedure,
+    'security_internal.get_department_permission_delegation_authority_history(uuid)'::regprocedure,
     'security_internal.create_facility_department(uuid,text,text,text)'::regprocedure,
     'security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
     'security_internal.set_department_delegable_permission(text,boolean,text)'::regprocedure,
@@ -39,6 +40,7 @@ DECLARE
     'public.get_facility_departments(uuid)'::regprocedure,
     'public.get_department_delegable_permissions()'::regprocedure,
     'public.get_department_permission_delegation_authorities(uuid)'::regprocedure,
+    'public.get_department_permission_delegation_authority_history(uuid)'::regprocedure,
     'public.create_facility_department(uuid,text,text,text)'::regprocedure,
     'public.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure,
     'public.set_department_delegable_permission(text,boolean,text)'::regprocedure,
@@ -241,13 +243,14 @@ BEGIN
       'get_facility_departments',
       'get_department_delegable_permissions',
       'get_department_permission_delegation_authorities',
+      'get_department_permission_delegation_authority_history',
       'sync_department_membership_on_facility_suspension'
     )
     AND p.prosecdef = true
     AND p.proconfig @> ARRAY['search_path=""']
     AND NOT has_function_privilege('anon', p.oid, 'EXECUTE');
-  IF v_count <> 22 THEN
-    RAISE EXCEPTION 'Expected 22 private department functions with SECURITY DEFINER, empty search_path and no anon execution; found %', v_count;
+  IF v_count <> 23 THEN
+    RAISE EXCEPTION 'Expected 23 private department functions with SECURITY DEFINER, empty search_path and no anon execution; found %', v_count;
   END IF;
 
   FOREACH v_wrapper IN ARRAY v_internal_entrypoints LOOP
