@@ -66,6 +66,8 @@ DECLARE
   v_category text;
   v_action_url text;
   v_role_text text;
+  v_department_text text;
+  v_department_id uuid;
 BEGIN
 
   -- Department events use a dedicated recipient set. Never reuse the generic
