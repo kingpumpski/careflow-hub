@@ -64,11 +64,24 @@ BEGIN
   PERFORM public.set_department_member(v_department_b,v_supervisor_b,true,true,'Department claim-case behavior fixture');
   PERFORM public.set_department_member(v_department_c,v_supervisor_c,true,true,'Department claim-case behavior fixture');
 
-  -- The supervisor receives the global permission; the recipient deliberately
-  -- remains a viewer with no global claims.read permission.
-  INSERT INTO public.user_permission_overrides(user_id,permission_key,allowed)
-  VALUES(v_supervisor_a,'claims.read',true)
-  ON CONFLICT(user_id,permission_key) DO UPDATE SET allowed=true;
+  -- The supervisor receives the global permission through a schema-adaptive
+  -- explicit allow; the recipient remains a viewer with no global claims.read.
+  DECLARE
+    v_override_column text;
+  BEGIN
+    SELECT CASE
+      WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='allowed') THEN 'allowed'
+      WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='granted') THEN 'granted'
+      ELSE NULL
+    END INTO v_override_column;
+    IF v_override_column IS NULL THEN
+      RAISE EXCEPTION 'Unsupported user_permission_overrides schema in behavior test';
+    END IF;
+    EXECUTE format(
+      'INSERT INTO public.user_permission_overrides(user_id,permission_key,%I) VALUES ($1,$2,$3) ON CONFLICT(user_id,permission_key) DO UPDATE SET %I=EXCLUDED.%I',
+      v_override_column,v_override_column,v_override_column
+    ) USING v_supervisor_a,'claims.read',true;
+  END;
 
   PERFORM public.set_department_delegable_permission('claims.read',true,'Enable scoped claim-case read for behavior test');
   v_authority_id := public.set_department_permission_delegation_authority(
@@ -117,10 +130,20 @@ $fixtures$;
 DO $deny$
 DECLARE
   v_subject uuid := current_setting('test.department_case_subject')::uuid;
+  v_override_column text;
 BEGIN
-  INSERT INTO public.user_permission_overrides(user_id,permission_key,allowed)
-  VALUES(v_subject,'claims.read',false)
-  ON CONFLICT(user_id,permission_key) DO UPDATE SET allowed=false;
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='allowed') THEN 'allowed'
+    WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='granted') THEN 'granted'
+    ELSE NULL
+  END INTO v_override_column;
+  IF v_override_column IS NULL THEN
+    RAISE EXCEPTION 'Unsupported user_permission_overrides schema in explicit-denial test';
+  END IF;
+  EXECUTE format(
+    'INSERT INTO public.user_permission_overrides(user_id,permission_key,%I) VALUES ($1,$2,$3) ON CONFLICT(user_id,permission_key) DO UPDATE SET %I=EXCLUDED.%I',
+    v_override_column,v_override_column,v_override_column
+  ) USING v_subject,'claims.read',false;
 END;
 $deny$;
 
