@@ -1,6 +1,6 @@
--- Behavioral test for department-scoped claim-case permissions.
+-- Behavioral test for department-scoped claim-case write permissions.
 -- Exercises global-denial precedence, department isolation, grant expiry and
--- authority revocation against actual RLS-protected rows in disposable PostgreSQL.
+-- authority revocation against actual RPC-protected rows in disposable PostgreSQL.
 BEGIN;
 
 DO $fixtures$
@@ -22,6 +22,7 @@ DECLARE
   v_case_a uuid;
   v_case_b uuid;
   v_case_c uuid;
+  v_override_column text;
 BEGIN
   INSERT INTO auth.users (
     id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -64,29 +65,25 @@ BEGIN
   PERFORM public.set_department_member(v_department_b,v_supervisor_b,true,true,'Department claim-case behavior fixture');
   PERFORM public.set_department_member(v_department_c,v_supervisor_c,true,true,'Department claim-case behavior fixture');
 
-  -- The supervisor receives the global permission through a schema-adaptive
-  -- explicit allow; the recipient remains a viewer with no global claims.read.
-  DECLARE
-    v_override_column text;
-  BEGIN
-    SELECT CASE
-      WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='allowed') THEN 'allowed'
-      WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='granted') THEN 'granted'
-      ELSE NULL
-    END INTO v_override_column;
-    IF v_override_column IS NULL THEN
-      RAISE EXCEPTION 'Unsupported user_permission_overrides schema in behavior test';
-    END IF;
-    EXECUTE format(
-      'INSERT INTO public.user_permission_overrides(user_id,permission_key,%I) VALUES ($1,$2,$3) ON CONFLICT(user_id,permission_key) DO UPDATE SET %I=EXCLUDED.%I',
-      v_override_column,v_override_column,v_override_column
-    ) USING v_supervisor_a,'claims.read',true;
-  END;
+  -- The supervisor receives global claims.write; the recipient remains a
+  -- viewer with global claims.read but no global claims.write.
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='allowed') THEN 'allowed'
+    WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_permission_overrides' AND column_name='granted') THEN 'granted'
+    ELSE NULL
+  END INTO v_override_column;
+  IF v_override_column IS NULL THEN
+    RAISE EXCEPTION 'Unsupported user_permission_overrides schema in behavior test';
+  END IF;
+  EXECUTE format(
+    'INSERT INTO public.user_permission_overrides(user_id,permission_key,%I) VALUES ($1,$2,$3) ON CONFLICT(user_id,permission_key) DO UPDATE SET %I=EXCLUDED.%I',
+    v_override_column,v_override_column,v_override_column
+  ) USING v_supervisor_a,'claims.write',true;
 
-  PERFORM public.set_department_delegable_permission('claims.read',true,'Enable scoped claim-case read for behavior test');
+  PERFORM public.set_department_delegable_permission('claims.write',true,'Enable scoped claim-case write for behavior test');
   v_authority_id := public.set_department_permission_delegation_authority(
-    v_department_a,v_supervisor_a,'claims.read',now()+interval '30 days',
-    'Authorize Claims A supervisor to delegate claim-case read'
+    v_department_a,v_supervisor_a,'claims.write',now()+interval '30 days',
+    'Authorize Claims A supervisor to delegate claim-case write'
   );
 
   INSERT INTO public.insurance_companies(company_name,facility_id)
@@ -104,8 +101,8 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',v_supervisor_a::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',v_supervisor_a,'role','authenticated')::text,true);
   v_grant_id := public.grant_department_permission(
-    v_department_a,v_subject,'claims.read',now()+interval '7 days',
-    'Grant scoped claim-case read to Claims A member'
+    v_department_a,v_subject,'claims.write',now()+interval '7 days',
+    'Grant scoped claim-case write to Claims A member'
   );
 
   IF v_facility_a IS NULL OR v_facility_b IS NULL OR v_department_a IS NULL
@@ -115,14 +112,14 @@ BEGIN
   END IF;
 
   PERFORM set_config('test.department_case_admin',v_admin::text,true);
-  PERFORM set_config('test.department_case_facility_a',v_facility_a::text,true);
-  PERFORM set_config('test.department_case_department_a',v_department_a::text,true);
   PERFORM set_config('test.department_case_subject',v_subject::text,true);
   PERFORM set_config('test.department_case_authority',v_authority_id::text,true);
   PERFORM set_config('test.department_case_grant',v_grant_id::text,true);
   PERFORM set_config('test.department_case_a',v_case_a::text,true);
   PERFORM set_config('test.department_case_b',v_case_b::text,true);
   PERFORM set_config('test.department_case_c',v_case_c::text,true);
+  PERFORM set_config('test.department_case_facility_a',v_facility_a::text,true);
+  PERFORM set_config('test.department_case_department_a',v_department_a::text,true);
 END;
 $fixtures$;
 
@@ -143,7 +140,7 @@ BEGIN
   EXECUTE format(
     'INSERT INTO public.user_permission_overrides(user_id,permission_key,%I) VALUES ($1,$2,$3) ON CONFLICT(user_id,permission_key) DO UPDATE SET %I=EXCLUDED.%I',
     v_override_column,v_override_column,v_override_column
-  ) USING v_subject,'claims.read',false;
+  ) USING v_subject,'claims.write',false;
 END;
 $deny$;
 
@@ -154,33 +151,42 @@ SELECT set_config('request.jwt.claims',
 
 DO $explicit_denial$
 DECLARE
-  v_count integer;
+  v_rejected boolean := false;
 BEGIN
   IF security_internal.has_department_permission(
     (SELECT auth.uid()),
     current_setting('test.department_case_facility_a')::uuid,
     current_setting('test.department_case_department_a')::uuid,
-    'claims.read'
+    'claims.write'
   ) THEN
     RAISE EXCEPTION 'A department grant must not override an explicit global permission denial';
   END IF;
-  SELECT count(*) INTO v_count FROM public.claim_cases;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Explicit global denial leaked % claim cases through RLS',v_count;
-  END IF;
-  SELECT count(*) INTO v_count FROM public.get_my_department_permissions() WHERE permission_key='claims.read';
-  IF v_count <> 0 THEN
+  IF EXISTS (SELECT 1 FROM public.get_my_department_permissions() WHERE permission_key='claims.write') THEN
     RAISE EXCEPTION 'Department permission RPC exposed a grant despite explicit global denial';
+  END IF;
+  BEGIN
+    PERFORM * FROM public.transition_individual_claim_case(
+      current_setting('test.department_case_a')::uuid,'verified','Explicit global denial test'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Global or matching department-scoped claims.write permission is required%' THEN
+      v_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Explicit global denial did not block a department-scoped write';
   END IF;
 END;
 $explicit_denial$;
 
 RESET ROLE;
 
--- Remove the explicit denial and verify only the granted department's rows are visible.
+-- Remove the explicit denial and verify writes are allowed only in the granted department.
 DELETE FROM public.user_permission_overrides
  WHERE user_id=current_setting('test.department_case_subject')::uuid
-   AND permission_key='claims.read';
+   AND permission_key='claims.write';
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub',current_setting('test.department_case_subject'),true);
@@ -190,39 +196,81 @@ SELECT set_config('request.jwt.claims',
 DO $scoped_visibility$
 DECLARE
   v_count integer;
-  v_case_id uuid;
-  v_department_id uuid;
+  v_rejected boolean;
 BEGIN
+  IF security_internal.current_user_has_permission('claims.write') THEN
+    RAISE EXCEPTION 'Department-only recipient unexpectedly has global claims.write';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.get_my_permissions() WHERE permission_key='claims.write') THEN
+    RAISE EXCEPTION 'Department-scoped claims.write must not be added to the global permission list';
+  END IF;
+
+  -- Viewer role grants global claims.read, so read visibility remains facility-wide.
+  -- Department-scoped claims.write must still be restricted to the assigned department.
   SELECT count(*) INTO v_count FROM public.claim_cases;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'A department-only reader must see exactly its own department case; saw %',v_count;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'The facility reader should see two Facility A cases through global claims.read; saw %',v_count;
   END IF;
-  SELECT id,department_id INTO v_case_id,v_department_id FROM public.claim_cases;
-  IF v_case_id <> current_setting('test.department_case_a')::uuid THEN
-    RAISE EXCEPTION 'Department-only reader saw a case outside the delegated department';
+  IF EXISTS (SELECT 1 FROM public.claim_cases WHERE id=current_setting('test.department_case_c')::uuid) THEN
+    RAISE EXCEPTION 'The user saw a claim case from a facility where they have no membership';
   END IF;
-
   SELECT count(*) INTO v_count FROM public.claim_case_events;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'A department-only reader must see only the matching case event; saw %',v_count;
+  IF v_count <> 2 THEN
+    RAISE EXCEPTION 'The facility reader should see two Facility A case events; saw %',v_count;
   END IF;
 
-  IF EXISTS (SELECT 1 FROM public.get_my_permissions() WHERE permission_key='claims.read') THEN
-    RAISE EXCEPTION 'Department-scoped grants must not be added to the global permission list';
-  END IF;
   SELECT count(*) INTO v_count
     FROM public.get_my_department_permissions()
-   WHERE permission_key='claims.read'
-     AND department_id=v_department_id;
+   WHERE permission_key='claims.write'
+     AND department_id=current_setting('test.department_case_department_a')::uuid;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'The scoped permission RPC must expose only the valid matching department grant';
+  END IF;
+
+  -- The scoped grant authorizes a transition in Claims A.
+  PERFORM * FROM public.transition_individual_claim_case(
+    current_setting('test.department_case_a')::uuid,'verified','Department A delegated write'
+  );
+
+  -- The same user must not write to another department in the same facility.
+  v_rejected := false;
+  BEGIN
+    PERFORM * FROM public.transition_individual_claim_case(
+      current_setting('test.department_case_b')::uuid,'verified','Cross-department write must fail'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Global or matching department-scoped claims.write permission is required%' THEN
+      v_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Department A grant authorized a write to Department B';
+  END IF;
+
+  -- A different facility is rejected by the facility boundary before department checks.
+  v_rejected := false;
+  BEGIN
+    PERFORM * FROM public.transition_individual_claim_case(
+      current_setting('test.department_case_c')::uuid,'verified','Cross-facility write must fail'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%You do not have access to this claim case%' THEN
+      v_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Department A grant authorized a write in another facility';
   END IF;
 END;
 $scoped_visibility$;
 
 RESET ROLE;
 
--- Grant expiry must immediately remove both the scoped permission snapshot and RLS visibility.
+-- Grant expiry must immediately remove scoped permission results and write access.
 UPDATE public.department_permission_grants
    SET expires_at=now()-interval '1 second'
  WHERE id=current_setting('test.department_case_grant')::uuid;
@@ -234,15 +282,24 @@ SELECT set_config('request.jwt.claims',
 
 DO $expiry$
 DECLARE
-  v_count integer;
+  v_rejected boolean := false;
 BEGIN
-  SELECT count(*) INTO v_count FROM public.claim_cases;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Expired department grant still exposes % claim cases',v_count;
-  END IF;
-  SELECT count(*) INTO v_count FROM public.get_my_department_permissions() WHERE permission_key='claims.read';
-  IF v_count <> 0 THEN
+  IF EXISTS (SELECT 1 FROM public.get_my_department_permissions() WHERE permission_key='claims.write') THEN
     RAISE EXCEPTION 'Expired department grant remains in scoped permission results';
+  END IF;
+  BEGIN
+    PERFORM * FROM public.transition_individual_claim_case(
+      current_setting('test.department_case_a')::uuid,'submitted','Expired grant write must fail'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Global or matching department-scoped claims.write permission is required%' THEN
+      v_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Expired department grant still authorizes a claim-case transition';
   END IF;
 END;
 $expiry$;
@@ -269,15 +326,24 @@ SELECT set_config('request.jwt.claims',
 
 DO $revoked_authority$
 DECLARE
-  v_count integer;
+  v_rejected boolean := false;
 BEGIN
-  SELECT count(*) INTO v_count FROM public.claim_cases;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Revoked supervisor authority still exposes % claim cases',v_count;
+  IF EXISTS (SELECT 1 FROM public.get_my_department_permissions() WHERE permission_key='claims.write') THEN
+    RAISE EXCEPTION 'Grant remained in scoped permission results after supervisor authority revocation';
   END IF;
-  SELECT count(*) INTO v_count FROM public.get_my_department_permissions() WHERE permission_key='claims.read';
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'Grant remained effective after its supervisor authority was revoked';
+  BEGIN
+    PERFORM * FROM public.transition_individual_claim_case(
+      current_setting('test.department_case_a')::uuid,'submitted','Revoked authority write must fail'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%Global or matching department-scoped claims.write permission is required%' THEN
+      v_rejected := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT v_rejected THEN
+    RAISE EXCEPTION 'Revoked supervisor authority still authorizes a claim-case transition';
   END IF;
 END;
 $revoked_authority$;
