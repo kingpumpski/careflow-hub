@@ -272,7 +272,7 @@ RESET ROLE;
 
 -- Grant expiry must immediately remove scoped permission results and write access.
 UPDATE public.department_permission_grants
-   SET expires_at=now()-interval '1 second'
+   SET created_at=now()-interval '2 days', expires_at=now()-interval '1 day'
  WHERE id=current_setting('test.department_case_grant')::uuid;
 
 SET LOCAL ROLE authenticated;
@@ -309,7 +309,7 @@ RESET ROLE;
 -- Restore the grant window, then revoke its authority. Dependent grants must
 -- become unusable immediately, even if a grant row were otherwise unexpired.
 UPDATE public.department_permission_grants
-   SET expires_at=now()+interval '7 days'
+   SET created_at=now()-interval '2 days', expires_at=now()+interval '7 days'
  WHERE id=current_setting('test.department_case_grant')::uuid;
 SELECT set_config('request.jwt.claim.sub',current_setting('test.department_case_admin'),true);
 SELECT set_config('request.jwt.claims',
