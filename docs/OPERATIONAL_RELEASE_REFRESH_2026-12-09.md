@@ -11,7 +11,7 @@ This report records the current production boundary. It does not authorize produ
 
 - PR #281 merged: department supervisors can view only their own delegation-authority history; issuance/revocation controls remain system-superuser-only.
 - Post-merge CI, CareFlow Quality Gate, dependency audit, disposable PostgreSQL migration replay and GitHub Pages deployment all passed.
-- PR #283 merged the department notification recipient-scoping correction and multi-facility behavior test; post-merge workflows are being verified.
+- PR #283 merged the department notification recipient-scoping correction and multi-facility behavior test; post-merge CI, Quality Gate, Dependency Security Audit, disposable PostgreSQL migration replay and GitHub Pages build/deployment all passed.
 - This documentation refresh is rebased onto the latest main baseline because the earlier PR #282 branch diverged.
 - PR #128 remains open and untouched. Backup development remains paused.
 
