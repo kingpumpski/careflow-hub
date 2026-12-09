@@ -102,6 +102,8 @@ BEGIN
   END IF;
 
   PERFORM set_config('test.department_case_admin',v_admin::text,true);
+  PERFORM set_config('test.department_case_facility_a',v_facility_a::text,true);
+  PERFORM set_config('test.department_case_department_a',v_department_a::text,true);
   PERFORM set_config('test.department_case_subject',v_subject::text,true);
   PERFORM set_config('test.department_case_authority',v_authority_id::text,true);
   PERFORM set_config('test.department_case_grant',v_grant_id::text,true);
@@ -133,8 +135,8 @@ DECLARE
 BEGIN
   IF security_internal.has_department_permission(
     (SELECT auth.uid()),
-    (SELECT facility_id FROM public.claim_cases WHERE id=current_setting('test.department_case_a')::uuid),
-    (SELECT department_id FROM public.claim_cases WHERE id=current_setting('test.department_case_a')::uuid),
+    current_setting('test.department_case_facility_a')::uuid,
+    current_setting('test.department_case_department_a')::uuid,
     'claims.read'
   ) THEN
     RAISE EXCEPTION 'A department grant must not override an explicit global permission denial';
@@ -229,8 +231,8 @@ RESET ROLE;
 UPDATE public.department_permission_grants
    SET expires_at=now()+interval '7 days'
  WHERE id=current_setting('test.department_case_grant')::uuid;
-PERFORM set_config('request.jwt.claim.sub',current_setting('test.department_case_admin'),true);
-PERFORM set_config('request.jwt.claims',
+SELECT set_config('request.jwt.claim.sub',current_setting('test.department_case_admin'),true);
+SELECT set_config('request.jwt.claims',
   jsonb_build_object('sub',current_setting('test.department_case_admin'),'role','authenticated')::text,true);
 SELECT public.revoke_department_permission_delegation_authority(
   current_setting('test.department_case_authority')::uuid,
