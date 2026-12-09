@@ -101,10 +101,6 @@ DECLARE
 BEGIN
   -- Intended recipients: affected subject, actor, and active supervisor of
   -- the exact department. Each receives one notification for this audit row.
-  FOREACH v_count IN ARRAY ARRAY[1,2,3] LOOP
-    NULL;
-  END LOOP;
-
   SELECT count(*) INTO v_count
     FROM public.notifications
    WHERE source_audit_log_id=v_audit_id
