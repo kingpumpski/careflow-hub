@@ -19,7 +19,7 @@ BEGIN
     raw_app_meta_data,raw_user_meta_data,created_at,updated_at
   ) VALUES
     (v_admin,'authenticated','authenticated','dept-rollback-admin@example.invalid','test-hash',now(),'{}','{}',now(),now()),
-    (v_subject,'authenticated','authenticated','dept-rollback-subject@example.invalid','test-hash',now(),'{}','{}',now(),'{}',now())
+    (v_subject,'authenticated','authenticated','dept-rollback-subject@example.invalid','test-hash',now(),'{}','{}',now(),now())
   ON CONFLICT (id) DO NOTHING;
 
   UPDATE public.user_roles SET role='superuser'::public.app_role WHERE user_id=v_admin;
@@ -83,7 +83,9 @@ BEGIN
   SELECT count(*) INTO v_notification_count
     FROM public.notifications
    WHERE title='Department access activity'
-     AND metadata->>'audit_action' IN ('add_member','update_member','set_member');
+     AND entity_type='department_memberships'
+     AND facility_id=v_facility
+     AND user_id IN (v_admin,v_subject);
 
   IF v_membership_count <> 0 OR v_audit_count <> 0 OR v_notification_count <> 0 THEN
     RAISE EXCEPTION
