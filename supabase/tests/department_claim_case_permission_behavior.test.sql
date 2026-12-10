@@ -222,7 +222,7 @@ BEGIN
   END IF;
   IF security_internal.current_user_has_permission_in_department(
     current_setting('test.department_case_facility_a')::uuid,
-    (SELECT d.id FROM public.facility_departments d WHERE d.facility_id=current_setting('test.department_case_facility_a')::uuid AND d.code='accounts-b'),
+    current_setting('test.department_case_department_b')::uuid,
     'claims.write'
   ) THEN
     RAISE EXCEPTION 'Claims A grant leaked into another department in the same facility';
@@ -283,7 +283,7 @@ BEGIN
   BEGIN
     PERFORM * FROM public.create_individual_claim_case(
       current_setting('test.department_case_facility_a')::uuid,
-      (SELECT id FROM public.facility_departments WHERE facility_id=current_setting('test.department_case_facility_a')::uuid AND code='accounts-b'),
+      current_setting('test.department_case_department_b')::uuid,
       (SELECT id FROM public.insurance_companies WHERE facility_id=current_setting('test.department_case_facility_a')::uuid AND company_name='Department Case Insurer A'),
       'Department B New Patient', DATE '2026-12-05', 60
     );
