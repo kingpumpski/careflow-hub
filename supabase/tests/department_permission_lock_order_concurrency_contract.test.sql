@@ -122,6 +122,18 @@ BEGIN
     RAISE EXCEPTION 'Facility suspension helper must acquire lifecycle mutex first and remain private to the superuser-only public wrapper';
   END IF;
 
+
+  SELECT p.prosecdef, p.proconfig
+    INTO v_secdef, v_cfg
+  FROM pg_catalog.pg_proc p
+  WHERE p.oid='security_internal.deactivate_facility_member_unlocked(uuid,text)'::regprocedure;
+  IF v_secdef IS DISTINCT FROM true
+     OR NOT coalesce(v_cfg @> ARRAY['search_path=""'], false)
+     OR has_function_privilege('anon','security_internal.deactivate_facility_member_unlocked(uuid,text)','EXECUTE')
+     OR has_function_privilege('authenticated','security_internal.deactivate_facility_member_unlocked(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Original facility suspension implementation must remain pinned and non-client-executable';
+  END IF;
+
   SELECT count(*) INTO v_trigger_count
   FROM pg_catalog.pg_trigger t
   WHERE t.tgrelid='public.facility_memberships'::regclass
