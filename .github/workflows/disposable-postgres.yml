@@ -61,6 +61,9 @@ jobs:
       - name: Run database SQL contract tests
         run: bash scripts/run-sql-contract-tests.sh
 
+      - name: Run department-permission multi-session concurrency test
+        run: bash scripts/test-department-permission-concurrency.sh
+
       - name: Stop disposable local Supabase
         if: always()
         run: supabase stop --no-backup
