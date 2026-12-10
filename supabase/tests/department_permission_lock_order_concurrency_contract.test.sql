@@ -15,8 +15,7 @@ DECLARE
     'revoke_department_permission_delegation_authority(uuid,text)',
     'grant_department_permission(uuid,uuid,text,timestamptz,text)',
     'revoke_department_permission_grant(uuid,text)',
-    'set_facility_department_active(uuid,boolean,text)',
-    'deactivate_facility_member(uuid,text)'
+    'set_facility_department_active(uuid,boolean,text)'
   ];
   v_unlocked_names text[] := ARRAY[
     'set_department_member_unlocked',
@@ -25,8 +24,7 @@ DECLARE
     'revoke_department_permission_delegation_authority_unlocked',
     'grant_department_permission_unlocked',
     'revoke_department_permission_grant_unlocked',
-    'set_facility_department_active_unlocked',
-    'deactivate_facility_member_unlocked'
+    'set_facility_department_active_unlocked'
   ];
   i integer;
   v_trigger_count integer;
@@ -92,7 +90,6 @@ BEGIN
           WHEN 'revoke_department_permission_delegation_authority_unlocked' THEN '(uuid,text)'
           WHEN 'grant_department_permission_unlocked' THEN '(uuid,uuid,text,timestamptz,text)'
           WHEN 'revoke_department_permission_grant_unlocked' THEN '(uuid,text)'
-          WHEN 'deactivate_facility_member_unlocked' THEN '(uuid,text)'
           ELSE '(uuid,boolean,text)' END),'EXECUTE')
        OR has_function_privilege('authenticated',to_regprocedure('security_internal.' || v_name || CASE v_name
           WHEN 'set_department_member_unlocked' THEN '(uuid,uuid,boolean,boolean,text)'
