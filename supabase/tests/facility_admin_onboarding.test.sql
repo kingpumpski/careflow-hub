@@ -7,7 +7,8 @@ DECLARE
   v_suspend_signature text := 'public.deactivate_facility_member(uuid,text)';
   v_create_helper text := 'security_internal.create_facility_with_owner(text,text,text,text,text,text)';
   v_add_helper text := 'security_internal.add_facility_member_by_email(uuid,text,text)';
-  v_suspend_helper text := 'security_internal.deactivate_facility_member(uuid,text)';
+  v_suspend_helper text := 'security_internal.deactivate_facility_member_unlocked(uuid,text)';
+  v_suspend_lock_wrapper text := 'security_internal.deactivate_facility_member(uuid,text)';
 BEGIN
   IF has_table_privilege('authenticated', 'public.facilities', 'INSERT')
      OR has_table_privilege('authenticated', 'public.facilities', 'UPDATE')
@@ -67,6 +68,23 @@ BEGIN
      OR position('security_internal.add_facility_member_by_email' in pg_get_functiondef(v_add_signature::regprocedure)) = 0
      OR position('security_internal.deactivate_facility_member' in pg_get_functiondef(v_suspend_signature::regprocedure)) = 0 THEN
     RAISE EXCEPTION 'Public facility wrappers must delegate to the guarded private mutation helpers';
+  END IF;
+
+
+  IF has_function_privilege('anon', v_suspend_lock_wrapper, 'EXECUTE')
+     OR has_function_privilege('authenticated', v_suspend_lock_wrapper, 'EXECUTE') THEN
+    RAISE EXCEPTION 'The locked private facility suspension entry point must remain non-client-executable';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid = v_suspend_lock_wrapper::regprocedure
+      AND p.prosecdef
+      AND coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+      AND position('lock_department_permission_lifecycle' in pg_get_functiondef(p.oid)) > 0
+      AND position('deactivate_facility_member_unlocked' in pg_get_functiondef(p.oid)) >
+          position('lock_department_permission_lifecycle' in pg_get_functiondef(p.oid))
+  ) THEN
+    RAISE EXCEPTION 'Facility suspension wrapper must acquire the department lifecycle mutex before the preserved row-locking helper';
   END IF;
 
   IF position('current_user_has_any_role' in pg_get_functiondef(v_create_helper::regprocedure)) = 0
