@@ -15,7 +15,8 @@ DECLARE
     'revoke_department_permission_delegation_authority(uuid,text)',
     'grant_department_permission(uuid,uuid,text,timestamptz,text)',
     'revoke_department_permission_grant(uuid,text)',
-    'set_facility_department_active(uuid,boolean,text)'
+    'set_facility_department_active(uuid,boolean,text)',
+    'deactivate_facility_member(uuid,text)'
   ];
   v_unlocked_names text[] := ARRAY[
     'set_department_member_unlocked',
@@ -24,7 +25,8 @@ DECLARE
     'revoke_department_permission_delegation_authority_unlocked',
     'grant_department_permission_unlocked',
     'revoke_department_permission_grant_unlocked',
-    'set_facility_department_active_unlocked'
+    'set_facility_department_active_unlocked',
+    'deactivate_facility_member_unlocked'
   ];
   i integer;
   v_trigger_count integer;
@@ -90,6 +92,7 @@ BEGIN
           WHEN 'revoke_department_permission_delegation_authority_unlocked' THEN '(uuid,text)'
           WHEN 'grant_department_permission_unlocked' THEN '(uuid,uuid,text,timestamptz,text)'
           WHEN 'revoke_department_permission_grant_unlocked' THEN '(uuid,text)'
+          WHEN 'deactivate_facility_member_unlocked' THEN '(uuid,text)'
           ELSE '(uuid,boolean,text)' END),'EXECUTE')
        OR has_function_privilege('authenticated',to_regprocedure('security_internal.' || v_name || CASE v_name
           WHEN 'set_department_member_unlocked' THEN '(uuid,uuid,boolean,boolean,text)'
@@ -102,6 +105,25 @@ BEGIN
       RAISE EXCEPTION 'Renamed implementation % must remain private, SECURITY DEFINER and pinned', v_name;
     END IF;
   END LOOP;
+
+
+  -- The facility-admin suspension helper is not an authenticated internal
+  -- entry point; its public superuser-only wrapper is SECURITY DEFINER. It must
+  -- still acquire the lifecycle mutex before the preserved row-locking body.
+  v_wrapper := 'security_internal.deactivate_facility_member(uuid,text)'::regprocedure;
+  SELECT p.prosecdef, p.proconfig, pg_get_functiondef(p.oid)
+    INTO v_secdef, v_cfg, v_def
+  FROM pg_catalog.pg_proc p WHERE p.oid=v_wrapper;
+  IF v_secdef IS DISTINCT FROM true
+     OR NOT coalesce(v_cfg @> ARRAY['search_path=""'], false)
+     OR position('lock_department_permission_lifecycle' IN v_def)=0
+     OR position('deactivate_facility_member_unlocked' IN v_def)=0
+     OR position('lock_department_permission_lifecycle' IN v_def)
+        > position('deactivate_facility_member_unlocked' IN v_def)
+     OR has_function_privilege('anon',v_wrapper,'EXECUTE')
+     OR has_function_privilege('authenticated',v_wrapper,'EXECUTE') THEN
+    RAISE EXCEPTION 'Facility suspension helper must acquire lifecycle mutex first and remain private to the superuser-only public wrapper';
+  END IF;
 
   SELECT count(*) INTO v_trigger_count
   FROM pg_catalog.pg_trigger t
