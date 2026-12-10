@@ -123,6 +123,7 @@ BEGIN
   PERFORM set_config('test.department_case_department_a',v_department_a::text,true);
   PERFORM set_config('test.department_case_department_b',v_department_b::text,true);
   PERFORM set_config('test.department_case_department_c',v_department_c::text,true);
+  PERFORM set_config('test.department_case_insurer_a',v_insurer_a::text,true);
 END;
 $fixtures$;
 
@@ -272,7 +273,7 @@ BEGIN
     FROM public.create_individual_claim_case(
       current_setting('test.department_case_facility_a')::uuid,
       current_setting('test.department_case_department_a')::uuid,
-      (SELECT id FROM public.insurance_companies WHERE facility_id=current_setting('test.department_case_facility_a')::uuid AND company_name='Department Case Insurer A'),
+      current_setting('test.department_case_insurer_a')::uuid,
       'Department A New Patient', DATE '2026-12-04', 50
     );
   IF v_created_case IS NULL THEN
