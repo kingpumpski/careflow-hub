@@ -119,7 +119,10 @@ BEGIN
   PERFORM set_config('test.department_case_b',v_case_b::text,true);
   PERFORM set_config('test.department_case_c',v_case_c::text,true);
   PERFORM set_config('test.department_case_facility_a',v_facility_a::text,true);
+  PERFORM set_config('test.department_case_facility_b',v_facility_b::text,true);
   PERFORM set_config('test.department_case_department_a',v_department_a::text,true);
+  PERFORM set_config('test.department_case_department_b',v_department_b::text,true);
+  PERFORM set_config('test.department_case_department_c',v_department_c::text,true);
 END;
 $fixtures$;
 
@@ -223,7 +226,7 @@ BEGIN
     RAISE EXCEPTION 'Claims A grant leaked into another department in the same facility';
   END IF;
   IF security_internal.current_user_has_permission_in_department(
-    (SELECT d.facility_id FROM public.facility_departments d WHERE d.id=current_setting('test.department_case_c')::uuid),
+    current_setting('test.department_case_facility_b')::uuid,
     current_setting('test.department_case_department_a')::uuid,
     'claims.write'
   ) THEN
