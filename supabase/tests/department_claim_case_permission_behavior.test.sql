@@ -153,6 +153,13 @@ DO $explicit_denial$
 DECLARE
   v_rejected boolean := false;
 BEGIN
+  IF security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    current_setting('test.department_case_department_a')::uuid,
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Context resolver allowed a department grant despite an explicit global denial';
+  END IF;
   IF security_internal.has_department_permission(
     (SELECT auth.uid()),
     current_setting('test.department_case_facility_a')::uuid,
@@ -200,6 +207,43 @@ DECLARE
 BEGIN
   IF security_internal.current_user_has_permission('claims.write') THEN
     RAISE EXCEPTION 'Department-only recipient unexpectedly has global claims.write';
+  END IF;
+  IF NOT security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    current_setting('test.department_case_department_a')::uuid,
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Context resolver did not honor a valid Claims A department grant';
+  END IF;
+  IF security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    (SELECT d.id FROM public.facility_departments d WHERE d.facility_id=current_setting('test.department_case_facility_a')::uuid AND d.code='accounts-b'),
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Claims A grant leaked into another department in the same facility';
+  END IF;
+  IF security_internal.current_user_has_permission_in_department(
+    (SELECT d.facility_id FROM public.facility_departments d WHERE d.id=current_setting('test.department_case_c')::uuid),
+    current_setting('test.department_case_department_a')::uuid,
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Claims A grant leaked across facility scope';
+  END IF;
+  -- The viewer role has global claims.read. That permission remains facility-wide
+  -- even when the user is not a member of the supplied department.
+  IF NOT security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    (SELECT d.id FROM public.facility_departments d WHERE d.facility_id=current_setting('test.department_case_facility_a')::uuid AND d.code='accounts-b'),
+    'claims.read'
+  ) THEN
+    RAISE EXCEPTION 'Global claims.read did not retain its facility-wide scope';
+  END IF;
+  IF NOT security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    NULL,
+    'claims.read'
+  ) THEN
+    RAISE EXCEPTION 'Global permission must remain usable without a department context';
   END IF;
   IF EXISTS (SELECT 1 FROM public.get_my_permissions() WHERE permission_key='claims.write') THEN
     RAISE EXCEPTION 'Department-scoped claims.write must not be added to the global permission list';
@@ -287,6 +331,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.get_my_department_permissions() WHERE permission_key='claims.write') THEN
     RAISE EXCEPTION 'Expired department grant remains in scoped permission results';
   END IF;
+  IF security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    current_setting('test.department_case_department_a')::uuid,
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Context resolver continued authorizing an expired department grant';
+  END IF;
   BEGIN
     PERFORM * FROM public.transition_individual_claim_case(
       current_setting('test.department_case_a')::uuid,'submitted','Expired grant write must fail'
@@ -330,6 +381,13 @@ DECLARE
 BEGIN
   IF EXISTS (SELECT 1 FROM public.get_my_department_permissions() WHERE permission_key='claims.write') THEN
     RAISE EXCEPTION 'Grant remained in scoped permission results after supervisor authority revocation';
+  END IF;
+  IF security_internal.current_user_has_permission_in_department(
+    current_setting('test.department_case_facility_a')::uuid,
+    current_setting('test.department_case_department_a')::uuid,
+    'claims.write'
+  ) THEN
+    RAISE EXCEPTION 'Context resolver continued authorizing a grant after authority revocation';
   END IF;
   BEGIN
     PERFORM * FROM public.transition_individual_claim_case(
