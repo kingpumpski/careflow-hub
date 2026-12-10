@@ -29,13 +29,24 @@ The grant path rejects self-grants, inactive or cross-scope recipients, system a
 
 Revocation, authority expiry/revocation, supervisor removal, department deactivation, permission disablement and facility membership suspension invalidate dependent grants/authorities and write audit events in the same transaction. The source SQL tests inspect these lifecycle contracts.
 
-## 3. Deliberate effective-permission boundary
+## 3. Context-aware effective-permission boundary
 
-**Department grants are not currently merged into the global permission resolver.** The source migration deliberately leaves `current_user_has_permission(text)` and `get_my_permissions()` unchanged so a department grant cannot silently become an unscoped facility-wide or application-wide permission.
+**Source implementation completed in the forward-only migration `20261210091326_department_context_permission_resolversupabase.sql`.** It adds the private `security_internal.current_user_has_permission_in_department(facility_id, department_id, permission_key)` resolver without changing `current_user_has_permission(text)` or `get_my_permissions()`.
 
-The Department Access UI and history RPCs manage and display scoped grants and authorities. They do not prove that every operational page or RPC consumes a department context. Do not represent a scoped grant as an effective operational permission until a separate context-aware resolver and its consumers are implemented and tested.
+The context-aware resolver:
+- Derives the acting user exclusively from `auth.uid()`; callers cannot supply another user ID.
+- Requires an active facility and the existing facility-access predicate.
+- Requires a supplied department to belong to the supplied facility.
+- Preserves the existing global permission result at facility scope, including the established system administrator behavior.
+- Falls back to a department grant only when the global permission does not authorize the action and the exact department grant passes the existing membership, supervisor-authority, permission possession, active-state, expiry, revocation and explicit-denial checks.
+- Keeps a null department context global-only; it never searches across departments.
+- Is SECURITY DEFINER with an empty search path, and EXECUTE is limited to authenticated callers required by RLS and the internal claim-case RPCs.
 
-Any future resolver work must preserve global explicit-denial precedence, facility and department scope, supervisor authority validity, recipient membership validity, expiry/revocation, and the protected system/admin permission denylist. It must not change role assignments or global overrides.
+The claim-case read policies and create/transition RPCs now use this single resolver. The global resolver and `get_my_permissions()` remain department-agnostic, so scoped grants do not become facility-wide or application-wide permissions.
+
+This is **not** a blanket rollout of department grants across every operational module. Other modules must be migrated individually with an authoritative department ownership field, an explicit facility/department context, matching RLS/RPC consumers and behavioral tests. Unassigned historical claim cases remain unassigned; no ownership is inferred or backfilled.
+
+The disposable behavior test now covers explicit global denial overriding a department grant, valid department-only writes, same-facility cross-department rejection, cross-facility rejection, global facility-scope retention, expiry and authority revocation.
 
 ## 4. Audit and notification delivery
 
@@ -65,7 +76,7 @@ The notification behavior test creates two facilities and three departments, the
 
 1. Keep the source migrations additive and forward-only; do not rewrite historical migrations or production ledger rows.
 2. Notification routing and multi-facility recipient isolation are implemented and merged in PR #283; keep this source-only until the production capability preflight passes.
-3. Complete context-aware effective-permission design separately; keep department grants out of global permission resolution until then.
+3. The context-aware resolver and claim-case consumers are implemented in source. Keep department grants out of the global resolver and migrate other modules only after authoritative department ownership and context-specific tests exist.
 4. Replay the full source migration chain and SQL tests on disposable PostgreSQL; inspect ownership, SECURITY DEFINER modes, empty search paths, schema USAGE, role-effective EXECUTE, RLS and indexes.
 5. Reconcile all 74 production migration-ledger rows against exact source provenance. Candidate-only and ambiguous matches must remain explicitly unresolved.
 6. Rehearse the reviewed migration bundle against a restored production copy. Do not create a paid Supabase branch.

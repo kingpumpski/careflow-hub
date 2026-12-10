@@ -162,7 +162,7 @@ BEGIN
     RAISE EXCEPTION 'Claim-case events are not constrained to their parent department';
   END IF;
 
-  IF position('has_department_permission' IN pg_get_functiondef(
+  IF position('current_user_has_permission_in_department' IN pg_get_functiondef(
     'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
   )) = 0 OR position('p_department_id' IN pg_get_functiondef(
     'security_internal.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure
@@ -170,17 +170,17 @@ BEGIN
     RAISE EXCEPTION 'Claim-case creation must require a department and accept its scoped permission';
   END IF;
 
-  IF position('has_department_permission' IN pg_get_functiondef(
+  IF position('current_user_has_permission_in_department' IN pg_get_functiondef(
     'security_internal.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)'::regprocedure
   )) = 0 THEN
     RAISE EXCEPTION 'Claim-case transitions must enforce the case department permission';
   END IF;
 
-  IF position('has_department_permission' IN (
+  IF position('current_user_has_permission_in_department' IN (
     SELECT qual FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'claim_cases'
       AND policyname = 'claim_cases_select_facility_permission'
-  )) = 0 OR position('has_department_permission' IN (
+  )) = 0 OR position('current_user_has_permission_in_department' IN (
     SELECT qual FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'claim_case_events'
       AND policyname = 'claim_case_events_select_facility_permission'
