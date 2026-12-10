@@ -238,7 +238,7 @@ BEGIN
   -- even when the user is not a member of the supplied department.
   IF NOT security_internal.current_user_has_permission_in_department(
     current_setting('test.department_case_facility_a')::uuid,
-    (SELECT d.id FROM public.facility_departments d WHERE d.facility_id=current_setting('test.department_case_facility_a')::uuid AND d.code='accounts-b'),
+    current_setting('test.department_case_department_b')::uuid,
     'claims.read'
   ) THEN
     RAISE EXCEPTION 'Global claims.read did not retain its facility-wide scope';
@@ -284,7 +284,7 @@ BEGIN
     PERFORM * FROM public.create_individual_claim_case(
       current_setting('test.department_case_facility_a')::uuid,
       current_setting('test.department_case_department_b')::uuid,
-      (SELECT id FROM public.insurance_companies WHERE facility_id=current_setting('test.department_case_facility_a')::uuid AND company_name='Department Case Insurer A'),
+      current_setting('test.department_case_insurer_a')::uuid,
       'Department B New Patient', DATE '2026-12-05', 60
     );
   EXCEPTION WHEN OTHERS THEN
