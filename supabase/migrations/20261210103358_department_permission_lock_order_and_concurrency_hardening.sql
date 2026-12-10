@@ -42,6 +42,8 @@ ALTER FUNCTION security_internal.revoke_department_permission_grant(uuid,text)
   RENAME TO revoke_department_permission_grant_unlocked;
 ALTER FUNCTION security_internal.set_facility_department_active(uuid,boolean,text)
   RENAME TO set_facility_department_active_unlocked;
+ALTER FUNCTION security_internal.deactivate_facility_member(uuid,text)
+  RENAME TO deactivate_facility_member_unlocked;
 
 -- The original bodies are callable only by their new SECURITY DEFINER wrappers.
 REVOKE ALL ON FUNCTION security_internal.set_department_member_unlocked(uuid,uuid,boolean,boolean,text)
@@ -57,6 +59,8 @@ REVOKE ALL ON FUNCTION security_internal.grant_department_permission_unlocked(uu
 REVOKE ALL ON FUNCTION security_internal.revoke_department_permission_grant_unlocked(uuid,text)
   FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION security_internal.set_facility_department_active_unlocked(uuid,boolean,text)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION security_internal.deactivate_facility_member_unlocked(uuid,text)
   FROM PUBLIC, anon, authenticated;
 
 CREATE FUNCTION security_internal.set_department_member(
@@ -159,6 +163,27 @@ BEGIN
   RETURN security_internal.set_facility_department_active_unlocked($1, $2, $3);
 END;
 $function$;
+
+
+-- Facility suspension previously locked the membership row inside its helper
+-- before issuing UPDATE status, which would invert the statement-trigger order.
+-- Wrap that helper too, so the mutex is always held before its first row lock.
+CREATE FUNCTION security_internal.deactivate_facility_member(
+  p_membership_id uuid, p_reason text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM security_internal.lock_department_permission_lifecycle();
+  RETURN security_internal.deactivate_facility_member_unlocked($1, $2);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION security_internal.deactivate_facility_member(uuid,text)
+  FROM PUBLIC, anon, authenticated;
 
 -- The facility-membership row is otherwise locked before its AFTER ROW trigger
 -- runs. Acquire the same mutex at BEFORE STATEMENT time so this path participates
