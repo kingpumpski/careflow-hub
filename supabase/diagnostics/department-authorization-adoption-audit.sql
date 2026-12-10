@@ -61,10 +61,10 @@ claim_rpc AS (
       AND position('current_user_has_permission_in_department' IN lower(pg_get_functiondef(p.oid))) > 0
     ) AS lifecycle_rpcs_use_context_resolver
   FROM (VALUES
-    ('public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'::regprocedure),
-    ('public.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)'::regprocedure)
+    ('public.create_individual_claim_case(uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text)'),
+    ('public.transition_individual_claim_case(uuid,text,text,numeric,numeric,text)')
   ) expected(signature)
-  LEFT JOIN pg_proc p ON p.oid=expected.signature
+  LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
 )
 SELECT
   c.module_name,
