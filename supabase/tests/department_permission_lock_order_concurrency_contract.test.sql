@@ -39,7 +39,15 @@ BEGIN
      OR position('pg_advisory_xact_lock(1413696847, 1)' IN v_def) = 0
      OR has_function_privilege('anon','security_internal.lock_department_permission_lifecycle()','EXECUTE')
      OR has_function_privilege('authenticated','security_internal.lock_department_permission_lifecycle()','EXECUTE')
-     OR has_function_privilege('public','security_internal.lock_department_permission_lifecycle()','EXECUTE') THEN
+     OR EXISTS (
+       SELECT 1
+       FROM pg_catalog.pg_proc p
+       CROSS JOIN LATERAL pg_catalog.aclexplode(
+         coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
+       ) acl
+       WHERE p.oid='security_internal.lock_department_permission_lifecycle()'::regprocedure
+         AND acl.grantee=0 AND acl.privilege_type='EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'Lifecycle mutex must be SECURITY DEFINER, pinned, transaction-scoped and non-client-executable';
   END IF;
 
@@ -101,7 +109,7 @@ BEGIN
     AND t.tgname='lock_department_lifecycle_before_facility_membership_status'
     AND NOT t.tgisinternal
     AND t.tgtype & 2 = 2 -- BEFORE
-    AND t.tgtype & 1 = 1 -- STATEMENT
+    AND t.tgtype & 1 = 0 -- STATEMENT
     AND t.tgfoid='security_internal.lock_department_lifecycle_before_facility_membership_status()'::regprocedure;
   IF v_trigger_count <> 1 THEN
     RAISE EXCEPTION 'Facility-membership status writes must acquire the lifecycle mutex in a BEFORE STATEMENT trigger';
