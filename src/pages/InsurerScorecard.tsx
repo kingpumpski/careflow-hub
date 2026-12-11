@@ -4,6 +4,13 @@ import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
 import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
 
+type ReceivableRow = {
+  insurance_company_id: string;
+  outstanding_amount: number | string | null;
+  certified_withholding_tax_amount?: number | string | null;
+  withholding_tax_amount?: number | string | null;
+};
+
 export default function InsurerScorecard() {
   const { data: insurers } = useSupabaseQuery("insurance_companies");
   const { data: claims } = useSupabaseQuery("claims");
@@ -13,7 +20,7 @@ export default function InsurerScorecard() {
     missingSchemaBehavior: "error",
   });
   const receivableSourceAvailable = databaseCapabilities.withholdingTaxCertificateReceipts && !receivablesError;
-  const receivableRows = (receivables || []) as any[];
+  const receivableRows = useMemo(() => (receivables || []) as ReceivableRow[], [receivables]);
 
   const rows = useMemo(() => {
     return (insurers || []).map((ins: any) => {
@@ -59,7 +66,7 @@ export default function InsurerScorecard() {
     paid: rows.reduce((s, r) => s + r.paid, 0),
     outstanding: receivableSourceAvailable ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,
     certifiedWht: receivableSourceAvailable ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
-  }), [rows]);
+  }), [rows, receivableSourceAvailable]);
 
   return (
     <div className="space-y-6">
