@@ -48,3 +48,28 @@ The following required relations are still absent: `preauthorization_submissions
 Also absent are `claims_settlement_periods.approved_gross_amount`, `claims_settlement_periods.actual_receipt_date`, `notifications.event_type` and `notifications.read_at`. Existing facilities.settings and facility_memberships.status columns are present. These observations confirm that the recent department permission implementation is source-only and cannot yet be activated in production. Keep the corresponding feature flags disabled.
 
 This inventory was a SELECT-only catalog check; it did not read patient-level records or mutate data. It does not replace the required full semantic migration crosswalk or restored-production-copy rehearsal.
+
+## Post-merge verification and migration evidence refresh — 2026-12-11
+
+The five workflows for main commit `b2817b0ee1ad31fda14b74d0521e95d51cc19c3b` have now all completed successfully:
+
+- CareFlow Quality Gate — passed.
+- CI — passed.
+- Dependency Security Audit — passed.
+- Disposable PostgreSQL Migration Tests — passed.
+- GitHub Pages deployment — passed.
+
+The exact production ledger export was recovered from the project Library and independently re-hashed from its original bytes. SHA-256: `00829ad425b2e09de5c8b832c7cb6d18e541b42328da48d813eb0b3bdcc307f5`. It contains 74 rows, first reported version `20260908181416`, latest `20260921160938`, and no duplicate ledger version values.
+
+The current `main` migration tree contains 180 SQL migration files. Three source filename timestamp collisions remain, each with two files:
+
+- `20260907140000`: `preauth_atomic_hardening` and `preauth_versions_workflow_hardening`.
+- `20260907144000`: `preauth_document_integrity` and `preauth_document_lifecycle`.
+- `20260907145000`: `preauth_audit_events` and `preauth_workflow_transitions`.
+
+The existing candidate-only provenance crosswalk for the exact ledger export reports 0 exact-byte matches, 22 token-equivalent candidate-only rows, 1 ambiguous token candidate, 51 unresolved rows, 56 filename hints and 18 rows without filename hints. There are no source reuse conflicts or tokenization errors in that report. These are navigation/review results only: token equivalence and filename hints are not verified provenance. No candidate is approved for marking applied, replaying, renaming, or repairing the production ledger.
+
+A focused review of the three colliding pre-authorization migration pairs confirms that the files contain distinct operations, not duplicate copies. In particular, the versions/workflow file is represented in the export under ledger version `20260908182040`; that does not establish whether the separate same-timestamp atomic-hardening file was applied. The document-integrity/lifecycle and audit-events/workflow-transition pairs also need deployment-history and live-catalog corroboration. Keep the migration release gate closed until each source file is mapped using authoritative deployment artifacts, Git history and catalog evidence.
+
+No production database, migration ledger, application data, Auth, grants, RLS, Storage, secrets or feature flags were changed during this evidence refresh. Backup remains paused and PR #128 remains untouched.
+
