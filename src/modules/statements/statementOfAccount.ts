@@ -1,3 +1,21 @@
+function isValidDateOnly(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day <= daysInMonth;
+}
+
+function assertValidDateRange(startDate: string, endDate: string, message: string): void {
+  if (!isValidDateOnly(startDate) || !isValidDateOnly(endDate) || startDate > endDate) {
+    throw new Error(message);
+  }
+}
+
 export type StatementLedgerEntry = {
   id: string;
   entry_date: string;
@@ -44,9 +62,7 @@ export function buildCompanyStatement(
   endDate: string,
 ): StatementSummary {
   if (!companyId) throw new Error("Select a company to generate its statement.");
-  if (!startDate || !endDate || startDate > endDate) {
-    throw new Error("Enter a valid statement period.");
-  }
+  assertValidDateRange(startDate, endDate, "Enter a valid statement period.");
 
   const relevant = entries
     .filter((entry) => entry.insurance_company_id === companyId)
@@ -56,6 +72,9 @@ export function buildCompanyStatement(
       return debitAccount === "accounts receivable" || creditAccount === "accounts receivable";
     })
     .map((entry) => {
+      if (!isValidDateOnly(entry.entry_date)) {
+        throw new Error("The ledger contains an invalid transaction date; statement generation was stopped.");
+      }
       const amount = Number(entry.amount);
       if (!Number.isFinite(amount) || amount < 0) {
         throw new Error("The ledger contains an invalid amount; statement generation was stopped.");
@@ -162,9 +181,7 @@ export function buildStatementReconciliation(
   startDate: string,
   endDate: string,
 ): StatementReconciliation {
-  if (!startDate || !endDate || startDate > endDate) {
-    throw new Error("Enter a valid statement period for claims and tax totals.");
-  }
+  assertValidDateRange(startDate, endDate, "Enter a valid statement period for claims and tax totals.");
 
   const selectedKeys = new Set<string>();
   const start = new Date(`${startDate}T00:00:00Z`);
