@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPrivateLanDevOrigin } from "../../supabase/functions/_shared/privateLanOrigin";
+import { isPrivateLanDevOrigin } from "../../supabase/functions/admin-user-action/privateLanOrigin";
 
 describe("isPrivateLanDevOrigin", () => {
   it("allows private 192.168/16 Vite development origins on port 8080", () => {
