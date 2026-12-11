@@ -24,11 +24,11 @@ export default function InsurerScorecard() {
   const { data: claims } = useSupabaseQuery("claims");
   const { data: payments } = useSupabaseQuery("payments");
   const { data: withholdingTax } = useSupabaseQuery("withholding_tax");
-  const { data: receivables, error: receivablesError } = useSupabaseQuery("claims_outstanding_periods", {
+  const { data: receivables, error: receivablesError, isLoading: receivablesLoading } = useSupabaseQuery("claims_outstanding_periods", {
     enabled: databaseCapabilities.withholdingTaxCertificateReceipts,
     missingSchemaBehavior: "error",
   });
-  const receivableSourceAvailable = databaseCapabilities.withholdingTaxCertificateReceipts && !receivablesError;
+  const receivableSourceAvailable = databaseCapabilities.withholdingTaxCertificateReceipts && !receivablesLoading && !receivablesError;
   const receivableRows = useMemo(() => (receivables || []) as ReceivableRow[], [receivables]);
 
   const rows = useMemo(() => {
