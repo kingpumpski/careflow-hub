@@ -40,6 +40,22 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerE
     .map((file) => ({ name: file.name, sha256: sha256(file.content) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Timestamp collisions are source-tree integrity findings: distinct files
+  // sharing one migration version can collide in CLI ordering/ledger identity.
+  // Report them without renaming, merging, or inferring deployment history.
+  const timestampGroups = new Map();
+  for (const source of sources) {
+    const match = /^(\d{14})_(.+)\.sql$/.exec(source.name);
+    if (!match) continue;
+    const group = timestampGroups.get(match[1]) ?? [];
+    group.push(source.name);
+    timestampGroups.set(match[1], group);
+  }
+  const duplicateSourceTimestamps = [...timestampGroups.entries()]
+    .filter(([, names]) => names.length > 1)
+    .map(([version, names]) => ({ version, sourceFiles: names.sort() }))
+    .sort((a, b) => a.version.localeCompare(b.version));
+
   const sourceByHash = new Map();
   for (const source of sources) {
     const candidates = sourceByHash.get(source.sha256) ?? [];
@@ -85,6 +101,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerE
     method: "sha256-exact-utf8-bytes-no-normalization",
     evidence: { ledgerExportSha256 },
     ledgerIntegrity: { duplicateVersions },
+    sourceIntegrity: { duplicateTimestamps: duplicateSourceTimestamps },
     summary: {
       ledgerRows: ledgerRows.length,
       sourceFiles: sources.length,
@@ -93,6 +110,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerE
       ledgerRowsWithoutExactContentMatch: unmatched.length,
       sourceFilesWithoutExactContentMatch: sources.filter((source) => !matchedSourceNames.has(source.name)).length,
       duplicateLedgerVersions: duplicateVersions.length,
+      duplicateSourceTimestamps: duplicateSourceTimestamps.length,
     },
     matched,
     ambiguous,
@@ -102,7 +120,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerE
       "A non-match does not prove that a migration was not applied; deployed SQL may have been transformed, split, renamed, or sourced from an unavailable historical revision.",
       "A match proves byte-identical content only, not that the migration is safe to replay or that its effects remain present.",
       "Rows with multiple recorded statements are not reconstructed or concatenated because statement boundaries and original file bytes cannot be inferred safely.",
-      "Duplicate ledger versions are reported as integrity exceptions and require human review; this tool does not repair or reorder them.",
+      "Duplicate ledger versions and duplicate source timestamps are reported as integrity exceptions and require human review; this tool does not repair, rename, merge, or reorder them.",
       "This report is evidence for human review only and never authorizes migration repair, production DDL, or deployment.",
     ],
   };
