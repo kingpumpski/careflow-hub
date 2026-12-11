@@ -170,3 +170,20 @@ test("production release preflight covers facility-scoped department delegation 
   ]) assert.ok(preflight.includes("('" + rpc + "')"), "preflight must include public department RPC " + rpc);
   assert.match(preflight, /-- CareFlow Hub production-release preflight \(READ ONLY\)/);
 });
+
+
+test("anonymous and PUBLIC ACL checks include department delegation and notification tables", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const start = preflight.indexOf("anonymous_operational_acl_contract AS (");
+  const end = preflight.indexOf("inspected_tables(table_name) AS (", start);
+  assert.ok(start >= 0 && end > start, "preflight must retain the anonymous operational ACL contract");
+  const aclContract = preflight.slice(start, end);
+  for (const relation of [
+    "facility_departments",
+    "department_memberships",
+    "department_delegable_permissions",
+    "department_permission_delegation_authorities",
+    "department_permission_grants",
+    "notifications",
+  ]) assert.ok(aclContract.includes("('" + relation + "')"), "anonymous/PUBLIC ACL check must include " + relation);
+});
