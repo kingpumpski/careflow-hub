@@ -35,7 +35,6 @@ required_relations(relation_name) AS (
     ('preauth_document_registry'),
     ('preauth_handoff_log'),
     ('preauth_email_log'),
-    ('facility_letterhead_settings'),
     -- Department delegation is facility-bound and must remain separate from global RBAC.
     ('facility_departments'),
     ('department_memberships'),
@@ -48,6 +47,7 @@ required_columns(table_name, column_name) AS (
   VALUES
     ('claims_settlement_periods', 'approved_gross_amount'),
     ('claims_settlement_periods', 'actual_receipt_date'),
+    ('facilities', 'settings'),
     ('claims_settlement_receipt_months', 'facility_id'),
     ('claims_settlement_receipt_months', 'insurance_company_id'),
     ('claims_settlement_receipt_months', 'receipt_month'),
