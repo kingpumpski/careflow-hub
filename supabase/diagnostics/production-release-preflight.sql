@@ -102,9 +102,13 @@ required_functions(function_name) AS (
     ('finalize_preauthorization_handoff'),
     ('create_facility_department'),
     ('set_department_member'),
+    ('get_facility_departments'),
+    ('get_department_members'),
+    ('get_department_permission_grants'),
+    ('grant_department_permission'),
+    ('revoke_department_permission_grant'),
     ('get_department_permission_grant_history'),
-    ('get_department_permission_delegation_authority_history'),
-    ('current_user_has_permission_in_department')
+    ('get_department_permission_delegation_authority_history')
 ),
 relation_checks AS (
   SELECT
