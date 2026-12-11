@@ -14,25 +14,26 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon;
 
 -- Pure pre-authorization helper RPCs are for signed-in application users only.
-REVOKE ALL ON FUNCTION public.build_preauth_dedup_fingerprint(uuid,uuid,uuid,uuid,date,text,jsonb)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.build_preauth_dedup_fingerprint(uuid,uuid,uuid,uuid,date,text,jsonb)
-  TO authenticated;
-
-REVOKE ALL ON FUNCTION public.normalize_preauth_client_name(text)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.normalize_preauth_client_name(text)
-  TO authenticated;
-
-REVOKE ALL ON FUNCTION public.pre_auth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.pre_auth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)
-  TO authenticated;
-
-REVOKE ALL ON FUNCTION public.preauth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.preauth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)
-  TO authenticated;
+DO $fingerprint_acl$
+DECLARE
+  v_name text;
+  v_signature regprocedure;
+  v_signatures text[] := ARRAY[
+    'public.build_preauth_dedup_fingerprint(uuid,uuid,uuid,uuid,date,text,jsonb)',
+    'public.normalize_preauth_client_name(text)',
+    'public.pre_auth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)',
+    'public.preauth_complete_fingerprint(uuid,text,date,text,text,uuid,text,text,text,text,uuid,uuid,date,text,numeric,jsonb)'
+  ];
+BEGIN
+  FOREACH v_name IN ARRAY v_signatures LOOP
+    v_signature := to_regprocedure(v_name);
+    IF v_signature IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon', v_signature);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', v_signature);
+    END IF;
+  END LOOP;
+END;
+$fingerprint_acl$;
 
 -- The lifecycle transition helper is called by the SECURITY INVOKER public RPC.
 REVOKE ALL ON FUNCTION security_internal.transition_preauthorization_atomic(uuid,text,text)
