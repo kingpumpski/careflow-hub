@@ -83,6 +83,7 @@ export default function InsurerScorecard() {
               <SortableHeader label="Claims" sortKey="claims_count" currentSort={sort} onSort={handleSort} />
               <SortableHeader label="Submitted" sortKey="submitted" currentSort={sort} onSort={handleSort} />
               <SortableHeader label="Paid" sortKey="paid" currentSort={sort} onSort={handleSort} />
+              <SortableHeader label="WHT Certificate Credit" sortKey="certifiedWht" currentSort={sort} onSort={handleSort} />
               <SortableHeader label="Outstanding" sortKey="outstanding" currentSort={sort} onSort={handleSort} />
               <SortableHeader label="Denial %" sortKey="denialRate" currentSort={sort} onSort={handleSort} />
               <SortableHeader label="Recovery %" sortKey="recoveryRate" currentSort={sort} onSort={handleSort} />
@@ -97,7 +98,8 @@ export default function InsurerScorecard() {
                 <td>{r.claims_count}</td>
                 <td>{r.submitted.toLocaleString()}</td>
                 <td className="text-success">{r.paid.toLocaleString()}</td>
-                <td className="text-warning">{r.outstanding.toLocaleString()}</td>
+                <td>{r.certifiedWht === null ? "Unavailable" : r.certifiedWht.toLocaleString()}</td>
+                <td className="text-warning">{r.outstanding === null ? "Unavailable" : r.outstanding.toLocaleString()}</td>
                 <td><span className={`badge ${r.denialRate < 10 ? "badge-success" : r.denialRate < 25 ? "badge-warning" : "badge-error"}`}>{r.denialRate.toFixed(1)}%</span></td>
                 <td><span className={`badge ${r.recoveryRate >= 80 ? "badge-success" : r.recoveryRate >= 50 ? "badge-warning" : "badge-error"}`}>{r.recoveryRate.toFixed(1)}%</span></td>
                 <td>{r.avgDaysToPay > 0 ? `${r.avgDaysToPay.toFixed(0)} days` : "—"}</td>
