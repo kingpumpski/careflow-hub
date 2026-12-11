@@ -688,7 +688,7 @@ anonymous_operational_acl_contract AS (
     ('claims_settlement_remittances'), ('claims_settlement_receipt_months'),
     ('claim_cases'), ('claim_case_events'), ('claim_diagnosis_drafts'),
     ('client_companies'), ('doctors'), ('facilities'), ('facility_memberships'),
-    ('facility_letterhead_settings'), ('insurance_companies'), ('patients'),
+    ('insurance_companies'), ('patients'),
     ('payments'), ('pre_authorizations'), ('preauth_document_registry'),
     ('preauth_documents'), ('preauth_email_log'), ('preauth_handoff_log'),
     ('preauth_items'), ('preauthorization_audit_events'),
