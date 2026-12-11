@@ -229,3 +229,14 @@ test("department RPC wrappers and internal lifecycle functions retain distinct s
   assert.match(preflight, /lock_department_lifecycle_before_facility_membership_status/);
   assert.match(preflight, /explicit PUBLIC execute remains/);
 });
+
+
+test("anonymous table grants are classified for RLS review rather than asserted as proven data exposure", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const start = preflight.indexOf("anonymous_operational_acl_contract AS (");
+  const end = preflight.indexOf("inspected_tables(table_name) AS (", start);
+  const aclContract = preflight.slice(start, end);
+  assert.match(aclContract, /REVIEW: anon\/PUBLIC table grants remain/);
+  assert.match(aclContract, /verify RLS and remove unnecessary grants through a separately reviewed migration/);
+  assert.match(preflight, /WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'/);
+});

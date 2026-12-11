@@ -680,7 +680,7 @@ anonymous_operational_acl_contract AS (
         OR EXISTS (
           SELECT 1 FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
           WHERE a.grantee = 0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')
-        ) THEN 'anonymous or PUBLIC operational privilege remains'
+        ) THEN 'REVIEW: anon/PUBLIC table grants remain; verify RLS and remove unnecessary grants through a separately reviewed migration'
       ELSE 'anon and PUBLIC have no SELECT/INSERT/UPDATE/DELETE'
     END AS observed
   FROM (VALUES
