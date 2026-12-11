@@ -30,6 +30,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid=d.defaclnamespace
     CROSS JOIN LATERAL aclexplode(d.defaclacl) a
     WHERE n.nspname='public'
+      AND d.defaclrole = 'postgres'::regrole
       AND d.defaclobjtype IN ('r','S','f')
       AND (a.grantee=0 OR a.grantee=(SELECT oid FROM pg_roles WHERE rolname='anon'))
   ) THEN
