@@ -45,7 +45,7 @@ export function auditMigrationStatements({ migrationFiles, ledgerExport, ledgerE
   // Report them without renaming, merging, or inferring deployment history.
   const timestampGroups = new Map();
   for (const source of sources) {
-    const match = /^(\\d{14})_(.+)\\.sql$/.exec(source.name);
+    const match = /^(\d{14})_(.+)\.sql$/.exec(source.name);
     if (!match) continue;
     const group = timestampGroups.get(match[1]) ?? [];
     group.push(source.name);
