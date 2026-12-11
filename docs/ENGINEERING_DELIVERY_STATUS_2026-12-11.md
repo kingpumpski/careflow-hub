@@ -1,0 +1,39 @@
+# CareFlow Hub engineering delivery status — 2026-12-11
+
+## Delivery completed in this tranche
+
+- Merged PR #289, **Harden department permission lifecycle concurrency**, to `main`.
+- Merge commit: `c8b827c3f9674ab5b9f8f0869f79cabbbfe1b09b`.
+- The change adds a transaction-scoped advisory mutex acquired before department-permission lifecycle row locks, wraps the existing authorization/audit/notification implementations without replacing their validation bodies, and applies the same lock order to facility-member suspension and facility-membership status updates.
+- Added SQL security/lock-order contracts and a two-independent-session PostgreSQL serialization test to the disposable database workflow.
+- Pre-merge checks on PR head `8ee71503d3f646d5fc786f5c01515b7f1c5f1f08` passed: CI, CareFlow Quality Gate, Dependency Security Audit, and Disposable PostgreSQL Migration Tests. No review threads or submitted reviews were present. GitHub reported the PR mergeable and the merge succeeded.
+- Post-merge workflows were started for the merge commit. At the time this report was written, Dependency Security Audit had passed; CI, CareFlow Quality Gate, GitHub Pages deployment and disposable PostgreSQL migration replay were still running. Their completion must be checked before treating the merge commit as fully verified.
+
+## Scope and safety
+
+This is repository/source delivery only. No production SQL, data, migration-ledger rows, grants, RLS, Auth, Storage, secrets, deployment configuration or capability flags were changed by this tranche. Existing facility data was not touched. No paid Supabase branch was created.
+
+Backup remains excluded from this implementation work. PR #128 remains open and untouched.
+
+## Current implementation boundary
+
+Department delegation, audit/notification recipient isolation, context-aware effective-permission resolution, department-scoped claim-case authorization, rollback atomicity tests and lifecycle lock-order hardening now exist in source. Department grants must not be made global. Do not extend department scope to monthly claims, payments, settlement/remittance, WHT, diagnosis, pre-authorization, shared master data or letterhead until each module has an authoritative department-ownership field, explicit request context, matching RLS/RPC consumers and cross-department/cross-facility behavioral tests. Do not infer historical ownership.
+
+## Remaining engineering and release sequence
+
+1. **Close post-merge verification.** Confirm all five merge-commit workflows complete successfully: CI, CareFlow Quality Gate, Dependency Security Audit, Disposable PostgreSQL Migration Tests and GitHub Pages deployment/smoke checks. Fix any regression on a new branch and rerun the full gates.
+2. **Refresh migration provenance from authoritative evidence.** Reconcile the exported production ledger (74 rows, latest reported version `20260921160938`) against the current migration source tree and live catalog. Preserve the exact ledger export and SHA-256 evidence. Resolve each source-to-ledger mapping semantically; explicitly classify unmatched and ambiguous entries. Resolve the three duplicate timestamp groups through provenance evidence and a reviewed forward-only plan. Do not rename/edit historical migrations or normalize production ledger rows.
+3. **Rehearse on a restored production copy.** A disposable clean replay is necessary but not sufficient. Restore a verified production backup, replay the reviewed migration plan there, and verify schema, data invariants, function definitions, ownership, SECURITY DEFINER/search_path, effective grants, RLS, indexes, Storage policies and representative workflows. The backup feature workstream remains paused; do not bypass the restoration prerequisite.
+4. **Refresh read-only production capability inventory.** Verify exact tables, columns, views, RPC signatures/bodies, grants, RLS and Storage state for facility administration, WHT rate/certificates, facility letterhead, notifications, pre-authorization prepared handoff, claim cases, settlement exceptions, remittances/receipt months and diagnosis drafts. Keep each corresponding build-time capability disabled until its entire contract is verified.
+5. **Close financial-domain correctness gaps before enabling settlement capabilities.** Preserve insurer-advised approved gross as an independently transcribed value; reconcile submitted, approved, rejected, actual WHT and net cash by originating claims cycle; support multiple receipt/advice events and controlled reversals; keep receipt-month reporting separate from claims-month reporting; verify certificate-backed WHT credits without treating provisional WHT as actual cash or balance.
+6. **Complete controlled facility test readiness.** Obtain signed data-owner mapping for legacy records; never infer facility or department ownership from insurer, names, email domains, creator IDs or timestamps. After the approved database release, create the designated test hospital and verify onboarding, membership, departmental delegation, suspension, notifications, audit and facility isolation with test identities.
+7. **Approve and execute production release only after gates 2–6.** Confirm the exact project and reviewed migration bundle, obtain explicit owner approval and change window, apply only the approved forward-only migrations, rerun read-only postflight and feature-specific behavior checks, then enable only the matching capability flags. Never use an unreviewed `supabase db push --linked` as a shortcut.
+
+## Open pull requests
+
+- PR #128 — Fix backup Session Pooler URI parsing. Intentionally excluded and left open per the backup hold.
+- No other open CareFlow Hub pull requests were found immediately after PR #289 merged.
+
+## Delivery status
+
+The department-permission concurrency tranche is merged. Full application delivery and production release are **not complete**: post-merge workflows are pending, migration provenance is unresolved, restored-backup rehearsal is outstanding, and several production database capabilities remain unverified/absent. A source merge is not production activation.
