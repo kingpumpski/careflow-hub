@@ -66,8 +66,10 @@ describe("company statement of account", () => {
     expect(credit.closingSide).toBe("credit");
   });
 
-  it("rejects invalid date ranges and ambiguous postings", () => {
+  it("rejects impossible dates, timestamps and ambiguous postings", () => {
     expect(() => buildCompanyStatement(rows, "ins-a", "2026-02-01", "2026-01-01")).toThrow();
+    expect(() => buildCompanyStatement(rows, "ins-a", "2026-02-30", "2026-03-01")).toThrow(/valid statement period/i);
+    expect(() => buildCompanyStatement(rows, "ins-a", "2026-02-01T00:00:00Z", "2026-02-28")).toThrow(/valid statement period/i);
     expect(() => buildCompanyStatement([
       { id: "x", insurance_company_id: "ins-a", entry_date: "2026-01-01", entry_type: "x", account_debit: "Accounts Receivable", account_credit: "Accounts Receivable", amount: 10 },
     ], "ins-a", "2026-01-01", "2026-01-31")).toThrow();
@@ -111,6 +113,12 @@ describe("company statement claims and tax reconciliation", () => {
     expect(result.actualWhtTotal).toBe(45);
     expect(result.effectiveWhtTotal).toBe(45);
     expect(result.monthlyBreakdown[0].whtBasis).toBe("actual");
+  });
+
+  it("rejects invalid calendar dates before building monthly reconciliation", () => {
+    expect(() => buildStatementReconciliation(claims, taxes, settlements, "2026-02-30", "2026-03-01")).toThrow(/valid statement period/i);
+    expect(() => buildStatementReconciliation(claims, taxes, settlements, "2026-01-01T00:00:00Z", "2026-01-31")).toThrow(/valid statement period/i);
+    expect(() => buildStatementReconciliation(claims, taxes, settlements, "2026-03-01", "2026-02-28")).toThrow(/valid statement period/i);
   });
 
   it("rejects negative or non-finite tax and rejection totals", () => {
