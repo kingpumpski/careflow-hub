@@ -57,15 +57,15 @@ export default function InsurerScorecard() {
   const totals = useMemo(() => ({
     submitted: rows.reduce((s, r) => s + r.submitted, 0),
     paid: rows.reduce((s, r) => s + r.paid, 0),
-    outstanding: rows.every((row) => row.outstanding !== null) ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,
-    certifiedWht: rows.every((row) => row.certifiedWht !== null) ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
+    outstanding: receivableSourceAvailable ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,
+    certifiedWht: receivableSourceAvailable ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
   }), [rows]);
 
   return (
     <div className="space-y-6">
       <div className="page-header">
         <h1 className="page-title flex items-center gap-2"><Shield className="w-6 h-6" /> Insurer Profitability Scorecard</h1>
-        <p className="page-description">Per-insurer revenue, denial rate, recovery rate, payment turnaround, and composite risk score.</p>
+        <p className="page-description">Per-insurer revenue, denial rate, recovery rate, payment turnaround, and composite risk score. Receivables use the certificate-backed outstanding source; provisional and advice-only WHT are not credits.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
