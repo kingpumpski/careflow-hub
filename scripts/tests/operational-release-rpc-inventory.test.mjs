@@ -60,6 +60,7 @@ test("production release preflight includes the full outstanding relation and RP
   for (const relation of [
     "withholding_tax_receipt_corrections",
     "claim_diagnosis_drafts",
+    "facilities",
     "preauth_documents",
     "facilities",
   ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
