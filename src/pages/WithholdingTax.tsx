@@ -34,6 +34,17 @@ type WhtCertificateCorrectionRow = {
 type Insurer = { id: string; company_name: string; color?: string; email?: string; phone?: string; address?: string; contact_person?: string };
 type TaxFilters = { company?: string; month?: string; year?: string };
 type Setting = { key: string; value?: string | null };
+type LegacyWhtRow = {
+  id: string;
+  insurance_company_id: string;
+  month: number;
+  year: number;
+  claim_total: number | null;
+  tax_rate: number | null;
+  tax_amount: number | null;
+  is_actual: boolean | null;
+  created_at?: string;
+};
 type SettlementAdviceRow = {
   id: string;
   insurance_company_id: string;
@@ -72,6 +83,9 @@ export default function WithholdingTax() {
   const { data: insurers } = useSupabaseQuery("insurance_companies", { enabled: canReadWHT && !permissionsLoading });
   const { data: settings } = useSupabaseQuery("system_settings", { enabled: can("settings.manage") && !permissionsLoading });
   const { data: settlementPeriods } = useSupabaseQuery("claims_settlement_periods", { enabled: canReadWHT && !permissionsLoading });
+  // Read existing WHT entries independently of the newer settlement/certificate
+  // register so historical provisional rows remain visible before that release.
+  const { data: legacyWithholdingTax, error: legacyWithholdingTaxError, isLoading: legacyWhtLoading } = useSupabaseQuery("withholding_tax", { enabled: canReadWHT && !permissionsLoading });
   const canReadTaxReceipts = can("payments.read") || can("ledger.read");
   const receiptFeatureEnabled = databaseCapabilities.withholdingTaxCertificateReceipts;
   const { data: taxReceipts, error: taxReceiptsError } = useQuery({
@@ -125,6 +139,12 @@ export default function WithholdingTax() {
   const currentRateLabel = currentRate === null ? (can("settings.manage") ? "Not configured" : "Not available to your role") : `${currentRate}%`;
 
   const insurerRows = (insurers || []) as unknown as Insurer[];
+  const legacyWhtRows = ((legacyWithholdingTax || []) as unknown as LegacyWhtRow[]).filter((row) =>
+    (!filters.company || row.insurance_company_id === filters.company)
+      && (!filters.month || Number(row.month) === Number(filters.month))
+      && (!filters.year || Number(row.year) === Number(filters.year))
+  );
+  const legacyWhtTotal = legacyWhtRows.reduce((sum, row) => sum + Number(row.tax_amount || 0), 0);
   const correctedReceiptIds = new Set((taxReceiptCorrections || []).map((correction) => correction.receipt_id));
   const activeTaxReceipts = (taxReceipts || []).filter((receipt) => !correctedReceiptIds.has(receipt.id));
   const monthlyWhtRegisterRows = buildMonthlyWhtRegister(
@@ -242,7 +262,32 @@ export default function WithholdingTax() {
     <div className="space-y-6">
       <div className="page-header"><h1 className="page-title">Withholding Tax</h1><p className="page-description">Monthly WHT is reconciled by insurer and claim period. The saved rate determines provisional and expected values; actual WHT comes only from insurer advice, and tax credits are recognised only when certificates are recorded.</p></div>
       <FilterBar filters={filters} onChange={setFilters} showCompany />
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4"><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Current Tax Rate</p><p className="text-2xl font-bold font-heading text-primary mt-1">{currentRateLabel}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Actual / Provisional WHT</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerWhtTotal.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p><p className="text-xs text-muted-foreground">Actual where advice exists; otherwise provisional</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Monthly Claims Submitted</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerClaimsBase.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Advice-confirmed Periods</p><p className="text-2xl font-bold font-heading text-success mt-1">{registerActualCount}/{monthlyWhtRegisterRows.length}</p></div></div>
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4"><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Current Tax Rate</p><p className="text-2xl font-bold font-heading text-primary mt-1">{currentRateLabel}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Actual / Provisional WHT</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerWhtTotal.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p><p className="text-xs text-muted-foreground">Actual where advice exists; otherwise provisional</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Monthly Claims Submitted</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerClaimsBase.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Advice-confirmed Periods</p><p className="text-2xl font-bold font-heading text-success mt-1">{registerActualCount}/{monthlyWhtRegisterRows.length}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Recorded WHT entries</p><p className="text-2xl font-bold font-heading mt-1">{legacyWhtLoading ? "Loading…" : `GH¢ ${legacyWhtTotal.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p><p className="text-xs text-muted-foreground">{legacyWhtLoading ? "Reading database records" : `${legacyWhtRows.length} database records`}</p></div></div>
+      <section className="stat-card space-y-3">
+        <div>
+          <h2 className="font-semibold">Recorded withholding-tax entries</h2>
+          <p className="text-xs text-muted-foreground">Existing database entries are shown using their saved claim base, tax rate and tax amount. Historical entries are not recalculated or overwritten when the current system rate changes. Provisional and advice-only amounts are informational and do not reduce receivables.</p>
+        </div>
+        {legacyWhtLoading ? <p className="text-sm text-muted-foreground">Loading existing withholding-tax records…</p> : legacyWithholdingTaxError ? <p role="alert" className="text-sm text-destructive">Existing WHT records could not be loaded: {legacyWithholdingTaxError instanceof Error ? legacyWithholdingTaxError.message : "The WHT source is unavailable."}</p>
+          : <div className="overflow-x-auto"><table className="data-table min-w-[900px]">
+            <thead><tr><th>Claims period</th><th>Insurer</th><th>Claim base (GH¢)</th><th>Saved rate</th><th>Recorded WHT (GH¢)</th><th>Classification</th><th>Rate check</th></tr></thead>
+            <tbody>{legacyWhtRows.map((row) => {
+              const savedRate = row.tax_rate == null ? null : Number(row.tax_rate);
+              const differs = savedRate !== null && currentRate !== null && Math.abs(savedRate - currentRate) > 0.0001;
+              return <tr key={row.id}>
+                <td>{monthNames[Number(row.month)] || "—"} {row.year}</td>
+                <td>{insurerRows.find((ins) => ins.id === row.insurance_company_id)?.company_name || row.insurance_company_id}</td>
+                <td>{Number(row.claim_total || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td>{savedRate === null || !Number.isFinite(savedRate) ? "Not recorded" : `${savedRate.toLocaleString("en-GH", { maximumFractionDigits: 4 })}%`}</td>
+                <td className="font-semibold">{Number(row.tax_amount || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td><Badge variant="outline">{row.is_actual ? "Advice-confirmed actual" : "Provisional estimate"}</Badge></td>
+                <td>{savedRate === null ? "Rate unavailable" : differs ? <Badge variant="outline">Differs from current rate</Badge> : <Badge variant="secondary">Matches current rate</Badge>}</td>
+              </tr>;
+            })}
+            {!legacyWhtRows.length && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground">No recorded withholding-tax entries match the selected filters. Total recorded WHT: GH¢ 0.00.</td></tr>}
+            </tbody></table></div>}
+      </section>
+
       <section className="stat-card space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div><h2 className="font-semibold">Insurer-paid WHT tax certificates</h2><p className="text-xs text-muted-foreground">Record the GRA certificate shared by the insurer. The posting recognises a recoverable tax-credit asset and reduces the insurer receivable; it does not record cash.</p></div>
