@@ -37,3 +37,14 @@ Department delegation, audit/notification recipient isolation, context-aware eff
 ## Delivery status
 
 The department-permission concurrency tranche is merged. Full application delivery and production release are **not complete**: post-merge workflows are pending, migration provenance is unresolved, restored-backup rehearsal is outstanding, and several production database capabilities remain unverified/absent. A source merge is not production activation.
+
+
+## Read-only production database refresh — 2026-12-11
+
+The connected project `claims tracker` (`jajfdgknctzqypdtvmxo`) is `ACTIVE_HEALTHY` on PostgreSQL `17.11.0.003`. A fresh read-only inventory confirms exactly **74 migration ledger rows**, latest version `20260921160938`. No production changes were made.
+
+The following required relations are still absent: `preauthorization_submissions`, `claim_cases`, `claim_case_events`, `settlement_exceptions`, `settlement_exception_audit_events`, `claims_settlement_remittances`, `claims_settlement_receipt_months`, `claim_diagnosis_drafts`, `withholding_tax_receipts`, `document_letterhead_profiles`, `departments`, `department_memberships`, `department_permission_grants`, and `department_permission_delegation_authorities`. The existing `facilities` and `facility_memberships` relations are present, but both contain zero rows.
+
+Also absent are `claims_settlement_periods.approved_gross_amount`, `claims_settlement_periods.actual_receipt_date`, `notifications.event_type` and `notifications.read_at`. Existing facilities.settings and facility_memberships.status columns are present. These observations confirm that the recent department permission implementation is source-only and cannot yet be activated in production. Keep the corresponding feature flags disabled.
+
+This inventory was a SELECT-only catalog check; it did not read patient-level records or mutate data. It does not replace the required full semantic migration crosswalk or restored-production-copy rehearsal.
