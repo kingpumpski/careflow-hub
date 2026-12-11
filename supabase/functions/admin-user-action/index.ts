@@ -5,13 +5,14 @@ const VALID_ROLES = new Set(["superuser", "admin", "claims_officer", "accounts_o
 const MAX_PERMISSION_KEYS = 100;
 const isPrivateLanDevOrigin = (origin: string | null) =>
   !!origin && /^http:\/\/192\.168\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d):8080$/.test(origin);
-const isAllowedOrigin = (origin: string | null) => !origin || allowedOrigins.includes(origin) || origin === "https://kingpumpski.github.io" || origin === "http://kingpumpski.github.io" || /^https?:\\/\\/localhost:\\d+$/.test(origin) || /^https:\\/\\/[-a-z0-9]+\\.app\\.github\\.dev$/.test(origin) || isPrivateLanDevOrigin(origin);
+const isAllowedOrigin = (origin: string | null) => !origin || allowedOrigins.includes(origin) || origin === "https://kingpumpski.github.io" || origin === "http://kingpumpski.github.io" || /^https?:\/\/localhost:\d+$/.test(origin) || /^https:\/\/[-a-z0-9]+\.app\.github\.dev$/.test(origin) || isPrivateLanDevOrigin(origin);
 const corsHeaders = (req: Request) => {
   const origin = req.headers.get("Origin");
   return {
     ...(isAllowedOrigin(origin) && origin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",\n    "Access-Control-Max-Age": "600",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "600",
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
   };
