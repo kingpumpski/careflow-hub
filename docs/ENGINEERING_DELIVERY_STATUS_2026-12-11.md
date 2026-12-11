@@ -73,3 +73,35 @@ A focused review of the three colliding pre-authorization migration pairs confir
 
 No production database, migration ledger, application data, Auth, grants, RLS, Storage, secrets or feature flags were changed during this evidence refresh. Backup remains paused and PR #128 remains untouched.
 
+## Source delivery and live production gate refresh — 2026-12-11 (latest)
+
+The following additional source changes have been merged to main:
+
+- PR #298 — prevent the Outstanding page from displaying zero balances or an empty-state result while the certificate-backed query is still loading. Merge commit: d3e3d50300312878b23b2e9b3a1ab0d851a6ead5.
+- PR #299 — reject impossible or malformed payment receipt dates while preserving valid date-only/ISO timestamp values and negative reversal entries. Merge commit: ee3889090700802a4729588e1a3838cc4529e887.
+- PR #300 — validate monthly WHT period boundaries, percentage ranges and financial source values; ignore invalid certificate amounts rather than allowing them into certified-credit totals. Merge commit: b761675c19cebae29d8d3df8f570c1f312f53919.
+- PR #301 — validate statement date ranges and ledger transaction dates as real calendar dates before producing financial output. Merge commit: dad49d4db8d32e689409995c063620987310fcf7.
+- PR #302 — validate the configured facility WHT rate response and suppress the global fallback when the facility-rate RPC fails or returns malformed data. Merge commit: 1492bdcaac828a5668038b81c59bbd05d0575bad.
+
+All workflows on the latest main commit 1492bdcaac828a5668038b81c59bbd05d0575bad completed successfully: CI, CareFlow Quality Gate, Dependency Security Audit, Disposable PostgreSQL Migration Tests and GitHub Pages deployment. The backup PR #128 remains the only open pull request and remains intentionally untouched.
+
+### Fresh read-only live catalog and security findings
+
+A fresh read-only inspection of the active claims tracker project confirms the 74-row migration ledger still ends at 20260921160938. The production database has zero facilities, zero facility memberships, zero settlement periods and zero notification rows. Existing insurance-company and audit-log records were not modified.
+
+The following relations are still absent: preauthorization_submissions, claim_cases, claim_case_events, settlement_exceptions, settlement_exception_audit_events, claims_settlement_remittances, claims_settlement_receipt_months, claim_diagnosis_drafts, withholding_tax_receipts, withholding_tax_receipt_corrections, document_letterhead_profiles, departments, department_memberships, department_permission_grants, and department_permission_delegation_authorities. The legacy preauth_submissions table exists; it is not the same relation as the newer preauthorization_submissions contract.
+
+The live claims_settlement_periods table has facility_id and the earlier settlement fields, but still lacks approved_gross_amount and actual_receipt_date. The live notifications table contains only its legacy fields and lacks event_type and read_at. The live claims_outstanding_periods view still exposes only the legacy period, submitted/rejected/net claims, paid, aggregate WHT and outstanding fields; it has no approved-gross, provisional/actual WHT, certified WHT, certificate count or approved-unpaid-balance contract. It remains unsafe as a certificate-backed receivables source.
+
+The expected WHT rate/receipt/correction RPCs, report and facility letterhead RPCs, facility onboarding/member RPCs and individual claim-case lifecycle RPCs were not found in the live public function catalog. Five SECURITY DEFINER functions are callable by authenticated users and were flagged by the database advisor: current_user_has_any_role, current_user_has_permission, finalize_preauthorization_handoff, get_my_permissions, and user_has_facility_access. They deny anon execution and currently set an empty search_path, but their authorization dependencies and exact call sites must be reviewed individually before any grant change. Do not blanket-revoke these functions. The Auth leaked-password protection advisor warning also remains; enabling it requires an owner-approved Auth configuration change.
+
+This was a catalog, migration-ledger and advisor-only inspection. No production DDL, DML, migration-ledger entries, grants, RLS policies, Auth settings, Storage configuration or feature flags were changed. No patient-level records were queried. The source PRs and successful disposable migration replay do not clear these live production blockers.
+
+### Next controlled sequence
+
+1. Preserve this live catalog snapshot and reconcile every expected object against the full source migration tree and exact production ledger export; do not mark candidate migrations as applied based on filenames or token similarity.
+2. Review the five authenticated SECURITY DEFINER functions individually, including source bodies, dependencies, grants, call sites, RLS interactions and safe search_path behavior. Keep the permission helper functions available where required until a tested replacement is approved.
+3. Complete a verified production-backup restore rehearsal before any migration release. The backup workstream remains paused; do not bypass the prerequisite or create a paid Supabase branch.
+4. Prepare a reviewed, forward-only production migration bundle and run all preflight, postflight, cross-facility, cross-department and financial behavior tests on the restored copy.
+5. Keep WHT certificate capture, facility onboarding, department delegation, letterhead persistence, notifications and official outstanding/aging/schedule outputs disabled until their exact live schema, RPC, grants, RLS and behavior contracts pass. Do not activate them from source/CI success alone.
+6. Obtain explicit data-owner approval and a production change window before applying any production migration or changing Auth/security configuration.
