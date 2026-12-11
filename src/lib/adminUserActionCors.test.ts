@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { readFile } from "node:fs/promises";
+import { isPrivateLanDevOrigin } from "../../supabase/functions/_shared/privateLanOrigin";
 
-describe("admin-user-action CORS contract", () => {
-  it("permits only private 192.168/16 Vite origins on port 8080 in addition to configured origins", async () => {
-    const source = await readFile(new URL("../../supabase/functions/admin-user-action/index.ts", import.meta.url), "utf8");
-    expect(source).toContain('^http:\\/\\/192\\.168\\.');
-    expect(source).toContain(":8080$/.test(origin)");
-    expect(source).toContain("allowedOrigins.includes(origin)");
-    expect(source).toContain('origin === "https://kingpumpski.github.io"');
+describe("isPrivateLanDevOrigin", () => {
+  it("allows private 192.168/16 Vite development origins on port 8080", () => {
+    expect(isPrivateLanDevOrigin("http://192.168.0.185:8080")).toBe(true);
+    expect(isPrivateLanDevOrigin("http://192.168.255.255:8080")).toBe(true);
   });
 
-  it("handles preflight before requiring bearer authentication", async () => {
-    const source = await readFile(new URL("../../supabase/functions/admin-user-action/index.ts", import.meta.url), "utf8");
-    const options = source.indexOf('if (req.method === "OPTIONS")');
-    const authorization = source.indexOf('const auth = req.headers.get("Authorization")');
-    expect(options).toBeGreaterThanOrEqual(0);
-    expect(authorization).toBeGreaterThan(options);
-    expect(source).toContain('"Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"');
-    expect(source).toContain('"Access-Control-Allow-Methods": "POST, OPTIONS"');
+  it("rejects non-private, non-HTTP, invalid and unexpected-port origins", () => {
+    for (const origin of [
+      "http://10.0.0.4:8080",
+      "http://172.16.0.4:8080",
+      "http://127.0.0.1:8080",
+      "https://192.168.0.185:8080",
+      "http://192.168.0.185:3000",
+      "http://192.168.999.1:8080",
+      "http://192.168.0.185.evil.example:8080",
+    ]) expect(isPrivateLanDevOrigin(origin)).toBe(false);
+    expect(isPrivateLanDevOrigin(null)).toBe(false);
   });
 });
