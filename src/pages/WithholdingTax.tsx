@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildMonthlyWhtRegister, type WhtCertificateReceipt, type WhtRegisterPeriod } from "@/modules/settlements/monthlyWhtRegister";
+import { parseConfiguredWhtRate } from "@/modules/settlements/configuredWhtRate";
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type WhtCertificateReceiptRow = {
@@ -65,7 +66,7 @@ export default function WithholdingTax() {
   const queryClient = useQueryClient();
   const canReadWHT = can("payments.read") || can("claims.settlement.read") || can("ledger.read") || can("reports.read");
   const facilityId = getStoredFacilityId();
-  const { data: configuredRate } = useQuery({
+  const { data: configuredRate, error: configuredRateError } = useQuery({
     queryKey: ["configured-facility-wht-rate", facilityId],
     enabled: Boolean(facilityId) && canReadWHT && !permissionsLoading,
     queryFn: async () => {
@@ -75,7 +76,7 @@ export default function WithholdingTax() {
         if (error.code === "PGRST202" || error.code === "42883") return null;
         throw error;
       }
-      return data == null ? null : Number(data);
+      return parseConfiguredWhtRate(data);
     },
     staleTime: 60_000,
     retry: 1,
@@ -135,8 +136,10 @@ export default function WithholdingTax() {
   const configuredRateValue = ((settings || []) as unknown as Setting[]).find((s) => s.key === "withholding_tax_rate")?.value;
   const parsedCurrentRate = configuredRateValue == null || String(configuredRateValue).trim() === "" ? null : Number(configuredRateValue);
   const fallbackCurrentRate = parsedCurrentRate !== null && Number.isFinite(parsedCurrentRate) && parsedCurrentRate >= 0 && parsedCurrentRate <= 100 ? parsedCurrentRate : null;
-  const currentRate = configuredRate ?? fallbackCurrentRate;
-  const currentRateLabel = currentRate === null ? (can("settings.manage") ? "Not configured" : "Not available to your role") : `${currentRate}%`;
+  const currentRate = configuredRateError ? null : configuredRate ?? fallbackCurrentRate;
+  const currentRateLabel = configuredRateError
+    ? "Unavailable — rate could not be verified"
+    : currentRate === null ? (can("settings.manage") ? "Not configured" : "Not available to your role") : `${currentRate}%`;
 
   const insurerRows = (insurers || []) as unknown as Insurer[];
   const legacyWhtRows = ((legacyWithholdingTax || []) as unknown as LegacyWhtRow[]).filter((row) =>
@@ -261,6 +264,7 @@ export default function WithholdingTax() {
   return (
     <div className="space-y-6">
       <div className="page-header"><h1 className="page-title">Withholding Tax</h1><p className="page-description">Monthly WHT is reconciled by insurer and claim period. The saved rate determines provisional and expected values; actual WHT comes only from insurer advice, and tax credits are recognised only when certificates are recorded.</p></div>
+      {configuredRateError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">The configured facility WHT rate could not be verified. The global fallback is intentionally suppressed until the facility rate service is available.</p> }
       <FilterBar filters={filters} onChange={setFilters} showCompany />
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4"><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Current Tax Rate</p><p className="text-2xl font-bold font-heading text-primary mt-1">{currentRateLabel}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Actual / Provisional WHT</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerWhtTotal.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p><p className="text-xs text-muted-foreground">Actual where advice exists; otherwise provisional</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Monthly Claims Submitted</p><p className="text-2xl font-bold font-heading mt-1">GH¢ {registerClaimsBase.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Advice-confirmed Periods</p><p className="text-2xl font-bold font-heading text-success mt-1">{registerActualCount}/{monthlyWhtRegisterRows.length}</p></div><div className="stat-card text-center"><p className="text-sm text-muted-foreground">Recorded WHT entries</p><p className="text-2xl font-bold font-heading mt-1">{legacyWhtLoading ? "Loading…" : `GH¢ ${legacyWhtTotal.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p><p className="text-xs text-muted-foreground">{legacyWhtLoading ? "Reading database records" : `${legacyWhtRows.length} database records`}</p></div></div>
       <section className="stat-card space-y-3">
