@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { isPrivateLanDevOrigin } from "../_shared/privateLanOrigin.ts";
+import { isPrivateLanDevOrigin } from "./privateLanOrigin.ts";
 
 const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((v) => v.trim()).filter(Boolean);
 const VALID_ROLES = new Set(["superuser", "admin", "claims_officer", "accounts_officer", "data_entry_officer", "auditor", "viewer"]);
