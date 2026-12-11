@@ -240,3 +240,15 @@ test("anonymous table grants are classified for RLS review rather than asserted 
   assert.match(aclContract, /verify RLS and remove unnecessary grants through a separately reviewed migration/);
   assert.match(preflight, /WHEN observed LIKE 'REVIEW:%' THEN 'REVIEW'/);
 });
+
+
+test("production preflight inventories anonymous and PUBLIC default privileges for future objects", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  assert.match(preflight, /default_privilege_acl_inventory AS/);
+  assert.match(preflight, /pg_default_acl/);
+  assert.ok(preflight.includes("d.defaclobjtype IN ('r', 'S', 'f')"));
+  assert.ok(preflight.includes("r.rolname = 'anon'"));
+  assert.ok(preflight.includes("a.grantee = 0"));
+  assert.match(preflight, /default_privilege_acl_contract AS/);
+  assert.match(preflight, /can grant privileges automatically to future objects/);
+});
