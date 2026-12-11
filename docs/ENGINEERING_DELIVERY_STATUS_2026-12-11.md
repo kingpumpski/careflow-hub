@@ -105,3 +105,67 @@ This was a catalog, migration-ledger and advisor-only inspection. No production 
 4. Prepare a reviewed, forward-only production migration bundle and run all preflight, postflight, cross-facility, cross-department and financial behavior tests on the restored copy.
 5. Keep WHT certificate capture, facility onboarding, department delegation, letterhead persistence, notifications and official outstanding/aging/schedule outputs disabled until their exact live schema, RPC, grants, RLS and behavior contracts pass. Do not activate them from source/CI success alone.
 6. Obtain explicit data-owner approval and a production change window before applying any production migration or changing Auth/security configuration.
+
+## Production permission releases applied — 2026-12-11 (15:08 UTC)
+
+The earlier catalog-only statement above is historical and is superseded by the two narrowly scoped production releases below. These changes were applied to the confirmed `claims tracker` project (`jajfdgknctzqypdtvmxo`) after source review and disposable PostgreSQL tests.
+
+### Applied production migrations
+
+1. `20261211145241_harden_live_public_anonymous_access`
+   - Removed PUBLIC and anon privileges from all existing public-schema tables, views and sequences.
+   - Removed PUBLIC/anon default privileges for future public tables, functions and sequences created by `postgres`.
+   - Restricted the preauthorization fingerprint helpers to authenticated callers.
+   - Made the public preauthorization finalizer an invoker wrapper, restricted the private finalizer to authenticated callers, and made the lifecycle guard trigger-only.
+   - Pinned the reviewed trigger/helper SECURITY DEFINER search paths to empty.
+   - Postflight: 0 of 36 public relations retained anon table privileges; authenticated SELECT remained on all 36; postgres-owned public table/function/sequence default ACLs had zero PUBLIC/anon entries; no anon-executable functions remained in `public` or `security_internal`.
+
+2. `20261211150831_restore_system_administrator_and_claims_settlement_permissions`
+   - Made private permission and facility-access resolvers consistent with the public helpers: superuser/admin have the intended administrator bypass; ordinary users retain explicit-denial precedence.
+   - Restored the full permission catalogue for superuser/admin in `get_my_permissions()`.
+   - Added `claims.settlement.read` and `claims.settlement.write` to the permission catalogue and granted those dedicated permissions to superuser, admin and claims_officer.
+   - Did not grant claims_officer `payments.write` or `ledger.write`. Existing accounts_officer payment/ledger grants were preserved.
+   - Updated settlement-period SELECT/INSERT/UPDATE RLS to require facility access plus the dedicated settlement permission or the existing accounts payment permission. DELETE remains limited to system administrators.
+   - Department grants remain separate and are not folded into the global permission resolver.
+
+The corresponding source migrations and tests are in the repository. PR #304 and PR #306 were merged after all required SQL contract tests, disposable migration replay, quality, validation and dependency-security checks passed. PR #305 aligns the ACL source filename with its exact production ledger version; PR #307 aligns the administrator/settlement source filename with its exact production ledger version.
+
+### Live production postflight
+
+- Migration ledger: 76 rows; latest applied version `20261211150831`.
+- Public relations checked: 36; relations with anonymous table privileges: 0.
+- Functions in `public` and `security_internal` executable by anon: 0.
+- `facilities`, `facility_memberships`, `claims_settlement_periods` and `notifications` each still contain zero rows. No facility, officer membership, claim, settlement, notification or patient record was created or modified.
+- The claims-settlement permission catalogue entries and role grants now exist. This is role-level capability configuration only; it does not assign a user to a facility or department.
+- The Auth leaked-password-protection warning remains. Four authenticated SECURITY DEFINER helper RPCs remain advisor warnings by design; they return the caller's own role/permission/facility state, retain empty search paths and deny anon execution. Do not blanket-revoke them.
+- Supabase platform-owned `supabase_admin` default privileges were not changed: the migration runner cannot alter that role's defaults. The application migration owner `postgres` defaults are hardened. Do not attempt to change platform-owned defaults by granting role membership.
+
+### Corrected release diagnostic
+
+The facility letterhead implementation stores document-specific profiles in `facilities.settings` JSONB; it does not create a separate `facility_letterhead_settings` table. The production preflight has been corrected to check `facilities.settings` and the required letterhead RPCs instead of reporting that non-existent table as a blocker.
+
+### Schema objects still absent — production release remains incomplete
+
+The live catalog still lacks these 17 relations:
+
+- `settlement_exceptions`, `settlement_exception_audit_events`
+- `claims_settlement_remittances`, `claims_settlement_receipt_months`
+- `withholding_tax_receipts`, `withholding_tax_receipt_corrections`
+- `claim_cases`, `claim_case_events`, `claim_diagnosis_drafts`
+- `preauthorization_submissions`, `preauth_documents`, `preauthorization_audit_events`
+- `facility_departments`, `department_memberships`, `department_delegable_permissions`
+- `department_permission_delegation_authorities`, `department_permission_grants`
+
+The live `claims_settlement_periods` table still lacks `approved_gross_amount` and `actual_receipt_date`. The `claims_outstanding_periods` view still lacks the approved-gross, approval-variance, provisional/actual/certified WHT, certificate-count and approved-unpaid-balance fields. `notifications` still lacks `event_type` and `read_at`.
+
+The corresponding settlement remittance/exception, WHT receipt/correction/rate, facility onboarding/member, report/facility letterhead, individual claim-case and department delegation RPCs remain absent. The prepared-preauthorization finalizer's wrapper security is now corrected, but its private function still references the misspelled `public.pre_auth_submissions` relation and legacy `queued` status; the canonical prepared-only relation is absent. Preauthorization handoff therefore remains disabled.
+
+The legacy `claims_outstanding_periods` view still does not calculate certificate-backed WHT credits. No official outstanding balances, aging or schedule outputs may be enabled from that view.
+
+### Why the remaining schema release is still gated
+
+The production migration ledger and checked-in migration history are not yet a verified one-to-one provenance match. There are duplicate source version groups around `20260907140000`, `20260907144000` and `20260907145000`; the two `20260907144000` variants define materially different versions of the same document table and registration function. The disposable replay normalizes these collisions for testing; that does not establish what was historically applied in production.
+
+Do not run `supabase db push --linked`, mark candidate migrations as applied, or apply the remaining schema chain directly to production until the exact source-to-ledger crosswalk and a restored-production-copy rehearsal are complete. The backup workstream remains paused and PR #128 remains untouched; no paid Supabase branch was created.
+
+The next release sequence is: (1) reconcile the complete migration source tree against the 76-row live ledger using authoritative evidence, (2) restore a verified production backup into an approved non-production target, (3) rehearse the ordered forward-only schema bundle and run cross-facility, cross-department, WHT certificate, remittance/reversal, prepared-handoff, notification and document tests, then (4) schedule the approved production change window. Until those steps pass, keep facility onboarding, department delegation, WHT certificate capture, letterhead persistence, prepared handoff, notifications and certificate-backed receivables disabled.
