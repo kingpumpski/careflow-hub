@@ -1,3 +1,53 @@
+# Current authoritative production release state — 2026-12-11
+
+> This section supersedes older dated snapshots further down this file. For the detailed latest evidence, see `docs/ENGINEERING_DELIVERY_STATUS_2026-12-11.md`. Do not use historical 74-row/permissions-missing statements below as current facts.
+
+## Production project and verified releases
+
+- Target: `claims tracker`, Supabase ref `jajfdgknctzqypdtvmxo`.
+- Live migration ledger: **76 rows**, latest applied version `20261211150831`.
+- ACL release `20261211145241_harden_live_public_anonymous_access`: 0 of 36 public relations retain anonymous table privileges; authenticated SELECT remains available on all 36; postgres-owned public default ACLs have no PUBLIC/anon entries; no anon-executable functions remain in `public` or `security_internal`.
+- Permission release `20261211150831_restore_system_administrator_and_claims_settlement_permissions`: administrator permission resolver consistency restored; `claims.settlement.read/write` exist in the catalogue and are granted to `superuser`, `admin`, and `claims_officer`; claims officers were not granted `payments.write` or `ledger.write`; existing accounts-officer payment permissions remain.
+- Settlement-period SELECT/INSERT/UPDATE policies now enforce facility access and either dedicated settlement permissions or existing accounts payment permissions. DELETE remains administrator-only.
+- PRs #304, #306, #305, #307 and #309 are merged after their required repository checks. The exact migration filenames now match the two newly recorded production ledger versions.
+
+## Remaining production blockers — do not enable
+
+The latest live preflight still reports **17 required relations absent**:
+
+- Settlement exceptions and audit events.
+- Remittance ledger and receipt-month view.
+- WHT certificate receipts and correction ledger.
+- Individual claim cases, claim events and diagnosis drafts.
+- Canonical prepared-preauthorization submissions, documents and audit events.
+- Facility departments, department memberships, delegable permissions, delegation authorities and grants.
+
+Additional missing contracts:
+- `claims_settlement_periods.approved_gross_amount` and `actual_receipt_date`.
+- Certificate-backed outstanding-view columns and receipt join; the current legacy view is not safe for official receivables, aging or schedule generation.
+- `notifications.event_type` and `read_at`, plus audit-driven notification routing.
+- Required settlement, WHT, facility administration, letterhead, claim-case, settlement-exception and department RPCs.
+- The private prepared-preauthorization finalizer still references the misspelled `public.pre_auth_submissions` and legacy `queued` status; the canonical prepared-only relation is absent.
+- Department lifecycle mutex and RPC contracts are absent.
+
+Current live row counts remain zero for facilities, facility memberships, claims settlement periods and notifications. No facility, officer membership, claim, settlement or patient records were created or modified.
+
+## Release gate
+
+**Do not apply the remaining schema chain to production yet.** The repository and production migration history still need a complete semantic crosswalk; three historical duplicate source-version groups remain unresolved. A clean disposable PostgreSQL replay is necessary but does not replace a verified production backup and successful restored-copy rehearsal. Backup feature development remains on hold and PR #128 remains untouched; do not create a paid Supabase branch.
+
+Before the next production DDL release:
+1. Obtain and verify an owner-approved backup of the current production database and required Auth/Storage configuration.
+2. Restore it to an approved non-production target without creating a paid Supabase branch.
+3. Reconcile the complete 76-row live ledger—including recorded SQL statements—against source migrations; do not infer equivalence from filenames.
+4. Build and rehearse a forward-only schema release for remittances/reversals, receipt-month reporting, WHT certificates/corrections and certificate-backed receivables, settlement exceptions, claim cases, prepared handoff, department delegation, facility settings/letterheads and notifications.
+5. Verify every function signature/body, SECURITY DEFINER/search_path, effective grants, RLS predicate, indexes, Storage policy and cross-facility/cross-department behavior on the restored copy.
+6. Obtain explicit production-owner approval and a change window. Keep all affected feature flags disabled until the live postflight and controlled behavior tests pass.
+
+No `supabase db push --linked`, migration-ledger repair, bulk migration replay, broad permission grant, Auth setting change or feature-flag activation is authorized by this document.
+
+---
+
 # CareFlow Hub — Release Readiness
 
 ## Release policy
