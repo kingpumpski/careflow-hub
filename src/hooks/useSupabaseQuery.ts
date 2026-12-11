@@ -23,11 +23,11 @@ const STALE_TIME_MS = 60_000;
 const GC_TIME_MS = 10 * 60_000;
 
 const READ_PERMISSIONS_BY_TABLE: Partial<Record<TableName, Permission[]>> = {
-  insurance_companies: ["masterdata.write", "claims.read", "claims.settlement.read", "payments.read", "preauth.read", "reports.read", "analytics.read"],
+  insurance_companies: ["masterdata.write", "claims.read", "payments.read", "preauth.read", "reports.read", "analytics.read"],
   client_companies: ["masterdata.write", "claims.read"], doctors: ["masterdata.write"], procedures: ["masterdata.write", "claims.read"],
   patients: ["claims.read", "preauth.read"], pre_authorizations: ["preauth.read"], preauth_items: ["preauth.read"],
   preauth_versions: ["preauth.read"], preauth_email_log: ["preauth.read"], claims: ["claims.read"], payments: ["payments.read"],
-  withholding_tax: ["payments.read", "claims.settlement.read", "ledger.read", "reports.read"], withholding_tax_receipts: ["payments.read", "ledger.read"], withholding_tax_receipt_corrections: ["payments.read", "ledger.read"], system_settings: ["settings.manage"],
+  withholding_tax: ["payments.read", "ledger.read", "reports.read"], withholding_tax_receipts: ["payments.read", "ledger.read"], withholding_tax_receipt_corrections: ["payments.read", "ledger.read"], system_settings: ["settings.manage"],
   diagnosis_codes: ["preauth.read", "claims.read"], procedure_templates: ["preauth.read"], preauth_catalog_items: ["preauth.read", "claims.read"],
   ledger_entries: ["ledger.read", "reports.read"], audit_logs: ["audit.read"], user_roles: ["users.manage"],
   claims_settlement_periods: ["payments.read", "claims.settlement.read", "reports.read"], claims_settlement_remittances: ["payments.read", "claims.settlement.read"], claims_settlement_receipt_months: ["payments.read", "claims.settlement.read"], settlement_exceptions: ["payments.read", "claims.settlement.read"], settlement_exception_audit_events: ["payments.read", "claims.settlement.read"],
