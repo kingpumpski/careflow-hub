@@ -200,3 +200,32 @@ test("anonymous and PUBLIC ACL checks include department delegation and notifica
     "notifications",
   ]) assert.ok(aclContract.includes("('" + relation + "')"), "anonymous/PUBLIC ACL check must include " + relation);
 });
+
+
+test("department RPC wrappers and internal lifecycle functions retain distinct security boundaries", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  for (const rpc of [
+    "create_facility_department",
+    "set_department_member",
+    "set_facility_department_active",
+    "set_department_delegable_permission",
+    "set_department_permission_delegation_authority",
+    "revoke_department_permission_delegation_authority",
+    "grant_department_permission",
+    "revoke_department_permission_grant",
+  ]) assert.ok(preflight.includes("('public', '" + rpc + "'"), "public invoker contract must include " + rpc);
+  for (const rpc of [
+    "set_department_member",
+    "set_department_delegable_permission",
+    "set_department_permission_delegation_authority",
+    "revoke_department_permission_delegation_authority",
+    "grant_department_permission",
+    "revoke_department_permission_grant",
+    "set_facility_department_active",
+  ]) assert.ok(preflight.includes("('security_internal', '" + rpc + "'"), "private definer contract must include " + rpc);
+  assert.match(preflight, /department_rpc_security_contract AS/);
+  assert.match(preflight, /department_lifecycle_mutex_contract AS/);
+  assert.match(preflight, /pg_advisory_xact_lock\(1413696847, 1\)/);
+  assert.match(preflight, /lock_department_lifecycle_before_facility_membership_status/);
+  assert.match(preflight, /explicit PUBLIC execute remains/);
+});
