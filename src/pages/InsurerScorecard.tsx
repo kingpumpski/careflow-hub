@@ -22,7 +22,15 @@ export default function InsurerScorecard() {
       const submitted = insClaims.reduce((s: number, c: any) => s + Number(c.claim_amount || 0), 0);
       const rejected = insClaims.filter((c: any) => c.status === "rejected").reduce((s: number, c: any) => s + Number(c.claim_amount || 0), 0);
       const paid = insPayments.reduce((s: number, p: any) => s + Number(p.amount_paid || 0), 0);
-      const insurerReceivables = receivableRows.filter((row) => row.insurance_company_id === ins.id);\n      // Never treat advice-only or provisional WHT as a receivable credit.\n      // The certificate-backed view is the sole source for this scorecard balance.\n      const outstanding = receivableSourceAvailable\n        ? insurerReceivables.reduce((sum, row) => sum + Number(row.outstanding_amount || 0), 0)\n        : null;\n      const certifiedWht = receivableSourceAvailable\n        ? insurerReceivables.reduce((sum, row) => sum + Number(row.certified_withholding_tax_amount ?? row.withholding_tax_amount ?? 0), 0)\n        : null;
+      const insurerReceivables = receivableRows.filter((row) => row.insurance_company_id === ins.id);
+      // Never treat advice-only or provisional WHT as a receivable credit.
+      // The certificate-backed view is the sole source for this scorecard balance.
+      const outstanding = receivableSourceAvailable
+        ? insurerReceivables.reduce((sum, row) => sum + Number(row.outstanding_amount || 0), 0)
+        : null;
+      const certifiedWht = receivableSourceAvailable
+        ? insurerReceivables.reduce((sum, row) => sum + Number(row.certified_withholding_tax_amount ?? row.withholding_tax_amount ?? 0), 0)
+        : null;
       const denialRate = submitted > 0 ? (rejected / submitted) * 100 : 0;
       const recoveryRate = submitted > 0 ? (paid / submitted) * 100 : 0;
 
@@ -49,7 +57,8 @@ export default function InsurerScorecard() {
   const totals = useMemo(() => ({
     submitted: rows.reduce((s, r) => s + r.submitted, 0),
     paid: rows.reduce((s, r) => s + r.paid, 0),
-    outstanding: rows.every((row) => row.outstanding !== null) ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,\n    certifiedWht: rows.every((row) => row.certifiedWht !== null) ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
+    outstanding: rows.every((row) => row.outstanding !== null) ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,
+    certifiedWht: rows.every((row) => row.certifiedWht !== null) ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
   }), [rows]);
 
   return (
@@ -62,7 +71,8 @@ export default function InsurerScorecard() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="stat-card"><p className="text-sm text-muted-foreground">Total Submitted</p><p className="text-2xl font-bold mt-1">GH¢ {totals.submitted.toLocaleString()}</p></div>
         <div className="stat-card"><p className="text-sm text-muted-foreground">Total Collected</p><p className="text-2xl font-bold mt-1 text-success">GH¢ {totals.paid.toLocaleString()}</p></div>
-        <div className="stat-card"><p className="text-sm text-muted-foreground">WHT Certificate Credits</p><p className="text-2xl font-bold mt-1"> {totals.certifiedWht === null ? "Unavailable" : `GH¢ ${totals.certifiedWht.toLocaleString()}`}</p></div>\n        <div className="stat-card"><p className="text-sm text-muted-foreground">Total Outstanding</p><p className="text-2xl font-bold mt-1 text-warning">{totals.outstanding === null ? "Unavailable" : `GH¢ ${totals.outstanding.toLocaleString()}`}</p><p className="text-xs text-muted-foreground">Only received tax certificates reduce this balance.</p></div>
+        <div className="stat-card"><p className="text-sm text-muted-foreground">WHT Certificate Credits</p><p className="text-2xl font-bold mt-1"> {totals.certifiedWht === null ? "Unavailable" : `GH¢ ${totals.certifiedWht.toLocaleString()}`}</p></div>
+        <div className="stat-card"><p className="text-sm text-muted-foreground">Total Outstanding</p><p className="text-2xl font-bold mt-1 text-warning">{totals.outstanding === null ? "Unavailable" : `GH¢ ${totals.outstanding.toLocaleString()}`}</p><p className="text-xs text-muted-foreground">Only received tax certificates reduce this balance.</p></div>
       </div>
 
       <div className="stat-card overflow-x-auto">
