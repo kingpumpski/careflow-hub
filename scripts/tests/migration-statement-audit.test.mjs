@@ -72,3 +72,22 @@ test("reports duplicate ledger versions without silently deduplicating rows", ()
   ]);
   assert.equal(report.evidence.ledgerExportSha256, "a".repeat(64));
 });
+
+
+test("reports duplicate 14-digit source migration timestamps without collapsing files", () => {
+  const report = auditMigrationStatements({
+    migrationFiles: [
+      { name: "20260907140000_first.sql", content: "SELECT 1;" },
+      { name: "20260907140000_second.sql", content: "SELECT 2;" },
+      { name: "20260907140100_third.sql", content: "SELECT 3;" },
+      { name: "not_a_timestamp.sql", content: "SELECT 4;" },
+    ],
+    ledgerExport: [],
+  });
+  assert.equal(report.summary.duplicateSourceTimestamps, 1);
+  assert.deepEqual(report.sourceIntegrity.duplicateTimestamps, [{
+    version: "20260907140000",
+    sourceFiles: ["20260907140000_first.sql", "20260907140000_second.sql"],
+  }]);
+  assert.equal(report.summary.sourceFiles, 4);
+});
