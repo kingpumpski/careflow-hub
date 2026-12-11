@@ -1,15 +1,17 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isPrivateLanDevOrigin } from "./privateLanOrigin.ts";
 
 const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((v) => v.trim()).filter(Boolean);
 const VALID_ROLES = new Set(["superuser", "admin", "claims_officer", "accounts_officer", "data_entry_officer", "auditor", "viewer"]);
 const MAX_PERMISSION_KEYS = 100;
-const isAllowedOrigin = (origin: string | null) => !origin || allowedOrigins.includes(origin) || origin === "https://kingpumpski.github.io" || origin === "http://kingpumpski.github.io" || /^https?:\/\/localhost:\d+$/.test(origin) || /^https:\/\/[-a-z0-9]+\.app\.github\.dev$/.test(origin);
+const isAllowedOrigin = (origin: string | null) => !origin || allowedOrigins.includes(origin) || origin === "https://kingpumpski.github.io" || origin === "http://kingpumpski.github.io" || /^https?:\/\/localhost:\d+$/.test(origin) || /^https:\/\/[-a-z0-9]+\.app\.github\.dev$/.test(origin) || isPrivateLanDevOrigin(origin);
 const corsHeaders = (req: Request) => {
   const origin = req.headers.get("Origin");
   return {
     ...(isAllowedOrigin(origin) && origin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "600",
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
   };
