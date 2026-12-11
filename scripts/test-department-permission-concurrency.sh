@@ -18,11 +18,11 @@ trap 'rm -rf "$race_dir"' EXIT
 start_ms="$(date +%s%3N)"
 
 # Two independent PostgreSQL sessions overlap deliberately. Each holds the
-# same transaction-scoped mutex for two seconds. Without serialization their
-# combined duration is approximately two seconds; with it, approximately four.
+# same transaction-scoped mutex for three seconds. Without serialization their
+# combined duration is approximately three seconds; with it, approximately six.
 (
   psql "$db_url" --no-psqlrc --set ON_ERROR_STOP=1 --quiet --command \
-    "BEGIN; SELECT security_internal.lock_department_permission_lifecycle(); SELECT pg_sleep(2); COMMIT;" \
+    "BEGIN; SELECT security_internal.lock_department_permission_lifecycle(); SELECT pg_sleep(3); COMMIT;" \
     >"$race_dir/first" 2>&1
 ) &
 first_pid=$!
@@ -49,7 +49,7 @@ fi
 
 (
   psql "$db_url" --no-psqlrc --set ON_ERROR_STOP=1 --quiet --command \
-    "BEGIN; SELECT security_internal.lock_department_permission_lifecycle(); SELECT pg_sleep(2); COMMIT;" \
+    "BEGIN; SELECT security_internal.lock_department_permission_lifecycle(); SELECT pg_sleep(3); COMMIT;" \
     >"$race_dir/second" 2>&1
 ) &
 second_pid=$!
@@ -58,7 +58,7 @@ wait "$first_pid" || { cat "$race_dir/first" >&2; exit 1; }
 wait "$second_pid" || { cat "$race_dir/second" >&2; exit 1; }
 elapsed_ms="$(( $(date +%s%3N) - start_ms ))"
 
-if (( elapsed_ms < 3500 )); then
+if (( elapsed_ms < 5000 )); then
   echo "Expected the two independent lifecycle transactions to serialize; elapsed ${elapsed_ms}ms." >&2
   cat "$race_dir/first" "$race_dir/second" >&2
   exit 1
