@@ -587,6 +587,86 @@ facility_logo_policy_contract AS (
       ELSE 'public read and facility-member settings.manage write policies present'
     END AS observed
 ),
+department_rpc_security_targets(schema_name, function_name, identity_arguments, expected_security) AS (
+  VALUES
+    ('public', 'create_facility_department', 'uuid,text,text,text', 'invoker'),
+    ('public', 'set_department_member', 'uuid,uuid,boolean,boolean,text', 'invoker'),
+    ('public', 'set_facility_department_active', 'uuid,boolean,text', 'invoker'),
+    ('public', 'set_department_delegable_permission', 'text,boolean,text', 'invoker'),
+    ('public', 'set_department_permission_delegation_authority', 'uuid,uuid,text,timestamp with time zone,text', 'invoker'),
+    ('public', 'revoke_department_permission_delegation_authority', 'uuid,text', 'invoker'),
+    ('public', 'grant_department_permission', 'uuid,uuid,text,timestamp with time zone,text', 'invoker'),
+    ('public', 'revoke_department_permission_grant', 'uuid,text', 'invoker'),
+    ('security_internal', 'set_department_member', 'uuid,uuid,boolean,boolean,text', 'definer'),
+    ('security_internal', 'set_department_delegable_permission', 'text,boolean,text', 'definer'),
+    ('security_internal', 'set_department_permission_delegation_authority', 'uuid,uuid,text,timestamp with time zone,text', 'definer'),
+    ('security_internal', 'revoke_department_permission_delegation_authority', 'uuid,text', 'definer'),
+    ('security_internal', 'grant_department_permission', 'uuid,uuid,text,timestamp with time zone,text', 'definer'),
+    ('security_internal', 'revoke_department_permission_grant', 'uuid,text', 'definer'),
+    ('security_internal', 'set_facility_department_active', 'uuid,boolean,text', 'definer')
+),
+department_rpc_security_contract AS (
+  SELECT
+    'department RPC security: ' || target.schema_name || '.' || target.function_name AS check_name,
+    CASE target.expected_security
+      WHEN 'invoker' THEN 'SECURITY INVOKER, empty search_path, authenticated execute, anon/PUBLIC denied'
+      ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon/PUBLIC denied'
+    END::text AS expected,
+    CASE
+      WHEN p.oid IS NULL THEN 'missing exact signature (' || target.identity_arguments || ')'
+      WHEN target.expected_security = 'invoker' AND p.prosecdef
+        THEN 'public wrapper must remain SECURITY INVOKER'
+      WHEN target.expected_security = 'definer' AND NOT p.prosecdef
+        THEN 'internal lifecycle function must remain SECURITY DEFINER'
+      WHEN NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+        THEN 'function search_path is not empty'
+      WHEN NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        THEN 'authenticated execute is missing'
+      WHEN has_function_privilege('anon', p.oid, 'EXECUTE')
+        THEN 'anon or PUBLIC can execute function'
+      WHEN EXISTS (
+        SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+        WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+      ) THEN 'explicit PUBLIC execute remains'
+      ELSE CASE target.expected_security
+        WHEN 'invoker' THEN 'SECURITY INVOKER, empty search_path, authenticated execute, anon/PUBLIC denied'
+        ELSE 'SECURITY DEFINER, empty search_path, authenticated execute, anon/PUBLIC denied'
+      END
+    END AS observed
+  FROM department_rpc_security_targets target
+  LEFT JOIN pg_proc p
+    ON p.oid = to_regprocedure(
+      target.schema_name || '.' || target.function_name || '(' || target.identity_arguments || ')'
+    )::oid
+),
+department_lifecycle_mutex_contract AS (
+  SELECT
+    'department permission lifecycle mutex and trigger ordering' AS check_name,
+    'private transaction advisory mutex and BEFORE UPDATE STATEMENT membership trigger present'::text AS expected,
+    CASE
+      WHEN lock_fn.oid IS NULL THEN 'department lifecycle mutex function is missing'
+      WHEN position('pg_advisory_xact_lock(1413696847, 1)' IN pg_get_functiondef(lock_fn.oid)) = 0
+        THEN 'department lifecycle mutex namespace or transaction lock is missing'
+      WHEN has_function_privilege('authenticated', lock_fn.oid, 'EXECUTE')
+        OR has_function_privilege('anon', lock_fn.oid, 'EXECUTE')
+        OR EXISTS (
+          SELECT 1 FROM aclexplode(coalesce(lock_fn.proacl, acldefault('f', lock_fn.proowner))) a
+          WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+        ) THEN 'department lifecycle mutex must not be executable by clients or PUBLIC'
+      WHEN trigger_row.oid IS NULL THEN 'facility membership BEFORE UPDATE STATEMENT mutex trigger is missing'
+      ELSE 'private transaction advisory mutex and BEFORE UPDATE STATEMENT membership trigger present'
+    END AS observed
+  FROM (SELECT to_regprocedure('security_internal.lock_department_permission_lifecycle()') AS oid) target
+  LEFT JOIN pg_proc lock_fn ON lock_fn.oid = target.oid
+  LEFT JOIN pg_trigger trigger_row
+    ON trigger_row.tgrelid = to_regclass('public.facility_memberships')
+   AND trigger_row.tgname = 'lock_department_lifecycle_before_facility_membership_status'
+   AND NOT trigger_row.tgisinternal
+   AND (trigger_row.tgtype & 2) = 2
+   AND (trigger_row.tgtype & 16) = 16
+   AND (trigger_row.tgtype & 1) = 0
+   AND trigger_row.tgfoid = to_regprocedure('security_internal.lock_department_lifecycle_before_facility_membership_status()')
+),
 anonymous_operational_acl_contract AS (
   SELECT
     'anonymous operational table ACLs: ' || t.table_name AS check_name,
@@ -706,6 +786,8 @@ FROM (
   UNION ALL SELECT * FROM wht_receipt_correction_rpc_contract
   UNION ALL SELECT * FROM wht_receipt_table_contract
   UNION ALL SELECT * FROM facility_letterhead_rpc_contract
+  UNION ALL SELECT * FROM department_rpc_security_contract
+  UNION ALL SELECT * FROM department_lifecycle_mutex_contract
   UNION ALL SELECT * FROM facility_logo_bucket_contract
   UNION ALL SELECT * FROM facility_logo_policy_contract
   UNION ALL SELECT * FROM anonymous_operational_acl_contract
