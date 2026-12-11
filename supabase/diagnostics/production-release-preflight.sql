@@ -703,6 +703,32 @@ anonymous_operational_acl_contract AS (
   ) AS t(table_name)
   LEFT JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t.table_name))
 ),
+default_privilege_acl_inventory AS (
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'owner', pg_get_userbyid(d.defaclrole),
+    'object_type', d.defaclobjtype,
+    'schema', n.nspname,
+    'grantee', CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE r.rolname END,
+    'privilege', a.privilege_type
+  ) ORDER BY pg_get_userbyid(d.defaclrole), d.defaclobjtype, r.rolname, a.privilege_type), '[]'::jsonb) AS details
+  FROM pg_default_acl d
+  JOIN pg_namespace n ON n.oid = d.defaclnamespace
+  CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+  LEFT JOIN pg_roles r ON r.oid = a.grantee
+  WHERE n.nspname = 'public'
+    AND d.defaclobjtype IN ('r', 'S', 'f')
+    AND (a.grantee = 0 OR r.rolname = 'anon')
+),
+default_privilege_acl_contract AS (
+  SELECT
+    'inventory: anonymous/PUBLIC default privileges in public schema' AS check_name,
+    'no anon/PUBLIC default privileges for tables, sequences or functions'::text AS expected,
+    CASE
+      WHEN details = '[]'::jsonb THEN 'no anon/PUBLIC default privileges for tables, sequences or functions'
+      ELSE 'REVIEW: anon/PUBLIC default ACLs can grant privileges automatically to future objects: ' || details::text
+    END AS observed
+  FROM default_privilege_acl_inventory
+),
 inspected_tables(table_name) AS (
   SELECT relation_name FROM required_relations
   UNION
@@ -793,6 +819,7 @@ FROM (
   UNION ALL SELECT * FROM anonymous_operational_acl_contract
   UNION ALL SELECT * FROM table_access_inventory_check
   UNION ALL SELECT * FROM policy_definition_inventory_check
+  UNION ALL SELECT * FROM default_privilege_acl_contract
   UNION ALL SELECT * FROM ledger_check
 ) checks
 ORDER BY
