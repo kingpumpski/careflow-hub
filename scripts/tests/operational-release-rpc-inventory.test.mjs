@@ -61,8 +61,9 @@ test("production release preflight includes the full outstanding relation and RP
     "withholding_tax_receipt_corrections",
     "claim_diagnosis_drafts",
     "preauth_documents",
-    "facility_letterhead_settings",
+    "facilities",
   ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
+  assert.ok(preflight.includes("('facilities', 'settings')"), "letterhead document profiles must be checked in facilities.settings JSONB");
   for (const rpc of [
     "get_configured_withholding_tax_rate",
     "set_facility_provisional_wht_rate",
@@ -130,7 +131,6 @@ test("production preflight denies anonymous and PUBLIC table privileges across a
     "claim_cases",
     "claim_case_events",
     "claim_diagnosis_drafts",
-    "facility_letterhead_settings",
     "preauth_documents",
   ]) assert.ok(aclContract.includes("('" + relation + "')"), "anonymous/PUBLIC ACL check must include " + relation);
   assert.ok(aclContract.includes("has_table_privilege('anon'"), "ACL check must inspect effective anon privileges");
