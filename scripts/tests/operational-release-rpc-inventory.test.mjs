@@ -136,3 +136,37 @@ test("production preflight denies anonymous and PUBLIC table privileges across a
   assert.ok(aclContract.includes("has_table_privilege('anon'"), "ACL check must inspect effective anon privileges");
   assert.ok(aclContract.includes("a.grantee = 0"), "ACL check must inspect explicit PUBLIC grants");
 });
+
+
+test("production release preflight covers facility-scoped department delegation and notification read state", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  for (const relation of [
+    "facility_departments",
+    "department_memberships",
+    "department_delegable_permissions",
+    "department_permission_delegation_authorities",
+    "department_permission_grants",
+    "notifications",
+  ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
+  for (const [table, column] of [
+    ["facility_departments", "facility_id"],
+    ["department_memberships", "department_id"],
+    ["department_memberships", "facility_membership_id"],
+    ["department_permission_delegation_authorities", "supervisor_membership_id"],
+    ["department_permission_grants", "authority_id"],
+    ["notifications", "event_type"],
+    ["notifications", "read_at"],
+  ]) assert.ok(preflight.includes("('" + table + "', '" + column + "')"), "preflight must include column " + table + "." + column);
+  for (const rpc of [
+    "create_facility_department",
+    "set_department_member",
+    "get_facility_departments",
+    "get_department_members",
+    "get_department_permission_grants",
+    "grant_department_permission",
+    "revoke_department_permission_grant",
+    "get_department_permission_grant_history",
+    "get_department_permission_delegation_authority_history",
+  ]) assert.ok(preflight.includes("('" + rpc + "')"), "preflight must include public department RPC " + rpc);
+  assert.match(preflight, /-- CareFlow Hub production-release preflight \(READ ONLY\)/);
+});
