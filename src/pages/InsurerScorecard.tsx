@@ -2,11 +2,18 @@ import { useMemo } from "react";
 import { Shield, TrendingUp, TrendingDown } from "lucide-react";
 import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
 import SortableHeader, { useSort } from "@/components/shared/SortableHeader";
+import { databaseCapabilities } from "@/config/databaseCapabilities";
 
 export default function InsurerScorecard() {
   const { data: insurers } = useSupabaseQuery("insurance_companies");
   const { data: claims } = useSupabaseQuery("claims");
   const { data: payments } = useSupabaseQuery("payments");
+  const { data: receivables, error: receivablesError } = useSupabaseQuery("claims_outstanding_periods", {
+    enabled: databaseCapabilities.withholdingTaxCertificateReceipts,
+    missingSchemaBehavior: "error",
+  });
+  const receivableSourceAvailable = databaseCapabilities.withholdingTaxCertificateReceipts && !receivablesError;
+  const receivableRows = (receivables || []) as any[];
 
   const rows = useMemo(() => {
     return (insurers || []).map((ins: any) => {
@@ -15,7 +22,7 @@ export default function InsurerScorecard() {
       const submitted = insClaims.reduce((s: number, c: any) => s + Number(c.claim_amount || 0), 0);
       const rejected = insClaims.filter((c: any) => c.status === "rejected").reduce((s: number, c: any) => s + Number(c.claim_amount || 0), 0);
       const paid = insPayments.reduce((s: number, p: any) => s + Number(p.amount_paid || 0), 0);
-      const outstanding = submitted - rejected - paid;
+      const insurerReceivables = receivableRows.filter((row) => row.insurance_company_id === ins.id);\n      // Never treat advice-only or provisional WHT as a receivable credit.\n      // The certificate-backed view is the sole source for this scorecard balance.\n      const outstanding = receivableSourceAvailable\n        ? insurerReceivables.reduce((sum, row) => sum + Number(row.outstanding_amount || 0), 0)\n        : null;\n      const certifiedWht = receivableSourceAvailable\n        ? insurerReceivables.reduce((sum, row) => sum + Number(row.certified_withholding_tax_amount ?? row.withholding_tax_amount ?? 0), 0)\n        : null;
       const denialRate = submitted > 0 ? (rejected / submitted) * 100 : 0;
       const recoveryRate = submitted > 0 ? (paid / submitted) * 100 : 0;
 
@@ -31,18 +38,18 @@ export default function InsurerScorecard() {
       return {
         name: ins.company_name,
         claims_count: insClaims.length,
-        submitted, rejected, paid, outstanding,
+        submitted, rejected, paid, outstanding, certifiedWht,
         denialRate, recoveryRate, avgDaysToPay, riskScore,
       };
     }).filter((r: any) => r.claims_count > 0);
-  }, [insurers, claims, payments]);
+  }, [insurers, claims, payments, receivableRows, receivableSourceAvailable]);
 
   const { sorted, sort, handleSort } = useSort(rows, "submitted");
 
   const totals = useMemo(() => ({
     submitted: rows.reduce((s, r) => s + r.submitted, 0),
     paid: rows.reduce((s, r) => s + r.paid, 0),
-    outstanding: rows.reduce((s, r) => s + r.outstanding, 0),
+    outstanding: rows.every((row) => row.outstanding !== null) ? rows.reduce((s, r) => s + (r.outstanding ?? 0), 0) : null,\n    certifiedWht: rows.every((row) => row.certifiedWht !== null) ? rows.reduce((s, r) => s + (r.certifiedWht ?? 0), 0) : null,
   }), [rows]);
 
   return (
@@ -52,10 +59,10 @@ export default function InsurerScorecard() {
         <p className="page-description">Per-insurer revenue, denial rate, recovery rate, payment turnaround, and composite risk score.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="stat-card"><p className="text-sm text-muted-foreground">Total Submitted</p><p className="text-2xl font-bold mt-1">GH¢ {totals.submitted.toLocaleString()}</p></div>
         <div className="stat-card"><p className="text-sm text-muted-foreground">Total Collected</p><p className="text-2xl font-bold mt-1 text-success">GH¢ {totals.paid.toLocaleString()}</p></div>
-        <div className="stat-card"><p className="text-sm text-muted-foreground">Total Outstanding</p><p className="text-2xl font-bold mt-1 text-warning">GH¢ {totals.outstanding.toLocaleString()}</p></div>
+        <div className="stat-card"><p className="text-sm text-muted-foreground">WHT Certificate Credits</p><p className="text-2xl font-bold mt-1"> {totals.certifiedWht === null ? "Unavailable" : `GH¢ ${totals.certifiedWht.toLocaleString()}`}</p></div>\n        <div className="stat-card"><p className="text-sm text-muted-foreground">Total Outstanding</p><p className="text-2xl font-bold mt-1 text-warning">{totals.outstanding === null ? "Unavailable" : `GH¢ ${totals.outstanding.toLocaleString()}`}</p><p className="text-xs text-muted-foreground">Only received tax certificates reduce this balance.</p></div>
       </div>
 
       <div className="stat-card overflow-x-auto">
@@ -91,7 +98,7 @@ export default function InsurerScorecard() {
               </tr>
             ))}
             {sorted.length === 0 && (
-              <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No insurer activity yet</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-muted-foreground">No insurer activity yet</td></tr>
             )}
           </tbody>
         </table>
