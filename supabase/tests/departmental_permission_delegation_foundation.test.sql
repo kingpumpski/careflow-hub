@@ -159,7 +159,7 @@ BEGIN
     RAISE EXCEPTION 'Scoped permission predicate is missing caller, expiry, revocation or fixed-search-path safeguards';
   END IF;
 
-  SELECT pg_get_functiondef('security_internal.set_department_delegable_permission(text,boolean,text)'::regprocedure)
+  SELECT pg_get_functiondef('security_internal.set_department_delegable_permission_unlocked(text,boolean,text)'::regprocedure)
     INTO v_definition;
   IF position('users.manage' IN v_definition) = 0
      OR position('settings.manage' IN v_definition) = 0
@@ -170,7 +170,7 @@ BEGIN
     RAISE EXCEPTION 'Protected permission denylist is missing from the delegation allowlist control';
   END IF;
 
-  SELECT pg_get_functiondef('security_internal.set_facility_department_active(uuid,boolean,text)'::regprocedure)
+  SELECT pg_get_functiondef('security_internal.set_facility_department_active_unlocked(uuid,boolean,text)'::regprocedure)
     INTO v_definition;
   IF position('department_permission_grants' IN v_definition) = 0
      OR position('department_permission_delegation_authorities' IN v_definition) = 0
@@ -187,14 +187,14 @@ BEGIN
     RAISE EXCEPTION 'Delegation authority history must be visible only to the system superuser or the supervisor who owns it';
   END IF;
 
-  SELECT pg_get_functiondef('security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure)
+  SELECT pg_get_functiondef('security_internal.set_department_member_unlocked(uuid,uuid,boolean,boolean,text)'::regprocedure)
     INTO v_definition;
   IF position('v_was_supervisor' IN v_definition) = 0
      OR position('supervisor designation removed' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Removing supervisor designation must revoke the supervisor authority and its grants';
   END IF;
 
-  SELECT pg_get_functiondef('security_internal.grant_department_permission(uuid,uuid,text,timestamptz,text)'::regprocedure)
+  SELECT pg_get_functiondef('security_internal.grant_department_permission_unlocked(uuid,uuid,text,timestamptz,text)'::regprocedure)
     INTO v_definition;
   IF position('p_recipient_user_id = v_actor' IN v_definition) = 0
      OR position('90 days' IN v_definition) = 0

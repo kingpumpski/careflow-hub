@@ -31,7 +31,7 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
-    'security_internal.revoke_department_permission_grant(uuid,text)'::regprocedure
+    'security_internal.revoke_department_permission_grant_unlocked(uuid,text)'::regprocedure
   ) INTO v_definition;
   IF position('revoked_at IS NOT NULL' IN v_definition) = 0
      OR position('dm.active = true' IN v_definition) = 0
@@ -43,7 +43,7 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
-    'security_internal.revoke_department_permission_delegation_authority(uuid,text)'::regprocedure
+    'security_internal.revoke_department_permission_delegation_authority_unlocked(uuid,text)'::regprocedure
   ) INTO v_definition;
   IF position('revoked_at IS NOT NULL' IN v_definition) = 0
      OR position('WHERE g.authority_id = p_authority_id AND g.revoked_at IS NULL' IN v_definition) = 0
@@ -54,7 +54,7 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
-    'security_internal.set_department_member(uuid,uuid,boolean,boolean,text)'::regprocedure
+    'security_internal.set_department_member_unlocked(uuid,uuid,boolean,boolean,text)'::regprocedure
   ) INTO v_definition;
   IF position('NOT p_active' IN v_definition) = 0
      OR position('v_was_supervisor AND NOT coalesce(p_is_supervisor, false)' IN v_definition) = 0
@@ -67,7 +67,7 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
-    'security_internal.set_facility_department_active(uuid,boolean,text)'::regprocedure
+    'security_internal.set_facility_department_active_unlocked(uuid,boolean,text)'::regprocedure
   ) INTO v_definition;
   IF position('IF NOT p_active THEN' IN v_definition) = 0
      OR position('UPDATE public.department_permission_grants' IN v_definition) = 0
@@ -107,7 +107,7 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
-    'security_internal.set_department_delegable_permission(text,boolean,text)'::regprocedure
+    'security_internal.set_department_delegable_permission_unlocked(text,boolean,text)'::regprocedure
   ) INTO v_definition;
   IF position('IF NOT p_enabled THEN' IN v_definition) = 0
      OR position('revoke_delegation_disabled' IN v_definition) = 0
