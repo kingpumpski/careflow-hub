@@ -35,7 +35,14 @@ required_relations(relation_name) AS (
     ('preauth_document_registry'),
     ('preauth_handoff_log'),
     ('preauth_email_log'),
-    ('facility_letterhead_settings')
+    ('facility_letterhead_settings'),
+    -- Department delegation is facility-bound and must remain separate from global RBAC.
+    ('facility_departments'),
+    ('department_memberships'),
+    ('department_delegable_permissions'),
+    ('department_permission_delegation_authorities'),
+    ('department_permission_grants'),
+    ('notifications')
 ),
 required_columns(table_name, column_name) AS (
   VALUES
@@ -55,7 +62,24 @@ required_columns(table_name, column_name) AS (
     ('claims_outstanding_periods', 'approval_variance'),
     ('claims_outstanding_periods', 'approved_unpaid_balance'),
     ('claims_outstanding_periods', 'certificate_entry_count'),
-    ('claims_outstanding_periods', 'certified_withholding_tax_amount')
+    ('claims_outstanding_periods', 'certified_withholding_tax_amount'),
+    ('facility_departments', 'facility_id'),
+    ('facility_departments', 'code'),
+    ('facility_departments', 'active'),
+    ('department_memberships', 'department_id'),
+    ('department_memberships', 'facility_id'),
+    ('department_memberships', 'facility_membership_id'),
+    ('department_memberships', 'user_id'),
+    ('department_memberships', 'active'),
+    ('department_permission_delegation_authorities', 'supervisor_membership_id'),
+    ('department_permission_delegation_authorities', 'permission_key'),
+    ('department_permission_delegation_authorities', 'expires_at'),
+    ('department_permission_grants', 'authority_id'),
+    ('department_permission_grants', 'recipient_membership_id'),
+    ('department_permission_grants', 'permission_key'),
+    ('department_permission_grants', 'expires_at'),
+    ('notifications', 'event_type'),
+    ('notifications', 'read_at')
 ),
 required_functions(function_name) AS (
   VALUES
@@ -75,7 +99,12 @@ required_functions(function_name) AS (
     ('create_facility_with_owner'),
     ('add_facility_member_by_email'),
     ('deactivate_facility_member'),
-    ('finalize_preauthorization_handoff')
+    ('finalize_preauthorization_handoff'),
+    ('create_facility_department'),
+    ('set_department_member'),
+    ('get_department_permission_grant_history'),
+    ('get_department_permission_delegation_authority_history'),
+    ('current_user_has_permission_in_department')
 ),
 relation_checks AS (
   SELECT
