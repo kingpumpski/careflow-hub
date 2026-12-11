@@ -37,6 +37,9 @@ function printReport(report) {
   for (const version of report.ledgerIntegrity.duplicateVersions) {
     console.warn(`DUPLICATE LEDGER VERSION ${version.version}: ${version.rowCount} rows`);
   }
+  for (const group of report.sourceIntegrity.duplicateTimestamps) {
+    console.warn(`DUPLICATE SOURCE TIMESTAMP ${group.version}: ${group.sourceFiles.join(", ")}`);
+  }
   for (const row of report.matched) console.log(`EXACT ${row.version} ${row.name} -> ${row.source}`);
   for (const row of report.ambiguous) console.warn(`AMBIGUOUS ${row.version} ${row.name}: ${row.candidateFiles.join(", ")}`);
   for (const row of report.unmatched) console.warn(`UNMATCHED ${row.version} ${row.name} [${row.reason}]`);
