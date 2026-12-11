@@ -31,7 +31,7 @@ export function summarizePaymentsByReceiptMonth(
     const year = Number(match[1]);
     const month = Number(match[2]);
     const day = Number(match[3]);
-    if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1 || day > 31) continue;
+    if (!Number.isInteger(year) || year < 1 || month < 1 || month > 12 || day < 1) continue;\n    const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);\n    const daysInMonth = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];\n    if (day > daysInMonth) continue;
 
     const amount = Number(payment.amount_paid ?? 0);
     if (!Number.isFinite(amount)) continue;
