@@ -136,3 +136,67 @@ test("production preflight denies anonymous and PUBLIC table privileges across a
   assert.ok(aclContract.includes("has_table_privilege('anon'"), "ACL check must inspect effective anon privileges");
   assert.ok(aclContract.includes("a.grantee = 0"), "ACL check must inspect explicit PUBLIC grants");
 });
+
+
+test("production release preflight covers facility-scoped department delegation and notification read state", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  for (const relation of [
+    "facility_departments",
+    "department_memberships",
+    "department_delegable_permissions",
+    "department_permission_delegation_authorities",
+    "department_permission_grants",
+    "notifications",
+  ]) assert.ok(preflight.includes("('" + relation + "')"), "preflight must include relation " + relation);
+  for (const [table, column] of [
+    ["facility_departments", "facility_id"],
+    ["department_memberships", "department_id"],
+    ["department_memberships", "facility_membership_id"],
+    ["department_permission_delegation_authorities", "supervisor_membership_id"],
+    ["department_permission_delegation_authorities", "revoked_at"],
+    ["department_permission_delegation_authorities", "revoked_by"],
+    ["department_permission_delegation_authorities", "revoke_reason"],
+    ["department_permission_grants", "authority_id"],
+    ["department_permission_grants", "revoked_at"],
+    ["department_permission_grants", "revoked_by"],
+    ["department_permission_grants", "revoke_reason"],
+    ["notifications", "event_type"],
+    ["notifications", "read_at"],
+  ]) assert.ok(preflight.includes("('" + table + "', '" + column + "')"), "preflight must include column " + table + "." + column);
+  for (const rpc of [
+    "create_facility_department",
+    "set_department_member",
+    "set_facility_department_active",
+    "get_facility_departments",
+    "get_department_delegable_permissions",
+    "set_department_delegable_permission",
+    "set_department_permission_delegation_authority",
+    "revoke_department_permission_delegation_authority",
+    "get_department_members",
+    "get_my_department_memberships",
+    "get_my_department_permissions",
+    "get_department_permission_grants",
+    "grant_department_permission",
+    "revoke_department_permission_grant",
+    "get_department_permission_grant_history",
+    "get_department_permission_delegation_authority_history",
+  ]) assert.ok(preflight.includes("('" + rpc + "')"), "preflight must include public department RPC " + rpc);
+  assert.match(preflight, /-- CareFlow Hub production-release preflight \(READ ONLY\)/);
+});
+
+
+test("anonymous and PUBLIC ACL checks include department delegation and notification tables", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const start = preflight.indexOf("anonymous_operational_acl_contract AS (");
+  const end = preflight.indexOf("inspected_tables(table_name) AS (", start);
+  assert.ok(start >= 0 && end > start, "preflight must retain the anonymous operational ACL contract");
+  const aclContract = preflight.slice(start, end);
+  for (const relation of [
+    "facility_departments",
+    "department_memberships",
+    "department_delegable_permissions",
+    "department_permission_delegation_authorities",
+    "department_permission_grants",
+    "notifications",
+  ]) assert.ok(aclContract.includes("('" + relation + "')"), "anonymous/PUBLIC ACL check must include " + relation);
+});
