@@ -96,7 +96,7 @@ test("production preflight verifies exact security boundaries for settlement, cl
     ["record_claims_settlement_remittance", "uuid,text,date,date,numeric,numeric,numeric,numeric"],
     ["reverse_claims_settlement_remittance", "uuid,text"],
     ["record_withholding_tax_receipt", "uuid,text,date,date,numeric,text"],
-    ["create_individual_claim_case", "uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text"],
+    ["create_individual_claim_case", "uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text"],
     ["transition_individual_claim_case", "uuid,text,text,numeric,numeric,text"],
     ["create_facility_with_owner", "text,text,text,text,text,text"],
     ["add_facility_member_by_email", "uuid,text,text"],
@@ -252,4 +252,18 @@ test("production preflight inventories anonymous and PUBLIC default privileges f
   assert.ok(preflight.includes("a.grantee = 0"));
   assert.match(preflight, /default_privilege_acl_contract AS/);
   assert.match(preflight, /can grant privileges automatically to future objects/);
+});
+
+test("claim-case release preflight matches the canonical department-scoped migration signature", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../supabase/migrations/20261208121735_department_scoped_claim_case_authorization.sql", import.meta.url), "utf8");
+  const signature = "uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text";
+  assert.ok(preflight.includes("'public', 'create_individual_claim_case', '" + signature + "', 'invoker'"));
+  assert.ok(preflight.includes("'security_internal', 'create_individual_claim_case', '" + signature + "', 'definer'"));
+  assert.ok(migration.includes("p_insurance_company_id uuid"));
+  assert.ok(migration.includes("p_department_id uuid"));
+  const obsoleteSignature = "uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text";
+  assert.ok(!preflight.includes("'public', 'create_individual_claim_case', '" + obsoleteSignature + "', 'invoker'"));
+  assert.ok(!preflight.includes("'security_internal', 'create_individual_claim_case', '" + obsoleteSignature + "', 'definer'"),
+    "the obsolete 13-argument signature must not be registered as an RPC contract");
 });
