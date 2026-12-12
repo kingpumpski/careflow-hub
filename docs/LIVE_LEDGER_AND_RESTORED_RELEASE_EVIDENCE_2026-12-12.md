@@ -44,7 +44,7 @@ Three duplicate source timestamp groups remain to be reconciled without editing 
 - `20260907144000`: `preauth_document_integrity`, `preauth_document_lifecycle`.
 - `20260907145000`: `preauth_audit_events`, `preauth_workflow_transitions`.
 
-The complete historical Git-object/commit/archive search is still outstanding. Do not infer that an unmatched current file is pending, and do not infer that a matching filename was applied. No production migration-ledger repair or source-file rewrite is authorized.
+The live ledger's applied `version` values also differ from the original timestamp prefixes embedded in many `name` values (for example, applied version `20260908181416` records a name beginning `20260312132256`). This version/name divergence is a migration-history alignment hazard: a local filename must not be assumed applied because its descriptive name resembles a ledger row. Do not run `supabase db push --linked`, manually mark files applied, or replay source files until the exact crosswalk and a reviewed version-alignment plan are complete.\n\nThe complete historical Git-object/commit/archive search is still outstanding. Do not infer that an unmatched current file is pending, and do not infer that a matching filename was applied. No production migration-ledger repair or source-file rewrite is authorized.
 
 ## Fresh production release preflight
 
