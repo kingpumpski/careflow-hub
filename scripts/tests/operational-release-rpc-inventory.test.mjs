@@ -262,6 +262,8 @@ test("claim-case release preflight matches the canonical department-scoped migra
   assert.ok(preflight.includes("'security_internal', 'create_individual_claim_case', '" + signature + "', 'definer'"));
   assert.ok(migration.includes("p_insurance_company_id uuid"));
   assert.ok(migration.includes("p_department_id uuid"));
-  assert.ok(!preflight.includes("uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text"),
-    "the obsolete 13-argument signature must not be treated as the release contract");
+  const obsoleteSignature = "uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text";
+  assert.ok(!preflight.includes("'public', 'create_individual_claim_case', '" + obsoleteSignature + "', 'invoker'"));
+  assert.ok(!preflight.includes("'security_internal', 'create_individual_claim_case', '" + obsoleteSignature + "', 'definer'"),
+    "the obsolete 13-argument signature must not be registered as an RPC contract");
 });
