@@ -97,12 +97,23 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename = 'preauthorization_submissions'
-    AND policyname IN (
-      'preauthorization_submissions_select_facility',
-      'preauthorization_submissions_insert_facility'
-    );
-  IF v_policy_count <> 2 THEN
-    RAISE EXCEPTION 'Expected facility-scoped SELECT and INSERT policies on prepared-handoff register';
+    AND policyname = 'preauthorization_submissions_select_facility'
+    AND cmd = 'SELECT'
+    AND coalesce(qual, '') ILIKE '%user_has_facility_access%';
+  IF v_policy_count <> 1 THEN
+    RAISE EXCEPTION 'Expected one facility-scoped SELECT policy on prepared-handoff register';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'preauthorization_submissions'
+      AND cmd IN ('INSERT', 'ALL')
+  ) THEN
+    RAISE EXCEPTION 'Direct insert policies are forbidden; creation must pass through the permission-checked finalizer';
+  END IF;
+  IF has_table_privilege('authenticated', v_relation, 'INSERT') THEN
+    RAISE EXCEPTION 'Authenticated clients must not insert prepared-handoff rows directly';
   END IF;
 END;
 $prepared_register_contract$;
