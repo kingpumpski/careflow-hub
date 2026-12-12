@@ -59,6 +59,13 @@ The current read-only `supabase/diagnostics/production-release-preflight.sql` wa
 
 The 154 blocked checks include repeated relation, column, function, RPC-security, and policy/ACL contract checks. They are not 154 independent root causes.
 
+The five REVIEW results are not a clean pass and should remain visible in the release decision:
+- The public-schema default ACL inventory reports anon/PUBLIC defaults owned by the platform role `supabase_admin`; this is platform-owned metadata and must not be altered as an application migration.
+- Exact RLS policy definitions and table owner/RLS/raw ACL inventories require manual least-privilege review.
+- The public preauthorization finalizer name exists, but this name-only check does not prove the expected exact signature; the separate finalizer checks expose the wrong relation/status semantics.
+- The migration ledger relation exists; this diagnostic does not prove ledger provenance or count its rows.
+
+
 The focused live snapshot reconfirmed **17 missing relations**:
 
 - Settlement: `settlement_exceptions`, `settlement_exception_audit_events`, `claims_settlement_remittances`, `claims_settlement_receipt_months`.
