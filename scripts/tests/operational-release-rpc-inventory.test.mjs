@@ -253,3 +253,15 @@ test("production preflight inventories anonymous and PUBLIC default privileges f
   assert.match(preflight, /default_privilege_acl_contract AS/);
   assert.match(preflight, /can grant privileges automatically to future objects/);
 });
+
+test("claim-case release preflight matches the canonical department-scoped migration signature", async () => {
+  const preflight = await readFile(new URL("../../supabase/diagnostics/production-release-preflight.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../../supabase/migrations/20261208121735_department_scoped_claim_case_authorization.sql", import.meta.url), "utf8");
+  const signature = "uuid,uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text";
+  assert.ok(preflight.includes("'public', 'create_individual_claim_case', '" + signature + "', 'invoker'"));
+  assert.ok(preflight.includes("'security_internal', 'create_individual_claim_case', '" + signature + "', 'definer'"));
+  assert.ok(migration.includes("p_insurance_company_id uuid"));
+  assert.ok(migration.includes("p_department_id uuid"));
+  assert.ok(!preflight.includes("uuid,uuid,text,date,numeric,text,text,text,text,uuid,date,date,text"),
+    "the obsolete 13-argument signature must not be treated as the release contract");
+});
