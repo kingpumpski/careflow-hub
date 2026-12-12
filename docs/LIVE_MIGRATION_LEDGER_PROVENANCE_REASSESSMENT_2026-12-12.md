@@ -45,7 +45,10 @@ select json_agg(
   json_build_object(
     'version', version,
     'name', name,
-    'statements', to_json(statements)
+    'statements', to_json(statements),
+    'created_by', created_by,
+    'idempotency_key', idempotency_key,
+    'rollback', to_json(rollback)
   )
   order by version
 )::text as ledger_export
