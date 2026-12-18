@@ -121,9 +121,9 @@ export default function AuthPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Use at least 12 characters"
+                  placeholder={isLogin ? "Enter your password" : "Use at least 12 characters"}
                   required
-                  minLength={12}
+                  minLength={isLogin ? undefined : 12}
                   maxLength={128}
                 />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2">
