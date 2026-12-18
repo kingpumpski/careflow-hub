@@ -8,8 +8,16 @@ import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { APP_BRAND } from "@/config/branding";
+import { isSupabaseConfigured } from "@/modules/offline/data-mode";
 
 const authCallbackUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}#/auth`;
+
+function getAuthenticationErrorMessage(error: unknown): string {
+  if (error instanceof TypeError && /fetch/i.test(error.message)) {
+    return "CareFlow could not reach Supabase. Check that your local .env.local contains the correct VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, that the project is active, and that the browser request is not blocked by DNS, network or CORS settings. Open DevTools > Network for the failing request's status.";
+  }
+  return error instanceof Error ? error.message : "An unexpected authentication error occurred.";
+}
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -20,8 +28,19 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const ensureSupabaseConfigured = () => {
+    if (isSupabaseConfigured()) return true;
+    toast({
+      title: "Supabase is not configured",
+      description: "For local development, copy .env.example to .env.local, confirm the Supabase URL and publishable key, then restart the Vite server. GitHub repository secrets are not automatically available to your local computer.",
+      variant: "destructive",
+    });
+    return false;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!ensureSupabaseConfigured()) return;
     setLoading(true);
 
     try {
@@ -46,25 +65,25 @@ export default function AuthPage() {
         });
       }
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "An unexpected authentication error occurred.";
-      toast({ title: "Error", description: message, variant: "destructive" });
+      toast({ title: "Authentication failed", description: getAuthenticationErrorMessage(error), variant: "destructive" });
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (!ensureSupabaseConfigured()) return;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: authCallbackUrl(),
-      },
-    });
-    setLoading(false);
-
-    if (error) {
-      toast({ title: "Google sign-in failed", description: error.message, variant: "destructive" });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: authCallbackUrl() },
+      });
+      if (error) throw error;
+    } catch (error: unknown) {
+      toast({ title: "Google sign-in failed", description: getAuthenticationErrorMessage(error), variant: "destructive" });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -102,9 +121,9 @@ export default function AuthPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Use at least 12 characters"
+                  placeholder={isLogin ? "Enter your password" : "Use at least 12 characters"}
                   required
-                  minLength={12}
+                  minLength={isLogin ? undefined : 12}
                   maxLength={128}
                 />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2">
