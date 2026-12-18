@@ -139,6 +139,15 @@ function classifySyncError(error: unknown): { code: string; blocked: boolean; co
   return { code: code || (conflict ? "SYNC_CONFLICT" : String(status || "SYNC_ERROR")), blocked, conflict };
 }
 
+export function isAccessDeniedSyncError(error: unknown): boolean {
+  const status = Number((error as { status?: number })?.status ?? 0);
+  const code = String((error as { code?: string })?.code ?? "");
+  const message = String((error as { message?: string })?.message ?? error).toLowerCase();
+  return status === 401 || status === 403 || code === "42501"
+    || message.includes("permission denied")
+    || message.includes("row-level security");
+}
+
 function retryDelay(attempts: number): number {
   const exponential = Math.min(MAX_RETRY_DELAY_MS, 2_000 * 2 ** Math.max(0, attempts - 1));
   return exponential + Math.floor(Math.random() * 1_000);
@@ -232,7 +241,13 @@ export async function pullSupabaseDataToOffline(): Promise<{ tables: number; rec
         .select("*")
         .order("id", { ascending: true })
         .range(offset, offset + SYNC_PAGE_SIZE - 1);
-      if (error) throw error;
+      if (error) {
+        if (isAccessDeniedSyncError(error)) {
+          skipped += 1;
+          break;
+        }
+        throw error;
+      }
 
       const facilityId = getStoredFacilityId();
       const rows = ((data ?? []) as Record<string, unknown>[])

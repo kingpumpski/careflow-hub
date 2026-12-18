@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { toSupabaseSyncPayload } from "./sync-queue";
+import { isAccessDeniedSyncError, toSupabaseSyncPayload } from "./sync-queue";
+
+describe("offline hydration access failures", () => {
+  it("recognizes permission denials as skippable table responses", () => {
+    expect(isAccessDeniedSyncError({ status: 403, message: "Forbidden" })).toBe(true);
+    expect(isAccessDeniedSyncError({ code: "42501", message: "new row violates row-level security policy" })).toBe(true);
+    expect(isAccessDeniedSyncError({ status: 500, message: "Internal server error" })).toBe(false);
+  });
+});
 
 describe("offline sync payload normalization", () => {
   it("removes local metadata and maps local timestamps to Supabase columns", () => {

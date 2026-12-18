@@ -15,6 +15,7 @@ import { databaseCapabilities } from "@/config/databaseCapabilities";
 import { getStoredFacilityId } from "@/features/preauth/services/preauthFacility.service";
 import { DocumentLetterheadProfileEditor } from "@/modules/reports/DocumentLetterheadProfileEditor";
 import { parseDocumentLetterheadProfiles, type DocumentLetterheadProfile } from "@/modules/reports/documentLetterheadProfiles";
+import { useCareFlowDataMode } from "@/modules/offline/data-mode";
 
 const SMTP_PRESETS: Record<string, { host: string; port: string; secure: string; hint: string }> = {
   gmail: { host: "smtp.gmail.com", port: "587", secure: "tls", hint: "Gmail requires 2-Step Verification and a 16-character App Password (not your normal password). Username is your full Gmail/Workspace address." },
@@ -24,6 +25,7 @@ const SMTP_PRESETS: Record<string, { host: string; port: string; secure: string;
 };
 
 export default function SettingsPage({ letterheadOnly = false }: { letterheadOnly?: boolean } = {}) {
+  const dataMode = useCareFlowDataMode();
   const { data: settings, refetch } = useSupabaseQuery("system_settings", {
     enabled: !letterheadOnly || !databaseCapabilities.facilityLetterheadSettings,
   });
@@ -106,6 +108,10 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
   }, [settings, facilityLetterheadSettings]);
 
   const saveSettings = async (entries: Array<{ key: string; value: string }>): Promise<boolean> => {
+    if (dataMode !== "supabase") {
+      toast({ title: "Settings were not saved", description: "An active Supabase connection is required. No settings request was sent or queued.", variant: "destructive" });
+      return false;
+    }
     const updatedAt = new Date().toISOString();
     const rows = entries.map(({ key, value }) => ({ key, value, updated_at: updatedAt }));
     const { error } = await (supabase.from("system_settings") as any).upsert(rows, { onConflict: "key" });
@@ -140,7 +146,11 @@ export default function SettingsPage({ letterheadOnly = false }: { letterheadOnl
       return false;
     }
     const p_settings = Object.fromEntries(entries.map(({ key, value }) => [key, value]));
-    const { error } = await supabase.rpc("save_facility_letterhead_settings", {
+    const saveFacilityLetterhead = supabase.rpc.bind(supabase) as unknown as (
+      name: string,
+      args: { p_facility_id: string; p_settings: Record<string, string> },
+    ) => PromiseLike<{ error: { message: string } | null }>;
+    const { error } = await saveFacilityLetterhead("save_facility_letterhead_settings", {
       p_facility_id: facilityId,
       p_settings,
     });

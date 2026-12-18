@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isMissingLetterheadSettingsRpc } from "@/modules/reports/letterheadSettings";
 import { databaseCapabilities } from "@/config/databaseCapabilities";
 import { getStoredFacilityId } from "@/features/preauth/services/preauthFacility.service";
+import { useCareFlowDataMode } from "@/modules/offline/data-mode";
 
 const LETTERHEAD_SETTING_KEYS = [
   "provider_name",
@@ -39,10 +40,11 @@ export function useDocumentLetterheadSettings({
 }) {
 
   const facilityId = getStoredFacilityId();
+  const dataMode = useCareFlowDataMode();
 
   return useQuery({
-    queryKey: ["document-letterhead-settings", facilityId, canReadDocument, canManageSettings],
-    enabled: canReadDocument,
+    queryKey: ["document-letterhead-settings", facilityId, canReadDocument, canManageSettings, dataMode],
+    enabled: canReadDocument && dataMode === "supabase",
     queryFn: async (): Promise<DocumentLetterheadSetting[]> => {
       const loadAdminFallback = async () => {
         if (!canManageSettings) return [];

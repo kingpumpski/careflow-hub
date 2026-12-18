@@ -149,5 +149,5 @@ function DocumentBranding() {
   return null;
 }
 
-const App = () => <QueryClientProvider client={queryClient}><TooltipProvider><Toaster /><Sonner /><HashRouter><AuthProvider><DocumentBranding /><GlobalTableSort /><ChunkLoadRecovery><Routes><Route path="/auth" element={<AuthRoute />} /><Route path="/*" element={<ProtectedRoutes />} /></Routes><CareFlowRuntime /></ChunkLoadRecovery></AuthProvider></HashRouter></TooltipProvider></QueryClientProvider>;
+const App = () => <QueryClientProvider client={queryClient}><TooltipProvider><Toaster /><Sonner /><HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AuthProvider><DocumentBranding /><GlobalTableSort /><ChunkLoadRecovery><Routes><Route path="/auth" element={<AuthRoute />} /><Route path="/*" element={<ProtectedRoutes />} /></Routes><CareFlowRuntime /></ChunkLoadRecovery></AuthProvider></HashRouter></TooltipProvider></QueryClientProvider>;
 export default App;

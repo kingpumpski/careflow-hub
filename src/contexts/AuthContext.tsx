@@ -152,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isMounted = () => !cancelled;
 
     if (isOfflineMode()) {
+      supabase.auth.stopAutoRefresh();
       authGenerationRef.current += 1;
       const offlineUser = createOfflineUser();
       setUser(offlineUser);
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setLoading(true);
     setRoleLoading(true);
+    supabase.auth.startAutoRefresh();
 
     const applySession = (nextSession: Session | null) => {
       if (!isMounted()) return;
@@ -211,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       ++authGenerationRef.current;
+      supabase.auth.stopAutoRefresh();
       subscription.unsubscribe();
     };
   }, [fetchProfile, fetchUserRole, mode]);

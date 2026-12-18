@@ -12,7 +12,15 @@ import type { Permission } from "@/modules/security";
 
 type TableName = "insurance_companies" | "client_companies" | "doctors" | "procedures" | "patients" | "pre_authorizations" | "preauth_items" | "claims" | "payments" | "withholding_tax" | "notifications" | "profiles" | "user_roles" | "system_settings" | "diagnosis_codes" | "procedure_templates" | "ledger_entries" | "preauth_catalog_items" | "audit_logs" | "preauth_versions" | "preauth_email_log" | "chat_messages" | "claims_settlement_periods" | "claims_settlement_remittances" | "claims_settlement_receipt_months" | "settlement_exceptions" | "settlement_exception_audit_events" | "claims_outstanding_periods" | "withholding_tax_receipts" | "withholding_tax_receipt_corrections" | "claim_diagnosis_drafts" | "claim_cases" | "claim_case_events" | "facilities" | "facility_memberships";
 
-const REALTIME_TABLES = ["claims", "payments", "withholding_tax", "ledger_entries"];
+const REALTIME_INVALIDATION_KEYS: Partial<Record<TableName, string[]>> = {
+  claims: ["claims", "claims_outstanding_periods", "claims_settlement_periods"],
+  payments: ["payments", "claims_outstanding_periods", "ledger_entries"],
+  withholding_tax: ["withholding_tax", "claims_outstanding_periods"],
+  ledger_entries: ["ledger_entries", "claims_outstanding_periods"],
+  system_settings: ["system_settings", "configured-facility-wht-rate"],
+  claims_settlement_periods: ["claims_settlement_periods", "claims_outstanding_periods", "withholding-tax-receipts"],
+};
+const REALTIME_TABLES = Object.keys(REALTIME_INVALIDATION_KEYS) as TableName[];
 const OFFLINE_ENTITY_BY_TABLE: Partial<Record<TableName, OfflineEntity>> = {
   insurance_companies: "insurance_companies", doctors: "doctors", procedures: "procedures", patients: "patients",
   system_settings: "system_settings", diagnosis_codes: "diagnosis_codes", preauth_catalog_items: "preauth_catalog_items",
@@ -75,7 +83,11 @@ export function useSupabaseQuery(table: TableName, options?: { select?: string; 
   const queryEnabled = enabled && !permissionsLoading && permissionAllowed && (offline || isDatabaseCapabilityAvailable(table));
   useEffect(() => {
     if (!queryEnabled || offline || !REALTIME_TABLES.includes(table)) return;
-    const channel = supabase.channel(`realtime-${table}`).on("postgres_changes", { event: "*", schema: "public", table }, () => queryClient.invalidateQueries({ queryKey: [table] })).subscribe();
+    const channel = supabase.channel(`realtime-${table}`).on("postgres_changes", { event: "*", schema: "public", table }, () => {
+      for (const key of REALTIME_INVALIDATION_KEYS[table] ?? [table]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    }).subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [table, queryClient, offline, queryEnabled]);
   return useQuery({

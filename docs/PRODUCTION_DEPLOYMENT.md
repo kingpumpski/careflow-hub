@@ -51,6 +51,8 @@ The age private identity must remain offline and must not be stored in GitHub, S
 
 The browser may contain only the Supabase project URL and publishable/anon key. Never place a service-role key or other privileged secret in Vite environment variables.
 
+For GitHub Pages builds, set repository Actions variables `CARE_FLOW_SUPABASE_URL` and `CARE_FLOW_SUPABASE_PUBLISHABLE_KEY` from the intended Supabase project's API settings. Local builds use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env`; without both values, the application starts in offline mode and does not target a baked-in project.
+
 Required server-side secret for document transcription:
 
 - `LOVABLE_API_KEY` — configured in Supabase Edge Function secrets.

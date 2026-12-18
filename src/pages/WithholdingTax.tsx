@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { useSupabaseQuery } from "@/hooks/useSupabaseQuery";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildMonthlyWhtRegister, type WhtCertificateReceipt, type WhtRegisterPeriod } from "@/modules/settlements/monthlyWhtRegister";
 import { parseConfiguredWhtRate } from "@/modules/settlements/configuredWhtRate";
+import { useCareFlowDataMode } from "@/modules/offline/data-mode";
 
 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 type WhtCertificateReceiptRow = {
@@ -63,12 +64,13 @@ type SettlementAdviceRow = {
 
 export default function WithholdingTax() {
   const { can, loading: permissionsLoading } = usePermissions();
+  const dataMode = useCareFlowDataMode();
   const queryClient = useQueryClient();
   const canReadWHT = can("payments.read") || can("claims.settlement.read") || can("ledger.read") || can("reports.read");
   const facilityId = getStoredFacilityId();
   const { data: configuredRate, error: configuredRateError } = useQuery({
     queryKey: ["configured-facility-wht-rate", facilityId],
-    enabled: Boolean(facilityId) && canReadWHT && !permissionsLoading,
+    enabled: Boolean(facilityId) && canReadWHT && !permissionsLoading && dataMode === "supabase",
     queryFn: async () => {
       const rateRpc = supabase as unknown as { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }> };
       const { data, error } = await rateRpc.rpc("get_configured_withholding_tax_rate", { p_facility_id: facilityId });
@@ -89,9 +91,28 @@ export default function WithholdingTax() {
   const { data: legacyWithholdingTax, error: legacyWithholdingTaxError, isLoading: legacyWhtLoading } = useSupabaseQuery("withholding_tax", { enabled: canReadWHT && !permissionsLoading });
   const canReadTaxReceipts = can("payments.read") || can("ledger.read");
   const receiptFeatureEnabled = databaseCapabilities.withholdingTaxCertificateReceipts;
+  useEffect(() => {
+    if (dataMode !== "supabase" || permissionsLoading || !canReadWHT) return;
+    const channel = supabase.channel("withholding-tax-live-updates");
+    channel.on("postgres_changes", { event: "*", schema: "public", table: "system_settings" }, () => {
+      void queryClient.invalidateQueries({ queryKey: ["system_settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["configured-facility-wht-rate"] });
+    });
+    if (receiptFeatureEnabled && canReadTaxReceipts) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table: "withholding_tax_receipts" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["withholding-tax-receipts"] });
+        void queryClient.invalidateQueries({ queryKey: ["withholding-tax-receipt-corrections"] });
+        void queryClient.invalidateQueries({ queryKey: ["claims_outstanding_periods"] });
+        void queryClient.invalidateQueries({ queryKey: ["payments"] });
+        void queryClient.invalidateQueries({ queryKey: ["ledger_entries"] });
+      });
+    }
+    channel.subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [canReadTaxReceipts, canReadWHT, dataMode, permissionsLoading, queryClient, receiptFeatureEnabled]);
   const { data: taxReceipts, error: taxReceiptsError } = useQuery({
     queryKey: ["withholding-tax-receipts"],
-    enabled: receiptFeatureEnabled && canReadTaxReceipts && !permissionsLoading,
+    enabled: receiptFeatureEnabled && canReadTaxReceipts && !permissionsLoading && dataMode === "supabase",
     queryFn: async () => {
       const receiptReader = supabase as unknown as {
         from: (table: string) => {
@@ -109,7 +130,7 @@ export default function WithholdingTax() {
   });
   const { data: taxReceiptCorrections, error: taxReceiptCorrectionsError } = useQuery({
     queryKey: ["withholding-tax-receipt-corrections"],
-    enabled: receiptFeatureEnabled && canReadTaxReceipts && !permissionsLoading,
+    enabled: receiptFeatureEnabled && canReadTaxReceipts && !permissionsLoading && dataMode === "supabase",
     queryFn: async () => {
       const correctionReader = supabase as unknown as {
         from: (table: string) => {
@@ -136,10 +157,12 @@ export default function WithholdingTax() {
   const configuredRateValue = ((settings || []) as unknown as Setting[]).find((s) => s.key === "withholding_tax_rate")?.value;
   const parsedCurrentRate = configuredRateValue == null || String(configuredRateValue).trim() === "" ? null : Number(configuredRateValue);
   const fallbackCurrentRate = parsedCurrentRate !== null && Number.isFinite(parsedCurrentRate) && parsedCurrentRate >= 0 && parsedCurrentRate <= 100 ? parsedCurrentRate : null;
-  const currentRate = configuredRateError ? null : configuredRate ?? fallbackCurrentRate;
-  const currentRateLabel = configuredRateError
+  const currentRate = configuredRate ?? fallbackCurrentRate;
+  const currentRateLabel = currentRate !== null
+    ? `${currentRate}%`
+    : configuredRateError
     ? "Unavailable — rate could not be verified"
-    : currentRate === null ? (can("settings.manage") ? "Not configured" : "Not available to your role") : `${currentRate}%`;
+    : can("settings.manage") ? "Not configured" : "Not available to your role";
 
   const insurerRows = (insurers || []) as unknown as Insurer[];
   const legacyWhtRows = ((legacyWithholdingTax || []) as unknown as LegacyWhtRow[]).filter((row) =>

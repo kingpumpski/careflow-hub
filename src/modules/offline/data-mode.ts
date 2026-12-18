@@ -4,16 +4,27 @@ export type CareFlowDataMode = "supabase" | "offline";
 export type CareFlowConfiguredMode = "hybrid" | CareFlowDataMode;
 
 const CONNECTIVITY_EVENT = "careflow:supabase-connectivity";
-const FALLBACK_SUPABASE_URL = "https://jajfdgknctzqypdtvmxo.supabase.co";
-const FALLBACK_SUPABASE_KEY = "sb_publishable_t0MoAS6_gg7y6nIA7cjJ2g_q1BihZMR";
 let supabaseReachable: boolean | null = null;
 let probeInFlight: Promise<boolean> | null = null;
 
-function getSupabaseUrl(): string { return String(import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL); }
-function getSupabasePublishableKey(): string { return String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || FALLBACK_SUPABASE_KEY); }
+function getSupabaseUrl(): string { return String(import.meta.env.VITE_SUPABASE_URL || "").trim(); }
+function getSupabasePublishableKey(): string { return String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || "").trim(); }
+export function hasSupabaseConfiguration(url: string, publishableKey: string): boolean {
+  try {
+    const parsedUrl = new URL(url);
+    const secureUrl = parsedUrl.protocol === "https:";
+    const localDevelopmentUrl = parsedUrl.protocol === "http:"
+      && (parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1");
+    return (secureUrl || localDevelopmentUrl)
+      && Boolean(publishableKey.trim());
+  } catch {
+    return false;
+  }
+}
 export function getConfiguredDataMode(): CareFlowConfiguredMode { const configured = String(import.meta.env.VITE_CAREFLOW_DATA_MODE || "hybrid").toLowerCase(); return configured === "supabase" || configured === "offline" ? configured : "hybrid"; }
-export function isSupabaseConfigured(): boolean { return Boolean(getSupabaseUrl() && getSupabasePublishableKey()); }
+export function isSupabaseConfigured(): boolean { return hasSupabaseConfiguration(getSupabaseUrl(), getSupabasePublishableKey()); }
 export function getSupabaseReachability(): boolean | null { return supabaseReachable; }
+export function isSupabaseHealthResponseReachable(status: number): boolean { return status >= 200 && status < 300; }
 function notifyReachability(value: boolean): void { const changed = supabaseReachable !== value; supabaseReachable = value; if (changed && typeof window !== "undefined") window.dispatchEvent(new CustomEvent<boolean>(CONNECTIVITY_EVENT, { detail: value })); }
 export async function probeSupabaseReachability(timeoutMs = 5_000): Promise<boolean> {
   if (!isSupabaseConfigured()) { notifyReachability(false); return false; }
@@ -21,7 +32,7 @@ export async function probeSupabaseReachability(timeoutMs = 5_000): Promise<bool
   if (probeInFlight) return probeInFlight;
   probeInFlight = (async () => {
     const controller = new AbortController(); const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
-    try { const response = await fetch(`${getSupabaseUrl().replace(/\/$/, "")}/auth/v1/health`, { method: "GET", headers: { apikey: getSupabasePublishableKey() }, cache: "no-store", signal: controller.signal }); const reachable = response.ok || response.status === 401 || response.status === 403; notifyReachability(reachable); return reachable; }
+    try { const response = await fetch(`${getSupabaseUrl().replace(/\/$/, "")}/auth/v1/health`, { method: "GET", headers: { apikey: getSupabasePublishableKey() }, cache: "no-store", signal: controller.signal }); const reachable = isSupabaseHealthResponseReachable(response.status); notifyReachability(reachable); return reachable; }
     catch { notifyReachability(false); return false; }
     finally { window.clearTimeout(timeout); probeInFlight = null; }
   })();

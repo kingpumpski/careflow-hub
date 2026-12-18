@@ -36,7 +36,7 @@ export function useNotifications(limit = 10) {
     staleTime: 15_000,
     refetchInterval: 30_000,
     queryFn: async () => {
-      if (!user?.id) return [] as CareFlowNotification[];
+      if (!canPersistRemoteUserNotification(user?.id, isOfflineMode())) return [] as CareFlowNotification[];
       const fields = enhanced
         ? "id,title,message,read,created_at,user_id,action_url,category,entity_type,entity_id,facility_id,actor_id,read_at"
         : "id,title,message,read,created_at,user_id";
@@ -57,7 +57,7 @@ export function useNotifications(limit = 10) {
     staleTime: 15_000,
     refetchInterval: 30_000,
     queryFn: async () => {
-      if (!user?.id) return 0;
+      if (!canPersistRemoteUserNotification(user?.id, isOfflineMode())) return 0;
       const { count, error } = await supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
@@ -86,7 +86,7 @@ export function useNotifications(limit = 10) {
   }, [canQuery, enhanced, queryClient, user?.id]);
 
   const invalidate = async () => {
-    if (!user?.id) return;
+    if (!canPersistRemoteUserNotification(user?.id, isOfflineMode())) return;
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["notifications", user.id] }),
       queryClient.invalidateQueries({ queryKey: ["notifications", user.id, "unread-count"] }),
@@ -94,7 +94,7 @@ export function useNotifications(limit = 10) {
   };
 
   const markRead = async (id: string) => {
-    if (!user?.id) return;
+    if (!canPersistRemoteUserNotification(user?.id, isOfflineMode())) return;
     const update = enhanced ? { read: true, read_at: new Date().toISOString() } : { read: true };
     const { error } = await supabase
       .from("notifications")
@@ -109,7 +109,7 @@ export function useNotifications(limit = 10) {
   };
 
   const markAllRead = async () => {
-    if (!user?.id || (unread.data ?? 0) === 0) return;
+    if (!canPersistRemoteUserNotification(user?.id, isOfflineMode()) || (unread.data ?? 0) === 0) return;
     const update = enhanced ? { read: true, read_at: new Date().toISOString() } : { read: true };
     const { error } = await supabase
       .from("notifications")
@@ -125,7 +125,7 @@ export function useNotifications(limit = 10) {
   };
 
   const deleteNotification = async (id: string) => {
-    if (!user?.id) return;
+    if (!canPersistRemoteUserNotification(user?.id, isOfflineMode())) return;
     const { error } = await supabase
       .from("notifications")
       .delete()

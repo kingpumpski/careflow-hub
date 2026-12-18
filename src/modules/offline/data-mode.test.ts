@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { resolveCareFlowDataMode } from "./data-mode";
+import { hasSupabaseConfiguration, isSupabaseHealthResponseReachable, resolveCareFlowDataMode } from "./data-mode";
+
+describe("Supabase environment configuration", () => {
+  it("requires a valid URL and publishable key instead of relying on baked-in defaults", () => {
+    expect(hasSupabaseConfiguration("https://project.supabase.co", "publishable-key")).toBe(true);
+    expect(hasSupabaseConfiguration("http://localhost:54321", "local-key")).toBe(true);
+    expect(hasSupabaseConfiguration("ftp://localhost:54321", "local-key")).toBe(false);
+    expect(hasSupabaseConfiguration("http://project.supabase.co", "publishable-key")).toBe(false);
+    expect(hasSupabaseConfiguration("", "publishable-key")).toBe(false);
+    expect(hasSupabaseConfiguration("https://project.supabase.co", " ")).toBe(false);
+    expect(hasSupabaseConfiguration("not a url", "publishable-key")).toBe(false);
+  });
+});
+
+describe("Supabase health response", () => {
+  it("only treats successful health checks as a usable backend", () => {
+    expect(isSupabaseHealthResponseReachable(200)).toBe(true);
+    expect(isSupabaseHealthResponseReachable(204)).toBe(true);
+    expect(isSupabaseHealthResponseReachable(401)).toBe(false);
+    expect(isSupabaseHealthResponseReachable(403)).toBe(false);
+    expect(isSupabaseHealthResponseReachable(503)).toBe(false);
+  });
+});
 
 describe("resolveCareFlowDataMode", () => {
   it("keeps explicitly configured modes authoritative", () => {

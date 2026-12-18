@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { PERMISSION_CATALOG, ROLE_LABELS, ROLE_PERMISSIONS, type AppRole, type Permission } from "@/modules/security/permissions";
+import { probeSupabaseReachability, useCareFlowDataMode } from "@/modules/offline/data-mode";
 
 const roleColors: Record<string, string> = { superuser: "bg-destructive/10 text-destructive border-destructive/20", admin: "bg-primary/10 text-primary border-primary/20", claims_officer: "bg-info/10 text-info border-info/20", accounts_officer: "bg-success/10 text-success border-success/20", data_entry_officer: "bg-warning/10 text-warning border-warning/20", auditor: "bg-accent/10 text-accent border-accent/20", viewer: "bg-muted text-muted-foreground" };
 type ManagedUser = { id: string; email: string | null; full_name: string | null; email_confirmed_at: string | null; created_at: string; last_sign_in_at: string | null };
@@ -17,6 +18,7 @@ type Override = { user_id: string; permission_key: Permission; granted: boolean 
 
 export default function UsersPage() {
   const { userRole } = useAuth();
+  const dataMode = useCareFlowDataMode();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [roles, setRoles] = useState<Array<{ user_id: string; role: AppRole }>>([]);
   const [overrides, setOverrides] = useState<Override[]>([]);
@@ -38,6 +40,9 @@ export default function UsersPage() {
   const categories = useMemo(() => Array.from(new Set(permissions.map((p) => p.category))), [permissions]);
 
   const invokeAdmin = async (body: Record<string, unknown>) => {
+    if (dataMode !== "supabase" || !(await probeSupabaseReachability())) {
+      throw new Error("User and role administration requires an available Supabase connection.");
+    }
     const { data, error } = await supabase.functions.invoke("admin-user-action", { body });
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
@@ -54,7 +59,7 @@ export default function UsersPage() {
     } catch (err: any) { toast({ title: "Unable to load users", description: err.message, variant: "destructive" }); }
     finally { setLoading(false); }
   };
-  useEffect(() => { if (canManageUsers) void loadUsers(); else setLoading(false); }, [canManageUsers]);
+  useEffect(() => { if (canManageUsers && dataMode === "supabase") void loadUsers(); else setLoading(false); }, [canManageUsers, dataMode]);
 
   const openAccess = (profile: ManagedUser) => {
     const role = roleMap.get(profile.id) ?? "viewer";
@@ -98,6 +103,7 @@ export default function UsersPage() {
   };
   const filtered = users.filter((p) => `${p.full_name ?? ""} ${p.email ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   if (!canManageUsers) return <div className="stat-card py-12 text-center text-muted-foreground">You do not have permission to manage user accounts.</div>;
+  if (dataMode === "offline") return <div className="space-y-4"><div className="page-header"><h1 className="page-title">User Management</h1><p className="page-description">Create accounts and allocate roles and granular privileges.</p></div><div role="status" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">User and role administration requires an online connection to the deployed admin service. No changes were sent.</div></div>;
 
   return <div className="space-y-4 sm:space-y-6 min-w-0">
     <div className="page-header flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><h1 className="page-title">User Management</h1><p className="page-description">Create accounts and allocate roles and granular privileges.</p></div><Button onClick={() => setInviteOpen(true)} className="gap-2 w-full sm:w-auto shrink-0"><UserPlus className="w-4 h-4" />Add User</Button></div>
