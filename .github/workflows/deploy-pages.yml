@@ -38,6 +38,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate production Supabase configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${VITE_SUPABASE_URL:-}" || -z "${VITE_SUPABASE_PUBLISHABLE_KEY:-}" ]]; then
+            echo "::error::GitHub Pages cannot be deployed without Supabase configuration. Add CARE_FLOW_SUPABASE_URL and CARE_FLOW_SUPABASE_PUBLISHABLE_KEY under Repository Settings → Secrets and variables → Actions → Variables (not Secrets)."
+            exit 1
+          fi
+          if [[ "$VITE_SUPABASE_URL" != "https://jajfdgknctzqypdtvmxo.supabase.co" ]]; then
+            echo "::error::CARE_FLOW_SUPABASE_URL must target the approved CareFlow production Supabase project."
+            exit 1
+          fi
+          if [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" == *"service_role"* || "$VITE_SUPABASE_PUBLISHABLE_KEY" == *"sb_secret_"* ]]; then
+            echo "::error::A privileged Supabase key must never be embedded in the browser build. Use the project's publishable key."
+            exit 1
+          fi
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
