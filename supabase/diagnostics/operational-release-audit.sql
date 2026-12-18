@@ -84,8 +84,20 @@ relation_audit AS (
     e.name,
     e.expected_kind,
     r.relkind,
+    CASE
+      WHEN r.relkind IN ('r', 'p') THEN 'table'
+      WHEN r.relkind = 'v' THEN 'view'
+      WHEN r.relkind = 'm' THEN 'materialized_view'
+      ELSE NULL
+    END AS observed_kind,
     r.relrowsecurity AS rls_enabled,
-    (r.relname IS NOT NULL) AS is_present
+    (r.relname IS NOT NULL) AS is_present,
+    (r.relname IS NOT NULL AND CASE
+      WHEN r.relkind IN ('r', 'p') THEN 'table'
+      WHEN r.relkind = 'v' THEN 'view'
+      WHEN r.relkind = 'm' THEN 'materialized_view'
+      ELSE NULL
+    END = e.expected_kind) AS kind_matches
   FROM expected_relations e
   LEFT JOIN public_relations r ON r.relname = e.name
 ),
@@ -134,6 +146,12 @@ SELECT jsonb_pretty(jsonb_build_object(
   'public_table_and_view_count', (SELECT count(*) FROM public_relations),
   'expected_relations', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.name) FROM relation_audit a),
   'missing_relations', (SELECT coalesce(jsonb_agg(name ORDER BY name), '[]'::jsonb) FROM relation_audit WHERE NOT is_present),
+  'wrong_kind_relations', (SELECT coalesce(jsonb_agg(jsonb_build_object(
+    'name', name,
+    'expected_kind', expected_kind,
+    'observed_kind', observed_kind,
+    'relkind', relkind
+  ) ORDER BY name), '[]'::jsonb) FROM relation_audit WHERE is_present AND NOT kind_matches),
   'expected_columns', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.table_name, a.column_name) FROM column_audit a),
   'missing_columns', (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.table_name, a.column_name), '[]'::jsonb) FROM column_audit a WHERE NOT is_present),
   'required_public_functions', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.function_name) FROM function_audit a),
