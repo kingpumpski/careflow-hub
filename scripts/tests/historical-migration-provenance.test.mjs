@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runHistoricalMigrationProvenanceAudit } from "../audit-historical-migration-provenance.mjs";
@@ -82,4 +82,21 @@ test("leaves non-matching ledger SQL unresolved without calling it unapplied", a
 
 test("rejects a missing ledger path", async () => {
   await assert.rejects(() => runHistoricalMigrationProvenanceAudit(process.cwd()), /Pass --ledger/);
+});
+
+test("does not assign provenance to duplicate ledger version identifiers", async (t) => {
+  const { root, git } = await createRepository(t);
+  const sql = "SELECT 7;";
+  await writeFile(join(root, "supabase", "migrations", "20260101000000_source.sql"), sql, "utf8");
+  git("add", ".");
+  git("commit", "-m", "add source migration");
+  const ledgerPath = await writeLedger(root, [
+    { version: "20260102000000", name: "first", statements: [sql] },
+    { version: "20260102000000", name: "second", statements: [sql] },
+  ]);
+
+  const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
+  assert.equal(report.summary.unresolvedRows, 2);
+  assert.ok(report.unresolved.every((row) => row.reason === "duplicate-ledger-version-requires-manual-crosswalk"));
+  assert.equal(report.recovered.length, 0);
 });
