@@ -24,9 +24,15 @@ describe("Supabase health response", () => {
 });
 
 describe("resolveCareFlowDataMode", () => {
-  it("keeps explicitly configured modes authoritative", () => {
+  it("keeps explicitly configured offline mode authoritative", () => {
     expect(resolveCareFlowDataMode("offline", true, true, true)).toBe("offline");
-    expect(resolveCareFlowDataMode("supabase", false, false, false)).toBe("supabase");
+  });
+
+  it("does not allow explicit Supabase mode to bypass missing configuration or connectivity", () => {
+    expect(resolveCareFlowDataMode("supabase", true, false, null)).toBe("offline");
+    expect(resolveCareFlowDataMode("supabase", true, true, false)).toBe("offline");
+    expect(resolveCareFlowDataMode("supabase", false, true, true)).toBe("offline");
+    expect(resolveCareFlowDataMode("supabase", true, true, null)).toBe("supabase");
   });
 
   it("does not treat an uncompleted reachability probe as offline authorization", () => {
