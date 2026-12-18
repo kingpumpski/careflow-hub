@@ -85,7 +85,7 @@ relation_audit AS (
     e.expected_kind,
     r.relkind,
     r.relrowsecurity AS rls_enabled,
-    (r.relname IS NOT NULL) AS exists
+    (r.relname IS NOT NULL) AS is_present
   FROM expected_relations e
   LEFT JOIN public_relations r ON r.relname = e.name
 ),
@@ -93,7 +93,7 @@ column_audit AS (
   SELECT
     e.table_name,
     e.column_name,
-    (c.column_name IS NOT NULL) AS exists
+    (c.column_name IS NOT NULL) AS is_present
   FROM expected_columns e
   LEFT JOIN information_schema.columns c
     ON c.table_schema = 'public'
@@ -133,9 +133,9 @@ SELECT jsonb_pretty(jsonb_build_object(
   'project_database_version', current_setting('server_version'),
   'public_table_and_view_count', (SELECT count(*) FROM public_relations),
   'expected_relations', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.name) FROM relation_audit a),
-  'missing_relations', (SELECT coalesce(jsonb_agg(name ORDER BY name), '[]'::jsonb) FROM relation_audit WHERE NOT exists),
+  'missing_relations', (SELECT coalesce(jsonb_agg(name ORDER BY name), '[]'::jsonb) FROM relation_audit WHERE NOT is_present),
   'expected_columns', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.table_name, a.column_name) FROM column_audit a),
-  'missing_columns', (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.table_name, a.column_name), '[]'::jsonb) FROM column_audit a WHERE NOT exists),
+  'missing_columns', (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.table_name, a.column_name), '[]'::jsonb) FROM column_audit a WHERE NOT is_present),
   'required_public_functions', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.function_name) FROM function_audit a),
   'rls_policy_audit', (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.tablename) FROM policy_audit p),
   'permission_catalogue', jsonb_build_object(
