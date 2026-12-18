@@ -77,7 +77,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
   const ledgerExport = JSON.parse(ledgerBytes.toString("utf8"));
 
   const objectInventory = parseObjectInventory(
-    runGit(root, ["rev-list", "--objects", "--all", "--", "supabase/migrations"]),
+    runGit(root, ["rev-list", "--objects", "--all"]),
   );
   const objectIds = [...new Set([...objectInventory.values()].flatMap((ids) => [...ids]))];
   const blobs = readGitBlobs(root, objectIds);
@@ -134,7 +134,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
     }
     const historical = historyExact.get(key);
     if (historical) {
-      const evidence = blobEvidence.get(`${historical.source}\\u0000${historical.statementSha256[0]}`);
+      const evidence = blobEvidence.get(JSON.stringify([historical.source, historical.statementSha256[0]]));
       recovered.push({
         version: row.version,
         name: row.name,
