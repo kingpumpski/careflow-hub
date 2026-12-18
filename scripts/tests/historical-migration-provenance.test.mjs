@@ -17,8 +17,11 @@ async function createRepository(t) {
   return { root, git };
 }
 
-async function writeLedger(root, rows) {
-  const path = join(root, "ledger.json");
+async function writeLedger(root, rows, t) {
+  // Keep test input outside the Git worktree so the read-only assertion measures
+  // scanner side effects rather than the fixture ledger itself.
+  const path = `${root}.ledger.json`;
+  t.after(() => rm(path, { force: true }));
   await writeFile(path, JSON.stringify(rows), "utf8");
   return path;
 }
@@ -35,7 +38,7 @@ test("recovers byte-identical migration SQL from a reachable historical commit",
   await rm(source);
   git("add", "-A");
   git("commit", "-m", "remove historical migration file");
-  const ledgerPath = await writeLedger(root, [{ version: "20260102000000", name: "historical_alias", statements: [sql] }]);
+  const ledgerPath = await writeLedger(root, [{ version: "20260102000000", name: "historical_alias", statements: [sql] }], t);
   const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
 
   assert.equal(report.summary.currentExactMatches, 0);
@@ -72,7 +75,7 @@ test("leaves non-matching ledger SQL unresolved without calling it unapplied", a
   await writeFile(join(root, "supabase", "migrations", "20260101000000_other.sql"), "SELECT 1;", "utf8");
   git("add", ".");
   git("commit", "-m", "add unrelated migration");
-  const ledgerPath = await writeLedger(root, [{ version: "20260102000000", name: "unknown", statements: ["SELECT 2;"] }]);
+  const ledgerPath = await writeLedger(root, [{ version: "20260102000000", name: "unknown", statements: ["SELECT 2;"] }], t);
 
   const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
   assert.equal(report.summary.unresolvedRows, 1);
@@ -93,7 +96,7 @@ test("does not assign provenance to duplicate ledger version identifiers", async
   const ledgerPath = await writeLedger(root, [
     { version: "20260102000000", name: "first", statements: [sql] },
     { version: "20260102000000", name: "second", statements: [sql] },
-  ]);
+  ], t);
 
   const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
   assert.equal(report.summary.unresolvedRows, 2);
