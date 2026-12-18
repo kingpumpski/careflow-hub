@@ -105,27 +105,34 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
   });
   const currentFiles = await import("./audit-migration-statements.mjs");
   const currentAudit = await currentFiles.runMigrationStatementAudit(root, ledgerPath);
-  const currentExact = new Map(currentAudit.matched.map((row) => [row.version, row]));
-  const currentAmbiguous = new Map(currentAudit.ambiguous.map((row) => [row.version, row]));
-  const historyExact = new Map(historicalAudit.matched.map((row) => [row.version, row]));
-  const historyAmbiguous = new Map(historicalAudit.ambiguous.map((row) => [row.version, row]));
+  const rowKey = (row) => `${row.version}\\u0000${row.name}`;
+  const currentExact = new Map(currentAudit.matched.map((row) => [rowKey(row), row]));
+  const currentAmbiguous = new Map(currentAudit.ambiguous.map((row) => [rowKey(row), row]));
+  const historyExact = new Map(historicalAudit.matched.map((row) => [rowKey(row), row]));
+  const historyAmbiguous = new Map(historicalAudit.ambiguous.map((row) => [rowKey(row), row]));
+  const unmatchedByKey = new Map(historicalAudit.unmatched.map((row) => [rowKey(row), row]));
+  const duplicateVersions = new Set(historicalAudit.ledgerIntegrity.duplicateVersions.map((row) => row.version));
 
   const recovered = [];
   const unresolved = [];
-  const unmatchedByVersion = new Map(historicalAudit.unmatched.map((row) => [row.version, row]));
   const ledgerRows = Array.isArray(ledgerExport) ? ledgerExport : ledgerExport?.rows;
   for (const row of ledgerRows ?? []) {
-    if (currentExact.has(row.version)) continue;
-    if (currentAmbiguous.has(row.version)) {
+    const key = rowKey(row);
+    if (duplicateVersions.has(row.version)) {
+      unresolved.push({ version: row.version, name: row.name, reason: "duplicate-ledger-version-requires-manual-crosswalk" });
+      continue;
+    }
+    if (currentExact.has(key)) continue;
+    if (currentAmbiguous.has(key)) {
       unresolved.push({
         version: row.version,
         name: row.name,
         reason: "multiple-current-source-files-have-identical-content",
-        candidateFiles: currentAmbiguous.get(row.version).candidateFiles,
+        candidateFiles: currentAmbiguous.get(key).candidateFiles,
       });
       continue;
     }
-    const historical = historyExact.get(row.version);
+    const historical = historyExact.get(key);
     if (historical) {
       const evidence = blobEvidence.get(`${historical.source}\\u0000${historical.statementSha256[0]}`);
       recovered.push({
@@ -138,7 +145,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
       });
       continue;
     }
-    const ambiguous = historyAmbiguous.get(row.version);
+    const ambiguous = historyAmbiguous.get(key);
     if (ambiguous) {
       unresolved.push({
         version: row.version,
@@ -147,7 +154,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
         candidateFiles: ambiguous.candidateFiles,
       });
     } else {
-      const unmatched = unmatchedByVersion.get(row.version);
+      const unmatched = unmatchedByKey.get(key);
       unresolved.push({ version: row.version, name: row.name, reason: unmatched?.reason ?? "no-exact-source-match" });
     }
   }
