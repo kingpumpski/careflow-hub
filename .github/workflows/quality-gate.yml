@@ -30,6 +30,8 @@ jobs:
         run: npm run test:migration-audit
       - name: Exact migration statement provenance tests
         run: npm run test:migration-statement-audit
+      - name: Historical Git migration provenance scan tests
+        run: npm run test:migration-history
       - name: Duplicate migration ordering contract tests
         run: npm run test:migration-ordering
       - name: Generate read-only production migration provenance crosswalk
