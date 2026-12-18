@@ -17,11 +17,12 @@ async function createRepository(t) {
   return { root, git };
 }
 
-async function writeLedger(root, rows, t) {
-  // Keep test input outside the Git worktree so the read-only assertion measures
-  // scanner side effects rather than the fixture ledger itself.
-  const path = `${root}.ledger.json`;
-  t.after(() => rm(path, { force: true }));
+async function writeLedger(_root, rows, t) {
+  // Keep test input in its own temporary directory, completely separate from
+  // the Git worktree, so the read-only assertion measures scanner side effects.
+  const directory = await mkdtemp(join(tmpdir(), "careflow-ledger-fixture-"));
+  const path = join(directory, "ledger.json");
+  t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(path, JSON.stringify(rows), "utf8");
   return path;
 }
