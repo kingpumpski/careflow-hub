@@ -42,18 +42,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${VITE_SUPABASE_URL:-}" || -z "${VITE_SUPABASE_PUBLISHABLE_KEY:-}" ]]; then
+          # GitHub Actions variables may be pasted with trailing CR/LF or spaces.
+          # Normalize them before validation and export the clean values to later steps.
+          SUPABASE_URL="$(printf '%s' "${VITE_SUPABASE_URL:-}" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          SUPABASE_KEY="$(printf '%s' "${VITE_SUPABASE_PUBLISHABLE_KEY:-}" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_KEY" ]]; then
             echo "::error::GitHub Pages cannot be deployed without Supabase configuration. Add CARE_FLOW_SUPABASE_URL and CARE_FLOW_SUPABASE_PUBLISHABLE_KEY under Repository Settings → Secrets and variables → Actions → Variables (not Secrets)."
             exit 1
           fi
-          if [[ "$VITE_SUPABASE_URL" != "https://jajfdgknctzqypdtvmxo.supabase.co" ]]; then
-            echo "::error::CARE_FLOW_SUPABASE_URL must target the approved CareFlow production Supabase project."
+          if [[ "$SUPABASE_URL" != "https://jajfdgknctzqypdtvmxo.supabase.co" ]]; then
+            echo "::error::CARE_FLOW_SUPABASE_URL must target the approved CareFlow production Supabase project. Check for incorrect characters or pasted text."
             exit 1
           fi
-          if [[ "$VITE_SUPABASE_PUBLISHABLE_KEY" == *"service_role"* || "$VITE_SUPABASE_PUBLISHABLE_KEY" == *"sb_secret_"* ]]; then
+          if [[ "$SUPABASE_KEY" == *"service_role"* || "$SUPABASE_KEY" == *"sb_secret_"* ]]; then
             echo "::error::A privileged Supabase key must never be embedded in the browser build. Use the project's publishable key."
             exit 1
           fi
+          {
+            printf 'VITE_SUPABASE_URL=%s\\n' "$SUPABASE_URL"
+            printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\\n' "$SUPABASE_KEY"
+          } >> "$GITHUB_ENV"
 
       - name: Setup Node
         uses: actions/setup-node@v4
