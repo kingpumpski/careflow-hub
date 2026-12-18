@@ -38,7 +38,7 @@ The source migrations are reference implementations, not a command to replay the
 
 ## Critical migration-provenance constraints
 
-- The live migration ledger has 76 rows; the committed export has 74.
+- The live migration ledger has 76 rows; the committed export has 74. A fresh read-only pairwise comparison confirmed that all 74 export rows match the live ledger exactly, with no export-only rows; the only missing export entries are `20261211145241` (`harden_live_public_anonymous_access`) and `20261211150831` (`restore_system_administrator_and_claims_settlement_permissions`). The original export fingerprint is unchanged: `00829ad425b2e09de5c8b832c7cb6d18e541b42328da48d813eb0b3bdcc307f5`.
 - The repository has 182 source migration files.
 - Three duplicate source-version groups exist at `20260907140000`, `20260907144000`, and `20260907145000`. In particular, the two `20260907144000` files both define `preauth_documents` and the same register RPC with materially different shapes.
 - The production deployment workflow explicitly rejects duplicate migration prefixes and requires owner attestations for ledger reconciliation, restored-backup testing, and production approval.
