@@ -6,7 +6,8 @@ const sql = await readFile(new URL("../../supabase/diagnostics/operational-relea
 
 test("operational schema audit remains read-only", () => {
   assert.match(sql, /production operational schema audit \(read-only\)/i);
-  assert.doesNotMatch(sql, /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+|CREATE\s+|DROP\s+|GRANT\s+|REVOKE\s+|TRUNCATE\s+)\b/i);
+  const executableSql = sql.replace(/^\s*--.*$/gm, "");
+  assert.doesNotMatch(executableSql, /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+|CREATE\s+|DROP\s+|GRANT\s+|REVOKE\s+|TRUNCATE\s+)\b/i);
 });
 
 test("operational schema audit distinguishes missing relations from wrong relation kinds", () => {
