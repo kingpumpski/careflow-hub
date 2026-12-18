@@ -27,18 +27,38 @@ function sha256(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-function parseObjectInventory(output) {
-  const objects = new Map();
-  for (const line of output.split("\n")) {
-    const match = /^([0-9a-f]{40,64})\s+(.+)$/.exec(line);
-    if (!match) continue;
-    const [, oid, path] = match;
-    if (!path.startsWith("supabase/migrations/") || !path.endsWith(".sql")) continue;
-    const ids = objects.get(path) ?? new Set();
-    ids.add(oid);
-    objects.set(path, ids);
+function collectHistoricalMigrationObjects(root) {
+  const log = runGit(root, [
+    "log", "--all", "--format=@@%H", "--name-only", "--diff-filter=ACMRT",
+    "--", "supabase/migrations",
+  ]);
+  const specs = new Map();
+  let commit = null;
+  for (const line of log.split("\n")) {
+    if (line.startsWith("@@")) {
+      commit = line.slice(2).trim();
+      continue;
+    }
+    const path = line.trim();
+    if (!commit || !path.startsWith("supabase/migrations/") || !path.endsWith(".sql")) continue;
+    specs.set(`${commit}:${path}`, path);
   }
-  return objects;
+  const entries = [...specs.entries()];
+  if (entries.length === 0) return new Map();
+  const checked = runGit(
+    root,
+    ["cat-file", "--batch-check"],
+    Buffer.from(`${entries.map(([spec]) => spec).join("\n")}\n`),
+  ).toString("utf8").trim().split("\n");
+  const inventory = new Map();
+  entries.forEach(([, path], index) => {
+    const [oid, type] = (checked[index] ?? "").split(" ");
+    if (!oid || type !== "blob") return;
+    const ids = inventory.get(path) ?? new Set();
+    ids.add(oid);
+    inventory.set(path, ids);
+  });
+  return inventory;
 }
 
 function readGitBlobs(root, objectIds) {
@@ -76,9 +96,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
   const ledgerExportSha256 = createHash("sha256").update(ledgerBytes).digest("hex");
   const ledgerExport = JSON.parse(ledgerBytes.toString("utf8"));
 
-  const objectInventory = parseObjectInventory(
-    runGit(root, ["rev-list", "--objects", "--all"]),
-  );
+  const objectInventory = collectHistoricalMigrationObjects(root);
   const objectIds = [...new Set([...objectInventory.values()].flatMap((ids) => [...ids]))];
   const blobs = readGitBlobs(root, objectIds);
   const historicalFiles = [];
@@ -89,7 +107,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
       const content = blobs.get(oid);
       if (content === undefined) continue;
       const digest = sha256(content);
-      const key = `${path}\u0000${digest}`;
+      const key = JSON.stringify([path, digest]);
       if (!blobEvidence.has(key)) {
         historicalFiles.push({ name: path, content });
         blobEvidence.set(key, { path, sha256: digest, gitBlobIds: [] });
