@@ -11,7 +11,7 @@ The repeatable read-only SQL inventory is `supabase/diagnostics/operational-rele
 - Project status: `ACTIVE_HEALTHY`; PostgreSQL 17.11.
 - Public tables: 35; the broader public table/view catalog contains 36 public relations when the existing outstanding view is included.
 - Live migration ledger: 76 rows; latest recorded version `20261211150831`.
-- The committed `careflow-production-ledger-export.json` contains 74 rows and is therefore behind the live ledger by two records.
+- The committed `careflow-production-ledger-export.json` contains 74 rows; a fresh read-only comparison against the live ledger confirms the two omitted rows are `20261211145241` (`harden_live_public_anonymous_access`) and `20261211150831` (`restore_system_administrator_and_claims_settlement_permissions`). The export has no rows absent from the live ledger, and all 74 exported `(version, name)` pairs match exactly. The original export bytes retain SHA-256 `00829ad425b2e09de5c8b832c7cb6d18e541b42328da48d813eb0b3bdcc307f5`.
 - Repository source currently contains 182 SQL migration files.
 - Three duplicate source timestamp groups remain:
   - `20260907140000`: pre-authorization atomic hardening and version workflow hardening.
