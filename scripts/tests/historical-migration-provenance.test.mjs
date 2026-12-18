@@ -54,11 +54,15 @@ test("keeps identical SQL in distinct historical paths ambiguous", async (t) => 
   await writeFile(join(root, "supabase", "migrations", "20260101000001_second.sql"), sql, "utf8");
   git("add", ".");
   git("commit", "-m", "add duplicate migration candidates");
+  await rm(join(root, "supabase", "migrations", "20260101000000_first.sql"));
+  await rm(join(root, "supabase", "migrations", "20260101000001_second.sql"));
+  git("add", "-A");
+  git("commit", "-m", "remove duplicate migration candidates");
   const ledgerPath = await writeLedger(root, [{ version: "20260102000000", name: "duplicate", statements: [sql] }]);
 
   const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
   assert.equal(report.summary.historicalAmbiguousMatches, 1);
-  assert.equal(report.unresolved[0].reason, "multiple-current-source-files-have-identical-content");
+  assert.equal(report.unresolved[0].reason, "multiple-historical-source-files-have-identical-content");
   assert.equal(report.unresolved[0].candidateFiles.length, 2);
   assert.equal(report.recovered.length, 0);
 });
