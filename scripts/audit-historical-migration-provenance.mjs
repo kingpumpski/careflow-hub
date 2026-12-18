@@ -112,11 +112,22 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
 
   const recovered = [];
   const unresolved = [];
-  for (const row of historicalAudit.unmatched) {
-    if (currentExact.has(row.version) || currentAmbiguous.has(row.version)) continue;
+  const unmatchedByVersion = new Map(historicalAudit.unmatched.map((row) => [row.version, row]));
+  const ledgerRows = Array.isArray(ledgerExport) ? ledgerExport : ledgerExport?.rows;
+  for (const row of ledgerRows ?? []) {
+    if (currentExact.has(row.version)) continue;
+    if (currentAmbiguous.has(row.version)) {
+      unresolved.push({
+        version: row.version,
+        name: row.name,
+        reason: "multiple-current-source-files-have-identical-content",
+        candidateFiles: currentAmbiguous.get(row.version).candidateFiles,
+      });
+      continue;
+    }
     const historical = historyExact.get(row.version);
     if (historical) {
-      const evidence = blobEvidence.get(`${historical.source}\u0000${historical.statementSha256[0]}`);
+      const evidence = blobEvidence.get(`${historical.source}\\u0000${historical.statementSha256[0]}`);
       recovered.push({
         version: row.version,
         name: row.name,
@@ -136,7 +147,8 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
         candidateFiles: ambiguous.candidateFiles,
       });
     } else {
-      unresolved.push({ version: row.version, name: row.name, reason: row.reason });
+      const unmatched = unmatchedByVersion.get(row.version);
+      unresolved.push({ version: row.version, name: row.name, reason: unmatched?.reason ?? "no-exact-source-match" });
     }
   }
 
