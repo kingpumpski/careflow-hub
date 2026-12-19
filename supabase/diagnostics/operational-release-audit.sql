@@ -4,6 +4,19 @@
 
 WITH expected_relations(name, expected_kind) AS (
   VALUES
+    ('facilities', 'table'),
+    ('facility_memberships', 'table'),
+    ('claims_settlement_periods', 'table'),
+    ('claims_outstanding_periods', 'view'),
+    ('notifications', 'table'),
+    ('system_settings', 'table'),
+    ('audit_logs', 'table'),
+    ('ledger_entries', 'table'),
+    ('app_permissions', 'table'),
+    ('role_permissions', 'table'),
+    ('preauth_submissions', 'table'),
+    ('preauth_document_registry', 'table'),
+    ('preauth_handoff_log', 'table'),
     ('claims_settlement_remittances', 'table'),
     ('claims_settlement_receipt_months', 'view'),
     ('settlement_exceptions', 'table'),
