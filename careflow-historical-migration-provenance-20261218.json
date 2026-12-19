@@ -1,0 +1,436 @@
+﻿{
+  "method": "exact-sha256-of-utf8-bytes-across-reachable-git-migration-blobs",
+  "evidence": {
+    "ledgerExportSha256": "3b8b1761bfec5ff91ad9e20cffa3e39d346ebba8662515f42e9f580fbb9643ed",
+    "localGitRefsScanned": 397,
+    "reachableCommitCount": 3521,
+    "historicalMigrationPaths": 191,
+    "historicalMigrationBlobCount": 376
+  },
+  "currentTree": {
+    "ledgerRows": 76,
+    "sourceFiles": 182,
+    "exactContentMatches": 0,
+    "ambiguousContentMatches": 0,
+    "ledgerRowsWithoutExactContentMatch": 76,
+    "sourceFilesWithoutExactContentMatch": 182,
+    "duplicateLedgerVersions": 0,
+    "duplicateSourceTimestamps": 3
+  },
+  "historicalReachableObjects": {
+    "ledgerRows": 76,
+    "sourceFiles": 388,
+    "exactContentMatches": 0,
+    "ambiguousContentMatches": 2,
+    "ledgerRowsWithoutExactContentMatch": 74,
+    "sourceFilesWithoutExactContentMatch": 388,
+    "duplicateLedgerVersions": 0,
+    "duplicateSourceTimestamps": 0
+  },
+  "summary": {
+    "currentExactMatches": 0,
+    "historicallyRecoveredExactMatches": 0,
+    "historicalAmbiguousMatches": 2,
+    "unresolvedRows": 76
+  },
+  "currentExact": [],
+  "currentAmbiguous": [],
+  "recovered": [],
+  "unresolved": [
+    {
+      "version": "20260908181416",
+      "name": "20260312132256_c436f1f7_ab3a_4209_b088_166cbf4c25f2",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181426",
+      "name": "20260314161659_572a3eee_99fe_4e8c_9bcd_6edf5ffccadb",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181435",
+      "name": "20260324160752_e38d18bc_b1a6_48f9_926b_00daeedb7af3",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181442",
+      "name": "20260325155056_2c55e220_3f0b_474d_87ac_0834c33710b4",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181451",
+      "name": "20260404162620_4dc6a42b_1106_4a66_982b_bca042f7c1d6",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181458",
+      "name": "20260616162619_5c445862_b171_4dfa_acce_887e6d6151ab",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181504",
+      "name": "20260619090941_06302578_54c6_42da_b85a_fa81746917f6",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181514",
+      "name": "20260620003326_abcc521f_e3e5_4807_8d26_a77be4db5546",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181520",
+      "name": "20260624225801_4ab00a09_a242_45a1_9e85_c2d611160397",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181529",
+      "name": "20260712085826_9aae22eb_364a_430d_8795_30f87392250a",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181546",
+      "name": "20260907095500_preauthorization_studio",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181603",
+      "name": "20260907111500_preauth_deduplication_and_request_identity",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181611",
+      "name": "20260907112000_preauth_duplicate_guard",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181938",
+      "name": "20260907124500_preauth_text_first_duplicate_guard",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908181950",
+      "name": "20260907131000_preauth_client_suggestions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182005",
+      "name": "20260907132500_preauth_atomic_dedup_boundary",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182009",
+      "name": "20260907132501_preauth_complete_fingerprint_name_compat",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182017",
+      "name": "20260907133000_preauth_atomic_and_client_suggestions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182040",
+      "name": "20260907140000_preauth_versions_workflow_hardening",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182059",
+      "name": "20260907150000_preauth_facility_tenancy_foundation",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182116",
+      "name": "20260908120000_user_access_management",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182132",
+      "name": "20260908120001_seed_role_permissions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182146",
+      "name": "20260908103000_core_rls_least_privilege",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182153",
+      "name": "20260908173000_security_audit_log",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182157",
+      "name": "20260908170000_lock_user_role_mutations",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182203",
+      "name": "20260908162000_permission_aware_core_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182223",
+      "name": "20260908183000_harden_security_function_execution",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182238",
+      "name": "20260908183500_lock_internal_security_definer_rpcs",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182250",
+      "name": "20260908183600_harden_compat_fingerprint_search_path",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182301",
+      "name": "20260908184000_database_performance_hardening",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182306",
+      "name": "20260908184100_restore_tariff_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182312",
+      "name": "20260908184200_refine_tariff_access",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182730",
+      "name": "finalize_permission_aware_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182830",
+      "name": "harden_remaining_rls_initplans",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908182844",
+      "name": "consolidate_settings_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908183045",
+      "name": "move_rls_security_helpers_internal",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908183321",
+      "name": "harden_preauth_security_definers",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908183358",
+      "name": "restore_preauth_rpc_execute_grants",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908194852",
+      "name": "preauth_document_handoff_integrity",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908194924",
+      "name": "fix_preauth_document_hash_schema",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908195225",
+      "name": "harden_preauth_document_handoff_idempotency",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908220926",
+      "name": "add_missing_preauth_foreign_key_indexes",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908222307",
+      "name": "add_system_calculated_outstanding_periods",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260908234726",
+      "name": "add_actual_withholding_tax_settlement_state",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909064811",
+      "name": "claims_settlement_period_model",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909075750",
+      "name": "harden_masterdata_rls_permissions_v2",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909075805",
+      "name": "remove_duplicate_insurance_select_policy",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909135839",
+      "name": "index_claims_settlement_period_foreign_keys",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909140933",
+      "name": "harden_preauthorization_rls_permissions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909141006",
+      "name": "optimize_preauthorization_rls_auth_initplans",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909143627",
+      "name": "harden_preauthorization_workflow_integrity",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909144027",
+      "name": "harden_preauth_atomic_rpc_authorization",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909144140",
+      "name": "scope_preauth_client_suggestion_identity_by_facility",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909160039",
+      "name": "lock_preauth_internal_function_execution",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909160047",
+      "name": "restore_preauth_rls_helper_execution",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909165102",
+      "name": "lock_preauth_public_readonly_rpc_execution",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909170917",
+      "name": "harden_preauth_lifecycle_transitions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909171050",
+      "name": "deduplicate_preauth_transition_versions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909200454",
+      "name": "expose_preauth_transition_rpc_safely",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909200512",
+      "name": "harden_preauth_transition_rpc_permissions",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260909201124",
+      "name": "align_preauth_transition_version_numbers",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260910145155",
+      "name": "restore_preauthorization_finalize_handoff",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260910150136",
+      "name": "restore_authenticated_security_helpers",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260910150625",
+      "name": "harden_preauth_finalize_duplicate_concurrency",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260910235920",
+      "name": "harden_get_my_permissions_execution",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911002855",
+      "name": "harden_remaining_sensitive_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911134711",
+      "name": "relax_insurer_read_policy_for_operational_readers",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911134721",
+      "name": "remove_redundant_insurer_select_policy",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911134735",
+      "name": "align_insurer_read_access",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911135832",
+      "name": "align_payment_reconciliation_rls",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911135845",
+      "name": "dedupe_withholding_tax_read_policy",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911141251",
+      "name": "harden_preauth_items_select_permission",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260911141435",
+      "name": "20260911103000_harden_preauth_version_insert_authority",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20260921160938",
+      "name": "fix_facility_policy_recursion_runtime",
+      "reason": "no-byte-identical-source-file"
+    },
+    {
+      "version": "20261211145241",
+      "name": "harden_live_public_anonymous_access",
+      "reason": "multiple-historical-source-files-have-identical-content",
+      "candidateFiles": [
+        "supabase/migrations/20261211145241_harden_live_public_anonymous_access.sql",
+        "supabase/migrations/20261211150000_harden_live_public_anonymous_access.sql"
+      ]
+    },
+    {
+      "version": "20261211150831",
+      "name": "restore_system_administrator_and_claims_settlement_permissions",
+      "reason": "multiple-historical-source-files-have-identical-content",
+      "candidateFiles": [
+        "supabase/migrations/20261211150831_restore_system_administrator_and_claims_settlement_permissions.sql",
+        "supabase/migrations/20261211151000_restore_system_administrator_and_claims_settlement_permissions.sql"
+      ]
+    }
+  ],
+  "limitations": [
+    "The scan covers only Git refs and objects already present in this local clone. Run git fetch --all --tags --prune first to include available remote branches and tags.",
+    "A historical exact match proves that byte-identical SQL exists in reachable Git history; it does not prove that the SQL was deployed or that its effects remain present.",
+    "A non-match does not prove a migration was unapplied. SQL may have originated outside this repository, been transformed, split, or exist in an unavailable archive.",
+    "Multiple historical source paths with identical SQL are reported as ambiguous and require human review.",
+    "The scan does not modify Git refs, migration files, the production database, or the production migration ledger. It never authorizes replay, repair, production DDL, or deployment."
+  ]
+}
