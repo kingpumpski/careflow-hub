@@ -4,6 +4,19 @@
 
 WITH expected_relations(name, expected_kind) AS (
   VALUES
+    ('facilities', 'table'),
+    ('facility_memberships', 'table'),
+    ('claims_settlement_periods', 'table'),
+    ('claims_outstanding_periods', 'view'),
+    ('notifications', 'table'),
+    ('system_settings', 'table'),
+    ('audit_logs', 'table'),
+    ('ledger_entries', 'table'),
+    ('app_permissions', 'table'),
+    ('role_permissions', 'table'),
+    ('preauth_submissions', 'table'),
+    ('preauth_document_registry', 'table'),
+    ('preauth_handoff_log', 'table'),
     ('claims_settlement_remittances', 'table'),
     ('claims_settlement_receipt_months', 'view'),
     ('settlement_exceptions', 'table'),
@@ -77,7 +90,6 @@ public_relations AS (
   FROM pg_catalog.pg_class c
   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public'
-    AND c.relkind IN ('r', 'p', 'v', 'm')
 ),
 relation_audit AS (
   SELECT
@@ -88,6 +100,11 @@ relation_audit AS (
       WHEN r.relkind IN ('r', 'p') THEN 'table'
       WHEN r.relkind = 'v' THEN 'view'
       WHEN r.relkind = 'm' THEN 'materialized_view'
+      WHEN r.relkind = 'f' THEN 'foreign_table'
+      WHEN r.relkind = 'S' THEN 'sequence'
+      WHEN r.relkind IN ('i', 'I') THEN 'index'
+      WHEN r.relkind = 'c' THEN 'composite_type'
+      WHEN r.relkind = 't' THEN 'toast_table'
       ELSE NULL
     END AS observed_kind,
     r.relrowsecurity AS rls_enabled,
@@ -96,6 +113,11 @@ relation_audit AS (
       WHEN r.relkind IN ('r', 'p') THEN 'table'
       WHEN r.relkind = 'v' THEN 'view'
       WHEN r.relkind = 'm' THEN 'materialized_view'
+      WHEN r.relkind = 'f' THEN 'foreign_table'
+      WHEN r.relkind = 'S' THEN 'sequence'
+      WHEN r.relkind IN ('i', 'I') THEN 'index'
+      WHEN r.relkind = 'c' THEN 'composite_type'
+      WHEN r.relkind = 't' THEN 'toast_table'
       ELSE NULL
     END = e.expected_kind) AS kind_matches
   FROM expected_relations e
@@ -143,7 +165,7 @@ policy_audit AS (
 )
 SELECT jsonb_pretty(jsonb_build_object(
   'project_database_version', current_setting('server_version'),
-  'public_table_and_view_count', (SELECT count(*) FROM public_relations),
+  'public_table_and_view_count', (SELECT count(*) FROM public_relations WHERE relkind IN ('r', 'p', 'v', 'm')),
   'expected_relations', (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.name) FROM relation_audit a),
   'missing_relations', (SELECT coalesce(jsonb_agg(name ORDER BY name), '[]'::jsonb) FROM relation_audit WHERE NOT is_present),
   'wrong_kind_relations', (SELECT coalesce(jsonb_agg(jsonb_build_object(

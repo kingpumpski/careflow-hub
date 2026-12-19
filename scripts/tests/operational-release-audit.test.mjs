@@ -23,6 +23,19 @@ test("operational schema audit distinguishes missing relations from wrong relati
 
 test("relation-kind diagnostics preserve the expected relation inventory", () => {
   for (const relation of [
+    "facilities",
+    "facility_memberships",
+    "claims_settlement_periods",
+    "claims_outstanding_periods",
+    "notifications",
+    "system_settings",
+    "audit_logs",
+    "ledger_entries",
+    "app_permissions",
+    "role_permissions",
+    "preauth_submissions",
+    "preauth_document_registry",
+    "preauth_handoff_log",
     "claims_settlement_remittances",
     "claims_settlement_receipt_months",
     "settlement_exceptions",
@@ -33,4 +46,32 @@ test("relation-kind diagnostics preserve the expected relation inventory", () =>
     "facility_departments",
     "department_permission_grants",
   ]) assert.ok(sql.includes("'" + relation + "'"), "missing relation contract: " + relation);
+});
+
+
+test("core foundation relation contracts include exact table and view kinds", () => {
+  for (const [name, kind] of [
+    ["facilities", "table"],
+    ["facility_memberships", "table"],
+    ["claims_settlement_periods", "table"],
+    ["claims_outstanding_periods", "view"],
+    ["notifications", "table"],
+    ["system_settings", "table"],
+    ["audit_logs", "table"],
+    ["ledger_entries", "table"],
+    ["app_permissions", "table"],
+    ["role_permissions", "table"],
+    ["preauth_submissions", "table"],
+    ["preauth_document_registry", "table"],
+    ["preauth_handoff_log", "table"],
+  ]) assert.match(sql, new RegExp("\\('" + name + "', '" + kind + "'\\)"));
+});
+
+
+test("wrong-kind detection includes foreign tables, sequences and indexes", () => {
+  assert.match(sql, /WHEN r\.relkind = 'f' THEN 'foreign_table'/);
+  assert.match(sql, /WHEN r\.relkind = 'S' THEN 'sequence'/);
+  assert.match(sql, /WHEN r\.relkind IN \('i', 'I'\) THEN 'index'/);
+  assert.doesNotMatch(sql, /AND c\.relkind IN \('r', 'p', 'v', 'm'\)/);
+  assert.match(sql, /public_table_and_view_count'[\s\S]*?WHERE relkind IN \('r', 'p', 'v', 'm'\)/);
 });
