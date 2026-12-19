@@ -66,3 +66,12 @@ test("core foundation relation contracts include exact table and view kinds", ()
     ["preauth_handoff_log", "table"],
   ]) assert.match(sql, new RegExp("\\('" + name + "', '" + kind + "'\\)"));
 });
+
+
+test("wrong-kind detection includes foreign tables, sequences and indexes", () => {
+  assert.match(sql, /WHEN r\\.relkind = 'f' THEN 'foreign_table'/);
+  assert.match(sql, /WHEN r\\.relkind = 'S' THEN 'sequence'/);
+  assert.match(sql, /WHEN r\\.relkind IN \\('i', 'I'\\) THEN 'index'/);
+  assert.doesNotMatch(sql, /AND c\\.relkind IN \\('r', 'p', 'v', 'm'\\)/);
+  assert.match(sql, /public_table_and_view_count'[\\s\\S]*?WHERE relkind IN \\('r', 'p', 'v', 'm'\\)/);
+});
