@@ -46,7 +46,7 @@ export function buildHistoricalTokenCrosswalk({ exactAudit, migrationFiles, ledg
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      const offsetMatch = reason.match(/offset (\\d+)/i);
+      const offsetMatch = reason.match(/\boffset\s+(\d+)/i);
       sourceErrors.push({
         source: file.name,
         contentSha256: file.contentSha256 ?? sha256(file.content),
