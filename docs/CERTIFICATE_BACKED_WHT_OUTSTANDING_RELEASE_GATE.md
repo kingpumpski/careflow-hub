@@ -40,22 +40,25 @@ The final flag is true only when the receipt relation exists, the view reference
 
 ## Migration provenance gate
 
-The supplied historical provenance scan used ledger export SHA-256
-`3b8b1761bfec5ff91ad9e20cffa3e39d346ebba8662515f42e9f580fbb9643ed` and reported:
+The historical provenance and token-equivalence reports used ledger export SHA-256
+`3b8b1761bfec5ff91ad9e20cffa3e39d346ebba8662515f42e9f580fbb9643ed`. The 76-row ledger scan found no byte-identical source matches in the current migration tree or reachable Git history. The subsequent token crosswalk report, `careflow-migration-provenance-crosswalk-20261222.json`, reports:
 
-- 76 production ledger rows.
-- 0 byte-identical source matches in the current migration tree.
-- 0 byte-identical source matches in reachable Git history.
-- 2 ambiguous historical source matches.
-- 74 ledger rows with no exact source match.
+- 76 production ledger rows; 0 exact byte matches.
+- 22 unique token-equivalent source candidates (candidate-only, not verified provenance).
+- 1 row with multiple token-equivalent candidates.
+- 53 rows unresolved after token comparison.
+- 0 skipped rows, 0 source tokenization errors, and 0 source reuse conflicts.
+- 58 filename hints, which are weaker than token candidates and are not proof of identity.
 
-The two ambiguous rows each have two historical candidate paths. The remaining 74 rows have no byte-identical source identified in the scanned refs. A non-match does not prove non-deployment, but the evidence is insufficient to reconstruct and safely replay the production migration sequence.
+The remaining ambiguous token row is `20260921160938` (`fix_facility_policy_recursion_runtime`), with two candidates: `20260910113000_system_admin_facility_select.sql` and `20260921161000_fix_facility_rls_runtime_recursion.sql`. The previously ambiguous `20260908222307` row now has one token-equivalent candidate, `20260908220926_add_system_calculated_outstanding_periods.sql`; this is still only a candidate and must be reviewed against the exported SQL and surrounding migration history.
+
+The 53 unresolved rows have no token-equivalent source identified in the scanned refs. A non-match does not prove non-deployment, and a token match does not prove semantic equivalence or deployment. The evidence remains insufficient to reconstruct and safely replay the production migration sequence.
 
 ## Required next gates
 
-1. Run the token-equivalence crosswalk as a navigation aid only; manually review every candidate against the exported SQL and its dependencies.
-2. Recover any missing source migrations from the original development environment, backups, archived branches, CI artifacts, or other authoritative records.
-3. Build a version/name/content crosswalk and resolve the two duplicate-content candidates without choosing by filename alone.
+1. Manually review all 22 unique token-equivalent candidates against the exported SQL, historical Git blobs, dependencies, and available deployment evidence; do not treat them as proven provenance.
+2. Resolve the remaining ambiguous facility-policy row using authoritative source/deployment evidence; do not choose between the two candidates by filename alone.
+3. Recover source for the 53 unresolved rows from the original development environment, backups, archived branches, CI artifacts, or other authoritative records; use filename hints only to guide recovery.
 4. Restore the production snapshot into an isolated PostgreSQL 17 environment and rehearse the complete forward-only convergence sequence, including existing data, constraints, RLS, grants, triggers, and dependent views.
 5. Verify certificate receipt posting, partial/full certificate balances, advice-only behavior, duplicate prevention, immutability, auditability, and facility-scoped permissions.
 6. Obtain explicit release approval before any production DDL, DML, grants, RLS, or migration-ledger change.
