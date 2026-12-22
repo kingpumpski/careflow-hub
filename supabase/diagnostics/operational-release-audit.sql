@@ -187,6 +187,8 @@ wht_integrity AS (
     (
       pg_catalog.to_regclass('public.withholding_tax_receipts') IS NOT NULL
       AND pg_catalog.strpos(definition, 'withholding_tax_receipts') > 0
+      AND pg_catalog.strpos(definition, 'certified_withholding_tax_amount') > 0
+      AND pg_catalog.strpos(definition, 'greatest(') > 0
       AND pg_catalog.strpos(
         pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
         '- certified_withholding_tax_amount'
