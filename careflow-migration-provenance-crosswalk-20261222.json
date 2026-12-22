@@ -1,0 +1,1589 @@
+﻿{
+  "method": "candidate-only-token-equivalence-after-exact-byte-audit",
+  "evidence": {
+    "ledgerExportSha256": "3b8b1761bfec5ff91ad9e20cffa3e39d346ebba8662515f42e9f580fbb9643ed",
+    "exactAuditMethod": "sha256-exact-utf8-bytes-no-normalization"
+  },
+  "summary": {
+    "ledgerRows": 76,
+    "exactByteMatches": 0,
+    "tokenCandidateOnly": 22,
+    "ambiguousTokenCandidates": 1,
+    "unresolvedAfterTokenComparison": 53,
+    "skippedRows": 0,
+    "sourceTokenizationErrors": 0,
+    "sourceReuseConflicts": 0,
+    "filenameHintOnly": 58,
+    "ambiguousFilenameHints": 0,
+    "rowsWithoutFilenameHints": 18
+  },
+  "exactMatches": [],
+  "filenameHints": [
+    {
+      "version": "20260908181416",
+      "name": "20260312132256_c436f1f7_ab3a_4209_b088_166cbf4c25f2",
+      "candidateFiles": [
+        "20260312132256_c436f1f7-ab3a-4209-b088-166cbf4c25f2.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181426",
+      "name": "20260314161659_572a3eee_99fe_4e8c_9bcd_6edf5ffccadb",
+      "candidateFiles": [
+        "20260314161659_572a3eee-99fe-4e8c-9bcd-6edf5ffccadb.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181435",
+      "name": "20260324160752_e38d18bc_b1a6_48f9_926b_00daeedb7af3",
+      "candidateFiles": [
+        "20260324160752_e38d18bc-b1a6-48f9-926b-00daeedb7af3.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181442",
+      "name": "20260325155056_2c55e220_3f0b_474d_87ac_0834c33710b4",
+      "candidateFiles": [
+        "20260325155056_2c55e220-3f0b-474d-87ac-0834c33710b4.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181451",
+      "name": "20260404162620_4dc6a42b_1106_4a66_982b_bca042f7c1d6",
+      "candidateFiles": [
+        "20260404162620_4dc6a42b-1106-4a66-982b-bca042f7c1d6.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181458",
+      "name": "20260616162619_5c445862_b171_4dfa_acce_887e6d6151ab",
+      "candidateFiles": [
+        "20260616162619_5c445862-b171-4dfa-acce-887e6d6151ab.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181504",
+      "name": "20260619090941_06302578_54c6_42da_b85a_fa81746917f6",
+      "candidateFiles": [
+        "20260619090941_06302578-54c6-42da-b85a-fa81746917f6.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181514",
+      "name": "20260620003326_abcc521f_e3e5_4807_8d26_a77be4db5546",
+      "candidateFiles": [
+        "20260620003326_abcc521f-e3e5-4807-8d26-a77be4db5546.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181520",
+      "name": "20260624225801_4ab00a09_a242_45a1_9e85_c2d611160397",
+      "candidateFiles": [
+        "20260624225801_4ab00a09-a242-45a1-9e85-c2d611160397.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181529",
+      "name": "20260712085826_9aae22eb_364a_430d_8795_30f87392250a",
+      "candidateFiles": [
+        "20260712085826_9aae22eb-364a-430d-8795-30f87392250a.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181546",
+      "name": "20260907095500_preauthorization_studio",
+      "candidateFiles": [
+        "20260907095500_preauthorization_studio.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181603",
+      "name": "20260907111500_preauth_deduplication_and_request_identity",
+      "candidateFiles": [
+        "20260907111500_preauth_deduplication_and_request_identity.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181611",
+      "name": "20260907112000_preauth_duplicate_guard",
+      "candidateFiles": [
+        "20260907112000_preauth_duplicate_guard.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181938",
+      "name": "20260907124500_preauth_text_first_duplicate_guard",
+      "candidateFiles": [
+        "20260907124500_preauth_text_first_duplicate_guard.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908181950",
+      "name": "20260907131000_preauth_client_suggestions",
+      "candidateFiles": [
+        "20260907131000_preauth_client_suggestions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182005",
+      "name": "20260907132500_preauth_atomic_dedup_boundary",
+      "candidateFiles": [
+        "20260907132500_preauth_atomic_dedup_boundary.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182009",
+      "name": "20260907132501_preauth_complete_fingerprint_name_compat",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182017",
+      "name": "20260907133000_preauth_atomic_and_client_suggestions",
+      "candidateFiles": [
+        "20260907133000_preauth_atomic_and_client_suggestions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182040",
+      "name": "20260907140000_preauth_versions_workflow_hardening",
+      "candidateFiles": [
+        "20260907140000_preauth_versions_workflow_hardening.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182059",
+      "name": "20260907150000_preauth_facility_tenancy_foundation",
+      "candidateFiles": [
+        "20260907150000_preauth_facility_tenancy_foundation.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182116",
+      "name": "20260908120000_user_access_management",
+      "candidateFiles": [
+        "20260908120000_user_access_management.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182132",
+      "name": "20260908120001_seed_role_permissions",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182146",
+      "name": "20260908103000_core_rls_least_privilege",
+      "candidateFiles": [
+        "20260908103000_core_rls_least_privilege.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182153",
+      "name": "20260908173000_security_audit_log",
+      "candidateFiles": [
+        "20260908173000_security_audit_log.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182157",
+      "name": "20260908170000_lock_user_role_mutations",
+      "candidateFiles": [
+        "20260908170000_lock_user_role_mutations.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182203",
+      "name": "20260908162000_permission_aware_core_rls",
+      "candidateFiles": [
+        "20260908162000_permission_aware_core_rls.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182223",
+      "name": "20260908183000_harden_security_function_execution",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182238",
+      "name": "20260908183500_lock_internal_security_definer_rpcs",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182250",
+      "name": "20260908183600_harden_compat_fingerprint_search_path",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182301",
+      "name": "20260908184000_database_performance_hardening",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182306",
+      "name": "20260908184100_restore_tariff_rls",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182312",
+      "name": "20260908184200_refine_tariff_access",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908182730",
+      "name": "finalize_permission_aware_rls",
+      "candidateFiles": [
+        "20260908190000_finalize_permission_aware_rls.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182830",
+      "name": "harden_remaining_rls_initplans",
+      "candidateFiles": [
+        "20260908191500_harden_remaining_rls_initplans.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908182844",
+      "name": "consolidate_settings_rls",
+      "candidateFiles": [
+        "20260908192500_consolidate_settings_rls.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908183045",
+      "name": "move_rls_security_helpers_internal",
+      "candidateFiles": [
+        "20260908194500_move_rls_security_helpers_internal.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908183321",
+      "name": "harden_preauth_security_definers",
+      "candidateFiles": [
+        "20260908200000_harden_preauth_security_definers.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908183358",
+      "name": "restore_preauth_rpc_execute_grants",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908194852",
+      "name": "preauth_document_handoff_integrity",
+      "candidateFiles": [
+        "20260908203500_preauth_document_handoff_integrity.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908194924",
+      "name": "fix_preauth_document_hash_schema",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908195225",
+      "name": "harden_preauth_document_handoff_idempotency",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908220926",
+      "name": "add_missing_preauth_foreign_key_indexes",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260908222307",
+      "name": "add_system_calculated_outstanding_periods",
+      "candidateFiles": [
+        "20260908220926_add_system_calculated_outstanding_periods.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260908234726",
+      "name": "add_actual_withholding_tax_settlement_state",
+      "candidateFiles": [
+        "20260908234600_add_actual_withholding_tax_settlement_state.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909064811",
+      "name": "claims_settlement_period_model",
+      "candidateFiles": [
+        "20260908141000_claims_settlement_period_model.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909075750",
+      "name": "harden_masterdata_rls_permissions_v2",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260909075805",
+      "name": "remove_duplicate_insurance_select_policy",
+      "candidateFiles": [
+        "20260909081000_remove_duplicate_insurance_select_policy.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909135839",
+      "name": "index_claims_settlement_period_foreign_keys",
+      "candidateFiles": [
+        "20260909100000_index_claims_settlement_period_foreign_keys.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909140933",
+      "name": "harden_preauthorization_rls_permissions",
+      "candidateFiles": [
+        "20260909103000_harden_preauthorization_rls_permissions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909141006",
+      "name": "optimize_preauthorization_rls_auth_initplans",
+      "candidateFiles": [
+        "20260909104500_optimize_preauthorization_rls_auth_initplans.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909143627",
+      "name": "harden_preauthorization_workflow_integrity",
+      "candidateFiles": [
+        "20260909112000_harden_preauthorization_workflow_integrity.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909144027",
+      "name": "harden_preauth_atomic_rpc_authorization",
+      "candidateFiles": [
+        "20260909130000_harden_preauth_atomic_rpc_authorization.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909144140",
+      "name": "scope_preauth_client_suggestion_identity_by_facility",
+      "candidateFiles": [
+        "20260909144140_scope_preauth_client_suggestion_identity_by_facility.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909160039",
+      "name": "lock_preauth_internal_function_execution",
+      "candidateFiles": [
+        "20260909150000_lock_preauth_internal_function_execution.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909160047",
+      "name": "restore_preauth_rls_helper_execution",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260909165102",
+      "name": "lock_preauth_public_readonly_rpc_execution",
+      "candidateFiles": [
+        "20260909161000_lock_preauth_public_readonly_rpc_execution.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909170917",
+      "name": "harden_preauth_lifecycle_transitions",
+      "candidateFiles": [
+        "20260909173000_harden_preauth_lifecycle_transitions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909171050",
+      "name": "deduplicate_preauth_transition_versions",
+      "candidateFiles": [
+        "20260909174000_deduplicate_preauth_transition_versions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909200454",
+      "name": "expose_preauth_transition_rpc_safely",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260909200512",
+      "name": "harden_preauth_transition_rpc_permissions",
+      "candidateFiles": [
+        "20260909180000_harden_preauth_transition_rpc_permissions.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260909201124",
+      "name": "align_preauth_transition_version_numbers",
+      "candidateFiles": [
+        "20260909190000_align_preauth_transition_version_numbers.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260910145155",
+      "name": "restore_preauthorization_finalize_handoff",
+      "candidateFiles": [
+        "20260910170000_restore_preauthorization_finalize_handoff.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260910150136",
+      "name": "restore_authenticated_security_helpers",
+      "candidateFiles": [
+        "20260910153000_restore_authenticated_security_helpers.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260910150625",
+      "name": "harden_preauth_finalize_duplicate_concurrency",
+      "candidateFiles": [
+        "20260910172000_harden_preauth_finalize_duplicate_concurrency.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260910235920",
+      "name": "harden_get_my_permissions_execution",
+      "candidateFiles": [
+        "20260910241000_harden_get_my_permissions_execution.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911002855",
+      "name": "harden_remaining_sensitive_rls",
+      "candidateFiles": [
+        "20260910242000_harden_remaining_sensitive_rls.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911134711",
+      "name": "relax_insurer_read_policy_for_operational_readers",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260911134721",
+      "name": "remove_redundant_insurer_select_policy",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20260911134735",
+      "name": "align_insurer_read_access",
+      "candidateFiles": [
+        "20260911135000_align_insurer_read_access.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911135832",
+      "name": "align_payment_reconciliation_rls",
+      "candidateFiles": [
+        "20260911100000_align_payment_reconciliation_rls.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911135845",
+      "name": "dedupe_withholding_tax_read_policy",
+      "candidateFiles": [
+        "20260911100500_dedupe_withholding_tax_read_policy.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911141251",
+      "name": "harden_preauth_items_select_permission",
+      "candidateFiles": [
+        "20260911102000_harden_preauth_items_select_permission.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260911141435",
+      "name": "20260911103000_harden_preauth_version_insert_authority",
+      "candidateFiles": [
+        "20260911103000_harden_preauth_version_insert_authority.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20260921160938",
+      "name": "fix_facility_policy_recursion_runtime",
+      "candidateFiles": [],
+      "status": "no-filename-hint"
+    },
+    {
+      "version": "20261211145241",
+      "name": "harden_live_public_anonymous_access",
+      "candidateFiles": [
+        "20261211145241_harden_live_public_anonymous_access.sql"
+      ],
+      "status": "filename-hint-only"
+    },
+    {
+      "version": "20261211150831",
+      "name": "restore_system_administrator_and_claims_settlement_permissions",
+      "candidateFiles": [
+        "20261211150831_restore_system_administrator_and_claims_settlement_permissions.sql"
+      ],
+      "status": "filename-hint-only"
+    }
+  ],
+  "candidateOnly": [
+    {
+      "version": "20260908181426",
+      "name": "20260314161659_572a3eee_99fe_4e8c_9bcd_6edf5ffccadb",
+      "statementSha256": [
+        "e20f166b028a062197e72d81f1e7e0219b4b4c9bb48a33bad153fce470debcc8"
+      ],
+      "tokenFingerprintSha256": "8540ebad1866184b2d72167b09cca36b932ac2107879df4bf51b3993c6ed4dae",
+      "tokenCount": 254,
+      "candidateFiles": [
+        {
+          "source": "20260314161659_572a3eee-99fe-4e8c-9bcd-6edf5ffccadb.sql",
+          "tokenCount": 254
+        }
+      ],
+      "source": "20260314161659_572a3eee-99fe-4e8c-9bcd-6edf5ffccadb.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181435",
+      "name": "20260324160752_e38d18bc_b1a6_48f9_926b_00daeedb7af3",
+      "statementSha256": [
+        "2e1b8cf9eadcf0e5e7283d57fce8c70817dd6871b6491b3c34a2f8d7cf4f977c"
+      ],
+      "tokenFingerprintSha256": "5aa31f3828d28f4a55b09318d70fc6c73003ca8f17bbe8d9225df23000d7c0e3",
+      "tokenCount": 279,
+      "candidateFiles": [
+        {
+          "source": "20260324160752_e38d18bc-b1a6-48f9-926b-00daeedb7af3.sql",
+          "tokenCount": 279
+        }
+      ],
+      "source": "20260324160752_e38d18bc-b1a6-48f9-926b-00daeedb7af3.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181442",
+      "name": "20260325155056_2c55e220_3f0b_474d_87ac_0834c33710b4",
+      "statementSha256": [
+        "73d0f886a7d0e94018b6dc4b72d915a4bd84a0f7061ce31ad28ed0262bb843bb"
+      ],
+      "tokenFingerprintSha256": "beb04a3a7bdcaf3e27005d5244ecc969fc65d39a8e72773f4d34e1472ec806ee",
+      "tokenCount": 161,
+      "candidateFiles": [
+        {
+          "source": "20260325155056_2c55e220-3f0b-474d-87ac-0834c33710b4.sql",
+          "tokenCount": 161
+        }
+      ],
+      "source": "20260325155056_2c55e220-3f0b-474d-87ac-0834c33710b4.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181458",
+      "name": "20260616162619_5c445862_b171_4dfa_acce_887e6d6151ab",
+      "statementSha256": [
+        "d3527cbef7f767213cb19c98b7e1ecf6ec049952e56bd2da43b282dec9813fa5"
+      ],
+      "tokenFingerprintSha256": "7fef02b3d1d56c2ed688543a0556e9e00be38697fb77758ecaa5bee9e3e66cb8",
+      "tokenCount": 136,
+      "candidateFiles": [
+        {
+          "source": "20260616162619_5c445862-b171-4dfa-acce-887e6d6151ab.sql",
+          "tokenCount": 136
+        }
+      ],
+      "source": "20260616162619_5c445862-b171-4dfa-acce-887e6d6151ab.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181504",
+      "name": "20260619090941_06302578_54c6_42da_b85a_fa81746917f6",
+      "statementSha256": [
+        "66429d7e8f8bc83eae49b0a62413a47d9d9492a096f1cd6c3c174494f410fd55"
+      ],
+      "tokenFingerprintSha256": "309ca92247e424bd023b329f2b271478027c9f3a8902743f2b87a0758fd6edd5",
+      "tokenCount": 158,
+      "candidateFiles": [
+        {
+          "source": "20260619090941_06302578-54c6-42da-b85a-fa81746917f6.sql",
+          "tokenCount": 158
+        }
+      ],
+      "source": "20260619090941_06302578-54c6-42da-b85a-fa81746917f6.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181514",
+      "name": "20260620003326_abcc521f_e3e5_4807_8d26_a77be4db5546",
+      "statementSha256": [
+        "e91c8b80f8c4320b5b19154af89a6fcd35a4a61b7eacdb6bcbc6f6bae7a94579"
+      ],
+      "tokenFingerprintSha256": "fa493d7da7779b40d40e877c34f72f4702e56036c6d461f6ed865e0108789e05",
+      "tokenCount": 448,
+      "candidateFiles": [
+        {
+          "source": "20260620003326_abcc521f-e3e5-4807-8d26-a77be4db5546.sql",
+          "tokenCount": 448
+        }
+      ],
+      "source": "20260620003326_abcc521f-e3e5-4807-8d26-a77be4db5546.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908181520",
+      "name": "20260624225801_4ab00a09_a242_45a1_9e85_c2d611160397",
+      "statementSha256": [
+        "3d75aac421cd1a94be72ac0d4137be8a07c60f0dc61de94a5fe63c8698c109ba"
+      ],
+      "tokenFingerprintSha256": "2a749be865a46c19f6813343ad10628d5c5bd16813d57e1a518ee798c629aabc",
+      "tokenCount": 29,
+      "candidateFiles": [
+        {
+          "source": "20260624225801_4ab00a09-a242-45a1-9e85-c2d611160397.sql",
+          "tokenCount": 29
+        }
+      ],
+      "source": "20260624225801_4ab00a09-a242-45a1-9e85-c2d611160397.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908182844",
+      "name": "consolidate_settings_rls",
+      "statementSha256": [
+        "00e2e4698870d1937935fa9a3a4e6e6faa60c703abcb5e411099b84f38786560"
+      ],
+      "tokenFingerprintSha256": "11a2b24aa5eda1b27cb31c4015bcc4d515a8907aeef0094a44912a9022078f98",
+      "tokenCount": 10,
+      "candidateFiles": [
+        {
+          "source": "20260908192500_consolidate_settings_rls.sql",
+          "tokenCount": 10
+        }
+      ],
+      "source": "20260908192500_consolidate_settings_rls.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260908222307",
+      "name": "add_system_calculated_outstanding_periods",
+      "statementSha256": [
+        "bcb12ba5d5a3385e75470987e0a0597a4a8d05c3de7eec26048f9bc4f3f99049"
+      ],
+      "tokenFingerprintSha256": "7fbaf8cfb6dd27378dcdce975c1de29047d3d67b926e67d34f9e627b59df2b6e",
+      "tokenCount": 575,
+      "candidateFiles": [
+        {
+          "source": "20260908220926_add_system_calculated_outstanding_periods.sql",
+          "tokenCount": 575
+        }
+      ],
+      "source": "20260908220926_add_system_calculated_outstanding_periods.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909064811",
+      "name": "claims_settlement_period_model",
+      "statementSha256": [
+        "6d8d27173d49e17d5b40c292373e97b77f2e875d596ae6daef20a5fcbfb8b676"
+      ],
+      "tokenFingerprintSha256": "51742a7f2bef3637d53a6ad3dce888adb4acb8bb2fc8bc2f9f9b6a4f25fa22aa",
+      "tokenCount": 726,
+      "candidateFiles": [
+        {
+          "source": "20260908141000_claims_settlement_period_model.sql",
+          "tokenCount": 726
+        }
+      ],
+      "source": "20260908141000_claims_settlement_period_model.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909075750",
+      "name": "harden_masterdata_rls_permissions_v2",
+      "statementSha256": [
+        "7b41a2fd6b2dc935584315626ed03abd2bca692c47f0f283213676ba6434898b"
+      ],
+      "tokenFingerprintSha256": "447a2414397eefbe09132362fb02010953addf1748ae411e224e1762857f7a3e",
+      "tokenCount": 365,
+      "candidateFiles": [
+        {
+          "source": "20260909080000_harden_masterdata_rls_permissions.sql",
+          "tokenCount": 365
+        }
+      ],
+      "source": "20260909080000_harden_masterdata_rls_permissions.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909075805",
+      "name": "remove_duplicate_insurance_select_policy",
+      "statementSha256": [
+        "a1edbee3a6f27f422b0f6686ba3117919e342205534fa9182f447ed66778afda"
+      ],
+      "tokenFingerprintSha256": "588114c1fa572e3031abe1989a3cf5ad36483e5d47b1a984f8923c918cc5310a",
+      "tokenCount": 10,
+      "candidateFiles": [
+        {
+          "source": "20260909081000_remove_duplicate_insurance_select_policy.sql",
+          "tokenCount": 10
+        }
+      ],
+      "source": "20260909081000_remove_duplicate_insurance_select_policy.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909135839",
+      "name": "index_claims_settlement_period_foreign_keys",
+      "statementSha256": [
+        "4bdf71ca87dbedadd466966ed483d31dfa3cf54cd0255e6ccaf05f802f92895e"
+      ],
+      "tokenFingerprintSha256": "c956fed16fdbd024e5923fe64a079fff3f2e60482ed1557212ee98b505f83621",
+      "tokenCount": 56,
+      "candidateFiles": [
+        {
+          "source": "20260909100000_index_claims_settlement_period_foreign_keys.sql",
+          "tokenCount": 56
+        }
+      ],
+      "source": "20260909100000_index_claims_settlement_period_foreign_keys.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909140933",
+      "name": "harden_preauthorization_rls_permissions",
+      "statementSha256": [
+        "28b0c570803e63f89c6037bdb244095cb5b4be9185c7fa0c0fd9611712999445"
+      ],
+      "tokenFingerprintSha256": "14a907e3e7a38aeab0842f0b652fa82a85544f94d185b1f062a1ab6fd2c2f2f7",
+      "tokenCount": 483,
+      "candidateFiles": [
+        {
+          "source": "20260909103000_harden_preauthorization_rls_permissions.sql",
+          "tokenCount": 483
+        }
+      ],
+      "source": "20260909103000_harden_preauthorization_rls_permissions.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909141006",
+      "name": "optimize_preauthorization_rls_auth_initplans",
+      "statementSha256": [
+        "705ab2553bd4067cc982b64cd3c0dbf251dcaf382a1984aae9c7bbb29e893a60"
+      ],
+      "tokenFingerprintSha256": "f59c5646d7d3c359f1018b428aee01c2b2763bb0108c28590e6be513e86d054b",
+      "tokenCount": 128,
+      "candidateFiles": [
+        {
+          "source": "20260909104500_optimize_preauthorization_rls_auth_initplans.sql",
+          "tokenCount": 128
+        }
+      ],
+      "source": "20260909104500_optimize_preauthorization_rls_auth_initplans.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260909165102",
+      "name": "lock_preauth_public_readonly_rpc_execution",
+      "statementSha256": [
+        "02650875e320b3644ece84ec9af9933a7b9167f861550a33b5c6ea4a033add28"
+      ],
+      "tokenFingerprintSha256": "c3e61f1024fb6a756adfee932850eff14290ee9cf684d9e87ed92ba811c946f7",
+      "tokenCount": 71,
+      "candidateFiles": [
+        {
+          "source": "20260909161000_lock_preauth_public_readonly_rpc_execution.sql",
+          "tokenCount": 71
+        }
+      ],
+      "source": "20260909161000_lock_preauth_public_readonly_rpc_execution.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911002855",
+      "name": "harden_remaining_sensitive_rls",
+      "statementSha256": [
+        "2916031a03415e50892d870b10fc1eb92dfa0448d84188010b05bc42e12d350c"
+      ],
+      "tokenFingerprintSha256": "b6ec154e8f002f9e2db424eb6f09b47520335494d08b7502e5ed6563f428a0fc",
+      "tokenCount": 234,
+      "candidateFiles": [
+        {
+          "source": "20260910242000_harden_remaining_sensitive_rls.sql",
+          "tokenCount": 234
+        }
+      ],
+      "source": "20260910242000_harden_remaining_sensitive_rls.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911134735",
+      "name": "align_insurer_read_access",
+      "statementSha256": [
+        "29de65f85737ddf094de9e7b780c4e3a17cb65fdc865c5824a1ff7ab903c372b"
+      ],
+      "tokenFingerprintSha256": "464539c1323743991b46ab5f12866f0761d4d5e2894ab5139fa44c92306d6452",
+      "tokenCount": 86,
+      "candidateFiles": [
+        {
+          "source": "20260911135000_align_insurer_read_access.sql",
+          "tokenCount": 86
+        }
+      ],
+      "source": "20260911135000_align_insurer_read_access.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911135832",
+      "name": "align_payment_reconciliation_rls",
+      "statementSha256": [
+        "02d4059488b1838e40ec56ad9b729d17f7d40158153c700c06650811e72b2cb5"
+      ],
+      "tokenFingerprintSha256": "b09b46b81c45f2e1605679ec2e7a17d8cc8bb59296b87efd743ab2264edb04f8",
+      "tokenCount": 45,
+      "candidateFiles": [
+        {
+          "source": "20260911100000_align_payment_reconciliation_rls.sql",
+          "tokenCount": 45
+        }
+      ],
+      "source": "20260911100000_align_payment_reconciliation_rls.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911135845",
+      "name": "dedupe_withholding_tax_read_policy",
+      "statementSha256": [
+        "a063803eedea651fefb0ffb02b722b81165705beeb7dbfe45a01c9dbd7d08285"
+      ],
+      "tokenFingerprintSha256": "c4b6b2fac43bd711ad8169a33fb42b242490dd69cf7e85e58e2560f35b690bb2",
+      "tokenCount": 10,
+      "candidateFiles": [
+        {
+          "source": "20260911100500_dedupe_withholding_tax_read_policy.sql",
+          "tokenCount": 10
+        }
+      ],
+      "source": "20260911100500_dedupe_withholding_tax_read_policy.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911141251",
+      "name": "harden_preauth_items_select_permission",
+      "statementSha256": [
+        "e1705ee56cade48b3603f7ed91600df2dd222000dff107fdc0899b9721cae7fe"
+      ],
+      "tokenFingerprintSha256": "51eaa0728fbc7035a6c3f82d7baa2752ff6112ade71449f0c5abb2a89a89daca",
+      "tokenCount": 95,
+      "candidateFiles": [
+        {
+          "source": "20260911102000_harden_preauth_items_select_permission.sql",
+          "tokenCount": 95
+        }
+      ],
+      "source": "20260911102000_harden_preauth_items_select_permission.sql",
+      "status": "candidate-only"
+    },
+    {
+      "version": "20260911141435",
+      "name": "20260911103000_harden_preauth_version_insert_authority",
+      "statementSha256": [
+        "a006f801a3ab946f86cb75a4e758b3e8398288b2627b8d70bdfb6fa180990879"
+      ],
+      "tokenFingerprintSha256": "1ec27ac99a35a43d13a31e43ee38f591612c71b01af51bbc7fd6d391eeb92cc1",
+      "tokenCount": 104,
+      "candidateFiles": [
+        {
+          "source": "20260911103000_harden_preauth_version_insert_authority.sql",
+          "tokenCount": 104
+        }
+      ],
+      "source": "20260911103000_harden_preauth_version_insert_authority.sql",
+      "status": "candidate-only"
+    }
+  ],
+  "ambiguous": [
+    {
+      "version": "20260921160938",
+      "name": "fix_facility_policy_recursion_runtime",
+      "statementSha256": [
+        "ed89596452e54c10e0a3e05e510f7609b040eabfeb8d663b229fdc76d54e269d"
+      ],
+      "tokenFingerprintSha256": "667d64dd81b82294ac03583687b9bfb924de4ba80e15bceca0707a8b42f880a9",
+      "tokenCount": 145,
+      "candidateFiles": [
+        {
+          "source": "20260910113000_system_admin_facility_select.sql",
+          "tokenCount": 145
+        },
+        {
+          "source": "20260921161000_fix_facility_rls_runtime_recursion.sql",
+          "tokenCount": 145
+        }
+      ],
+      "reason": "multiple-token-equivalent-source-files"
+    }
+  ],
+  "unresolved": [
+    {
+      "version": "20260908181416",
+      "name": "20260312132256_c436f1f7_ab3a_4209_b088_166cbf4c25f2",
+      "statementSha256": [
+        "833b9c7698a8e328f86abd0e9d9463a3e76f7d16eb78afd1b08dea9f5cb48a8d"
+      ],
+      "tokenFingerprintSha256": "bade67b4abf13e81f0bb561f717eaef4a34db017358358822f95b0f58fa800dd",
+      "tokenCount": 1904,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181451",
+      "name": "20260404162620_4dc6a42b_1106_4a66_982b_bca042f7c1d6",
+      "statementSha256": [
+        "efbae3c42efe4460e53af04e1c21531b9b6669f7ae3d2714c81ffb2c89bb7323"
+      ],
+      "tokenFingerprintSha256": "28f07c706c03d19c415ec986d351f747b293cf990cded465626ebbc101fc45c8",
+      "tokenCount": 295,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181529",
+      "name": "20260712085826_9aae22eb_364a_430d_8795_30f87392250a",
+      "statementSha256": [
+        "3ba56828c7439bceb215607104d0451c1fb00f9235d54494ee87152795ce6484"
+      ],
+      "tokenFingerprintSha256": "40191fd16a1f2af66fced89fd428f1cfb1b612161f9e38e0f162876c75c0a2ea",
+      "tokenCount": 721,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181546",
+      "name": "20260907095500_preauthorization_studio",
+      "statementSha256": [
+        "819f2a0746fa806e81efa50483d0e244f9a7b4c69abd7f6dd7f614b4b60af645"
+      ],
+      "tokenFingerprintSha256": "7d63b03688e93391666cf9e4032cdaa8c170773368ed1fc353364cb4d7e039f5",
+      "tokenCount": 626,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181603",
+      "name": "20260907111500_preauth_deduplication_and_request_identity",
+      "statementSha256": [
+        "f2201d797dbc9e2201d263c8c672b874dcb26b9f93c714d7334abb8cbaa6f5b8"
+      ],
+      "tokenFingerprintSha256": "6999d04e39873313ffc86a6faf8a29bc9b1580e5bb6805924c8f18795a0ab4f7",
+      "tokenCount": 281,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181611",
+      "name": "20260907112000_preauth_duplicate_guard",
+      "statementSha256": [
+        "155d6c469630f20d963e3dd55ad264f9dc16009f1fa6dcd9908fa63627519f5e"
+      ],
+      "tokenFingerprintSha256": "958fff2c9aca97621a974ab0abcb4e748626f27ef5f40bff1f9777cb551a7e4f",
+      "tokenCount": 100,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181938",
+      "name": "20260907124500_preauth_text_first_duplicate_guard",
+      "statementSha256": [
+        "2d1caedfe68bbc7f76c7912287c6c6c71cc55377b136b497470d99bfe8ce3135"
+      ],
+      "tokenFingerprintSha256": "960653b4cf94efa917027b12c66e1c088e14e2164b7f437977cca1203b00e08b",
+      "tokenCount": 174,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908181950",
+      "name": "20260907131000_preauth_client_suggestions",
+      "statementSha256": [
+        "4e164a0c68b12a79a92b850d5f009ac01c0bf0ea091b516123aacc4ef1b887dd"
+      ],
+      "tokenFingerprintSha256": "17a3a2d49b1db0a941df5e32594f63a0c7de1a1e7d0b765a52c971619b4ae505",
+      "tokenCount": 315,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182005",
+      "name": "20260907132500_preauth_atomic_dedup_boundary",
+      "statementSha256": [
+        "5a458e19fa91cdb7b66910f5e724f5dc72db2af9f99058d9031d30c88827f783"
+      ],
+      "tokenFingerprintSha256": "e76454f893f07c483f1072c2d0d8af87611c7c0f795e1bcf6e9cec09d9a5622d",
+      "tokenCount": 142,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182009",
+      "name": "20260907132501_preauth_complete_fingerprint_name_compat",
+      "statementSha256": [
+        "e24a8c6a0fd3e394a2da0f0ab63187596921e9112fad50754d28a884122d6e5a"
+      ],
+      "tokenFingerprintSha256": "424377ec1031562ea4e41e06cc316830545871f6432047ccba83b55f6a3aadd6",
+      "tokenCount": 64,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182017",
+      "name": "20260907133000_preauth_atomic_and_client_suggestions",
+      "statementSha256": [
+        "a34447f86b264a8a629c2409f3d767538593a8a692e5802a3c00fbe25be56a21"
+      ],
+      "tokenFingerprintSha256": "84a1d115424c9003601ee8ca444512021cd5ea40800301142ccbf37ce6b34a50",
+      "tokenCount": 45,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182040",
+      "name": "20260907140000_preauth_versions_workflow_hardening",
+      "statementSha256": [
+        "bf9d128a5f2654ece601ad80d3aaa4ae66480d9acb82bcdcf6e5627cae0aedf6"
+      ],
+      "tokenFingerprintSha256": "1635caf762a794f66c84934713e2a142a737d5637951c772f3032a4e098545d5",
+      "tokenCount": 391,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182059",
+      "name": "20260907150000_preauth_facility_tenancy_foundation",
+      "statementSha256": [
+        "a804143ca580ebd659452a7803b2189e6b5ff40e578a673195fe3f7dab88f6bc"
+      ],
+      "tokenFingerprintSha256": "135bf81f16f67a8c61e5b0a16c9666dbc1a891e611228dcff0d486438e8e706b",
+      "tokenCount": 601,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182116",
+      "name": "20260908120000_user_access_management",
+      "statementSha256": [
+        "45967eb049eafb1809fdc3d9ddb862baef3211f85709df1a8031f97abf6c743a"
+      ],
+      "tokenFingerprintSha256": "52bfa869c89ddb8d5e0029ffa5b17602f900e89494c285d2b690fc6bffdcf9ea",
+      "tokenCount": 440,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182132",
+      "name": "20260908120001_seed_role_permissions",
+      "statementSha256": [
+        "46a9d779be6057a0a208e57240148d02574fcc64436d7225823db5f8abc3c96c"
+      ],
+      "tokenFingerprintSha256": "d1ed68ab90171a5451c3f6a33b444552d06a6cd77bff483a30004c0a3b5ae395",
+      "tokenCount": 272,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182146",
+      "name": "20260908103000_core_rls_least_privilege",
+      "statementSha256": [
+        "67608aa6a481106672c85064c441dc421d1da3c70970f2bcf019c9ddd15dc2f3"
+      ],
+      "tokenFingerprintSha256": "c51315b994d2e23e1dad6432b4ffd8ee95e407df692d856f6196e9f26151b68b",
+      "tokenCount": 602,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182153",
+      "name": "20260908173000_security_audit_log",
+      "statementSha256": [
+        "986f3f5e36fba865ee9d8a5fb03f6ef5b77762f1591ce5d77cd062ade1719c6a"
+      ],
+      "tokenFingerprintSha256": "bbd5e684da35d3bff07eed0bf3e9a818948db4d5e52b2f93c56a2fe85edc4ec5",
+      "tokenCount": 194,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182157",
+      "name": "20260908170000_lock_user_role_mutations",
+      "statementSha256": [
+        "21cf24b232aad01187f912995f1a616a458e9ae79d52bba1e6b9ab8b0c5a19ac"
+      ],
+      "tokenFingerprintSha256": "bd18d00ff4ddfb1f12bb527731b4bac97d8e83b8a4c22d69a1ee75103d16cb36",
+      "tokenCount": 79,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182203",
+      "name": "20260908162000_permission_aware_core_rls",
+      "statementSha256": [
+        "8b816fa84a46fc7b69abbb1f9acc9c9dfa21c6769a89719691aaf71345a6a029"
+      ],
+      "tokenFingerprintSha256": "ce5dc9521ca96f771e71df74addfedba509f628569683b077bae52df33b7992b",
+      "tokenCount": 337,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182223",
+      "name": "20260908183000_harden_security_function_execution",
+      "statementSha256": [
+        "7eaa9db28e491f5408cb7844d54d92719aa227ef14ee96c58f79b691cf22b43f"
+      ],
+      "tokenFingerprintSha256": "80f12afec829ffde4b08408e9ad0f285277780a4b72cf2ecd6828f39ae32f392",
+      "tokenCount": 263,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182238",
+      "name": "20260908183500_lock_internal_security_definer_rpcs",
+      "statementSha256": [
+        "9d6352ba9335fb2cfab857c89dbb65c198f3f39e7e1e12e35da3a7881aa096dc"
+      ],
+      "tokenFingerprintSha256": "e14e8a742bf61e6139f490056d133712c73e30f21d117a9306b738e43cac9cd9",
+      "tokenCount": 84,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182250",
+      "name": "20260908183600_harden_compat_fingerprint_search_path",
+      "statementSha256": [
+        "d92490bfa8e6d72ec6b71ebd864d564ef7cdef256419f5526d48fedf0ff941c2"
+      ],
+      "tokenFingerprintSha256": "8c7928b460be2685aa9b6c06ea80bd31c34462a4b6c0679cee512c2a0ac04d8d",
+      "tokenCount": 43,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182301",
+      "name": "20260908184000_database_performance_hardening",
+      "statementSha256": [
+        "5571826c7824ecc994232b9925d30dbb3e26e5c020af86e13dc3f3e480e6440b"
+      ],
+      "tokenFingerprintSha256": "07251900abbff4fe2b9711fa103f8e99c7b59a999d38ce95f7b65407af2345ba",
+      "tokenCount": 482,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182306",
+      "name": "20260908184100_restore_tariff_rls",
+      "statementSha256": [
+        "62df336fc6064985bbb40656f84bcc4cf36660062e124d7cab41c5ac955442d3"
+      ],
+      "tokenFingerprintSha256": "da1ac1a58630c834a1807edf201a07fd2ead7d5d95986af5f3820947fa30c4cf",
+      "tokenCount": 49,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182312",
+      "name": "20260908184200_refine_tariff_access",
+      "statementSha256": [
+        "fee8b1376f49775d8ba2d3ddfe08afaf91dd9b2d98db288d8f1d487e328b892a"
+      ],
+      "tokenFingerprintSha256": "b89bd39c2a70d9434ab51bc236a6795beaf86717ef6f1add52f55f00654dee15",
+      "tokenCount": 48,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182730",
+      "name": "finalize_permission_aware_rls",
+      "statementSha256": [
+        "f0fb3e4a62ea72b07401b1de9270ce7d75e92702dab88599a5f26a9dfdbeecd1"
+      ],
+      "tokenFingerprintSha256": "21c5c769f8d8fb5205ca10d3fe5db9f1a20af23e4fa6787ffd589d53b1966949",
+      "tokenCount": 1210,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908182830",
+      "name": "harden_remaining_rls_initplans",
+      "statementSha256": [
+        "64f44b0a4337623f712e9092d626709cd2635ae3f502249e6399f448a805f0a8"
+      ],
+      "tokenFingerprintSha256": "b9432f8079727e298b5e616dfc705fdb8b04ac33257c9081753d3270bf83101d",
+      "tokenCount": 603,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908183045",
+      "name": "move_rls_security_helpers_internal",
+      "statementSha256": [
+        "bbfb77504fd7291ed328d8e64a14dcc5b1575f8180df3ba90d8d0556a1ee1f84"
+      ],
+      "tokenFingerprintSha256": "4bd1729a26420048fd1774daa439bae7ad7384208b7fdc5698aedb01be5d9228",
+      "tokenCount": 277,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908183321",
+      "name": "harden_preauth_security_definers",
+      "statementSha256": [
+        "85b6fa9a70cde787b55ed2e7f95ed70fd4b8e3c146110a351a1bcabc28c58a85"
+      ],
+      "tokenFingerprintSha256": "732b10fba91bdbc8e4c3e7a65f74bff33f377534949e9dd00d14523789c88cf4",
+      "tokenCount": 562,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908183358",
+      "name": "restore_preauth_rpc_execute_grants",
+      "statementSha256": [
+        "37538b4c12d3368381e526bbb94b0d14d77f66c829678d958d923ea3ea2b81c6"
+      ],
+      "tokenFingerprintSha256": "7ecfaeb8d99f4af1b3a4771f10b6dbc5942aab97d376e9eab7c0ae8ed87850be",
+      "tokenCount": 114,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908194852",
+      "name": "preauth_document_handoff_integrity",
+      "statementSha256": [
+        "6295c023940addd7b3863bffabb01b14000712f0cfb7febc1d0b9cace6f59823"
+      ],
+      "tokenFingerprintSha256": "26bb76434ca1512b51a0a6911627127eac4d1bf29e009435ab061ae4694362e2",
+      "tokenCount": 677,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908194924",
+      "name": "fix_preauth_document_hash_schema",
+      "statementSha256": [
+        "ecc8ba9bb1604f8a7cd49592ddc40dc5d41bbc317b8091f76e1a43fec526d160"
+      ],
+      "tokenFingerprintSha256": "f2fe66e0037de5ccaa07471fa61274edb9225264ab69a21d88b01cb9f322c74e",
+      "tokenCount": 82,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908195225",
+      "name": "harden_preauth_document_handoff_idempotency",
+      "statementSha256": [
+        "b947f0eb73b699972c1d52ec50d287a4af2f05c0b71b9bdbd48bb862355c5d15"
+      ],
+      "tokenFingerprintSha256": "c0fc54d13baf0d08f92016f9ea4b56a800814767e01645b7b53d38bd12a2df9d",
+      "tokenCount": 380,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908220926",
+      "name": "add_missing_preauth_foreign_key_indexes",
+      "statementSha256": [
+        "8c4315d78f0bcac64ea169cda9d267c107f830f7bde017e2470fa548a5385e6c"
+      ],
+      "tokenFingerprintSha256": "fb3a8cc1bdfdb4b853f7f90eb20310406251692c43b8648b87fc0406b86b10f7",
+      "tokenCount": 28,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260908234726",
+      "name": "add_actual_withholding_tax_settlement_state",
+      "statementSha256": [
+        "9f174630c4bc3d150282dd90a895c15053cff2926456a4e78e0e7c5095a006a9"
+      ],
+      "tokenFingerprintSha256": "c4f23363d6adf5a493176408b690d66fec1dc0599c314b57bae8987fbcc5a276",
+      "tokenCount": 590,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909143627",
+      "name": "harden_preauthorization_workflow_integrity",
+      "statementSha256": [
+        "fc16264ecf422c3adc3333b84a2598378868cdd1a826a15014fd5c821347dc3b"
+      ],
+      "tokenFingerprintSha256": "e9128a9c55319ac24aa28d4855950add275c0f371e4344cfc717fcfbf87f07c6",
+      "tokenCount": 797,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909144027",
+      "name": "harden_preauth_atomic_rpc_authorization",
+      "statementSha256": [
+        "8b89912d0672479af059efcf0ad4b929334887d2b1544dffdc1a500caebdf091"
+      ],
+      "tokenFingerprintSha256": "2db6e6f8be611d89cf2864db184e004f2f4a529f8e42d30e71156b5276bb13e8",
+      "tokenCount": 294,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909144140",
+      "name": "scope_preauth_client_suggestion_identity_by_facility",
+      "statementSha256": [
+        "36c6e86a06aff4865f9edb9b6020ec9af353098fcdf182411e60d699ede21c80"
+      ],
+      "tokenFingerprintSha256": "59b80ed8cc675b886a4adb6f467de43ebbdf9fa5b73d1a0a4b5329bd4c275321",
+      "tokenCount": 73,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909160039",
+      "name": "lock_preauth_internal_function_execution",
+      "statementSha256": [
+        "ea9a8dab3f8a94d8f36f95d0895248b4cf5d5b83789c128331f242bae3da438a"
+      ],
+      "tokenFingerprintSha256": "9e6367bbafc8e790dd460f8f7ce73d90342654356ec3a65f9fb23d61d116924b",
+      "tokenCount": 42,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909160047",
+      "name": "restore_preauth_rls_helper_execution",
+      "statementSha256": [
+        "c2174ba1a784de8ce48649fd43bc38387498d8d169a8a21a134db4f33f839daa"
+      ],
+      "tokenFingerprintSha256": "9e4a7102082ba070d119f2505a547752c56467290abd232fb9f8db955c87e744",
+      "tokenCount": 49,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909170917",
+      "name": "harden_preauth_lifecycle_transitions",
+      "statementSha256": [
+        "3c249c5bc1c84cf9b560b89a58e647b484590a588c299e03e8c1901478ad152d"
+      ],
+      "tokenFingerprintSha256": "13e00eeed52af983fac69e47af5b8e0d6c6567fce028445160368f98f13e8443",
+      "tokenCount": 191,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909171050",
+      "name": "deduplicate_preauth_transition_versions",
+      "statementSha256": [
+        "e6578055dfa10b03e32c3e7f9a4e94e83ba5eb0bd3a5c21a269421ec227d4e9e"
+      ],
+      "tokenFingerprintSha256": "804165a0df720b087a335523836249f0665af11d4c79c86f8735c6e6b64e74df",
+      "tokenCount": 51,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909200454",
+      "name": "expose_preauth_transition_rpc_safely",
+      "statementSha256": [
+        "6e9670335375afdd4f4d981523abdf6e809cc8c42e9801b83f18437409c752fb"
+      ],
+      "tokenFingerprintSha256": "7dfad9c03e60a1bebe8244b47d34f57f7525853c04a3e17501f718dc1a8032b0",
+      "tokenCount": 70,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909200512",
+      "name": "harden_preauth_transition_rpc_permissions",
+      "statementSha256": [
+        "e5ca04ba3047538f301fffd0bb4262d35e477b4a61b109b81c06e2957d524b81"
+      ],
+      "tokenFingerprintSha256": "07ca9c9f8eb0d186c440b1af72be496dd7419a44309000e29ccdd934a482c579",
+      "tokenCount": 93,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260909201124",
+      "name": "align_preauth_transition_version_numbers",
+      "statementSha256": [
+        "4b6d2f9c6835609b9e0181084669a05b764b02f1aa7a0a2f3370ae86822752f1"
+      ],
+      "tokenFingerprintSha256": "c2cf0efe869cc997020df7e5ec88d065a89f2e92e3089de7dd328d5dd87d1173",
+      "tokenCount": 34,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260910145155",
+      "name": "restore_preauthorization_finalize_handoff",
+      "statementSha256": [
+        "93e99f48797dfe91b8f03e9c76590cf2d0f1491bfa7746913cf58040eb6b7b65"
+      ],
+      "tokenFingerprintSha256": "5bb07ad2fca0e6d8e75751ad15c4894ed960657f475baa80acca9a6e604ed8c1",
+      "tokenCount": 172,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260910150136",
+      "name": "restore_authenticated_security_helpers",
+      "statementSha256": [
+        "a4d3b28e920cfecb3d0434b2f86fcf9c920ebb656b8b9660e185b18ff146e41b"
+      ],
+      "tokenFingerprintSha256": "652c557b94053e70cfcd0ef5fafe0972e39e20d5b741a00ba49420fb9c6b52ff",
+      "tokenCount": 122,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260910150625",
+      "name": "harden_preauth_finalize_duplicate_concurrency",
+      "statementSha256": [
+        "ca52c7c08519551fad6321f924b0c8496885c10597d22252bc67288e9470e4ce"
+      ],
+      "tokenFingerprintSha256": "0fd5d97b21c2e48a4d0c3505aa62e5ef0ac45d2ad28e6f6d492eac329891fddf",
+      "tokenCount": 172,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260910235920",
+      "name": "harden_get_my_permissions_execution",
+      "statementSha256": [
+        "900f4133f13074a195d5f438463b2ec8f42c9fd966e6b8cba5e0703fdc7d9d05"
+      ],
+      "tokenFingerprintSha256": "19739cc8259fd7281569605aa5ed55d25845bc3d4830d979fb8ce45b88751475",
+      "tokenCount": 63,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260911134711",
+      "name": "relax_insurer_read_policy_for_operational_readers",
+      "statementSha256": [
+        "d7b46f3292e72d8387b2596a3ae91fc239b1c0261b62e171528c782752b12fd4"
+      ],
+      "tokenFingerprintSha256": "66d0e7c61be0ce98f760dfb06dc4653d3c83f213dc1002872fa46f0d01a32fb4",
+      "tokenCount": 66,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20260911134721",
+      "name": "remove_redundant_insurer_select_policy",
+      "statementSha256": [
+        "641a265cdfaa5b71f4f4a466f8d7a93cad6e1bf4fc6e12202a880c449bc35f8c"
+      ],
+      "tokenFingerprintSha256": "212fd07fcb2d0cada8c113e87744563433d0964914aff7e39af7de8579e3a4a7",
+      "tokenCount": 10,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20261211145241",
+      "name": "harden_live_public_anonymous_access",
+      "statementSha256": [
+        "2a91047b8910b7f338bd84973ba9b4eb881d3ffa0505ff31717b3cda8f7502d1"
+      ],
+      "tokenFingerprintSha256": "733560fdbc12751b42bd3c2d985633342637fe7f93aa4698813757bf342e6333",
+      "tokenCount": 352,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    },
+    {
+      "version": "20261211150831",
+      "name": "restore_system_administrator_and_claims_settlement_permissions",
+      "statementSha256": [
+        "2e81be097f0b3afae9e19272d4d978a101a4e6d6f1be937d564a7857e6feff7f"
+      ],
+      "tokenFingerprintSha256": "f95a18f8460422871e4b1ae7c3296eb5802e0e0920696f30fcd459525989d72a",
+      "tokenCount": 405,
+      "candidateFiles": [],
+      "reason": "no-token-equivalent-source-file"
+    }
+  ],
+  "skipped": [],
+  "sourceReuseConflicts": [],
+  "sourceTokenizationErrors": [],
+  "limitations": [
+    "Token equivalence ignores selected lexical differences only; it is not PostgreSQL parsing or semantic equivalence.",
+    "A candidate is not verified provenance and must be reviewed against Git history, deployment artifacts, and live catalog evidence.",
+    "No candidate may be used to mark a migration applied, repair the migration ledger, or authorize replay.",
+    "Rows with multiple exported statements are skipped because statement boundaries cannot safely be reconstructed.",
+    "A source candidate shared by multiple ledger rows is marked ambiguous rather than assigned.",
+    "This report does not establish whether a migration's effects remain present in the live database."
+  ]
+}
