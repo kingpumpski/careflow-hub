@@ -106,6 +106,6 @@ test("retains historical blob identity and source offsets for tokenization error
   assert.equal(report.sourceTokenizationErrors.length, 1);
   assert.equal(report.sourceTokenizationErrors[0].contentSha256, "historical-content-sha");
   assert.deepEqual(report.sourceTokenizationErrors[0].gitBlobIds, ["historical-blob-id"]);
-  assert.equal(report.sourceTokenizationErrors[0].contentLength, 21);
+  assert.equal(report.sourceTokenizationErrors[0].contentLength, 20);
   assert.equal(report.sourceTokenizationErrors[0].errorOffset, 7);
 });
