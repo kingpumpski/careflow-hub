@@ -45,9 +45,15 @@ export function buildHistoricalTokenCrosswalk({ exactAudit, migrationFiles, ledg
         tokenCount: tokens.length,
       });
     } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      const offsetMatch = reason.match(/offset (\\d+)/i);
       sourceErrors.push({
         source: file.name,
-        reason: error instanceof Error ? error.message : String(error),
+        contentSha256: file.contentSha256 ?? sha256(file.content),
+        gitBlobIds: file.gitBlobIds ?? [],
+        contentLength: file.content.length,
+        errorOffset: offsetMatch ? Number(offsetMatch[1]) : null,
+        reason,
       });
     }
   }
