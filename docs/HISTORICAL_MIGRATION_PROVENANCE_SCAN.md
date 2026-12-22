@@ -37,3 +37,26 @@ The report includes the ledger-export fingerprint, number of local refs and reac
 6. The production database remains unchanged. Production DDL, grants, RLS, Auth, Storage, data changes, and feature-flag enablement require a separate restored-database rehearsal and explicit release approval.
 
 The scanner is evidence collection only; it never authorizes migration repair, replay, production DDL, or deployment.
+
+
+## Historical token-equivalence crosswalk
+
+The same `audit:migration-history` command also emits a separate `tokenCrosswalk` section. Unlike the current-tree-only `audit:migration-provenance` command, this section compares each still-unmatched single-statement ledger row against migration SQL blobs collected from every locally reachable Git ref.
+
+The token crosswalk reports:
+- **historical-token-candidate-only:** one historical blob has the same token sequence after the tokenizer's limited lexical normalization.
+- **ambiguous:** multiple historical blobs have the same token sequence, or one source blob would be reused by multiple ledger rows.
+- **unresolved:** no token-equivalent historical blob was found.
+- **skipped:** the ledger row contains multiple exported statements, so statement boundaries are not inferred.
+
+Each candidate includes its source path, content SHA-256, Git blob IDs, statement SHA-256, and token fingerprint. The token layer is a navigation aid only. It is not PostgreSQL parsing, semantic equivalence, or deployment evidence. Review candidates against the original SQL, Git history, deployment artifacts, and live catalog state before recording any provenance conclusion.
+
+Before running either audit, fetch the refs you intend to inspect:
+
+```bash
+git fetch --all --tags --prune
+npm run audit:migration-history -- --ledger /path/to/unchanged-production-ledger.json --json
+npm run test:migration-history
+```
+
+The JSON report's `tokenCrosswalk` section must not be confused with the separate `audit:migration-provenance` report, which scans only the current `supabase/migrations` directory.
