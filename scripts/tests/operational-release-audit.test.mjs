@@ -75,3 +75,17 @@ test("wrong-kind detection includes foreign tables, sequences and indexes", () =
   assert.doesNotMatch(sql, /AND c\.relkind IN \('r', 'p', 'v', 'm'\)/);
   assert.match(sql, /public_table_and_view_count'[\s\S]*?WHERE relkind IN \('r', 'p', 'v', 'm'\)/);
 });
+
+
+test("WHT release diagnostics require certificate-backed outstanding calculations", () => {
+  assert.match(sql, /outstanding_view_definition AS/);
+  assert.match(sql, /wht_integrity AS/);
+  assert.match(sql, /certificate_receipt_table_exists/);
+  assert.match(sql, /view_references_certificate_receipts/);
+  assert.match(sql, /outstanding_subtracts_certified_wht/);
+  assert.match(sql, /outstanding_subtracts_advice_actual_wht/);
+  assert.match(sql, /outstanding_subtracts_provisional_wht/);
+  assert.match(sql, /certificate_backed_outstanding_safe/);
+  assert.match(sql, /'withholding_tax_integrity'/);
+  assert.match(sql, /to_regclass\('public\.withholding_tax_receipts'\)/);
+});
