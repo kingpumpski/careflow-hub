@@ -104,3 +104,31 @@ test("does not assign provenance to duplicate ledger version identifiers", async
   assert.ok(report.unresolved.every((row) => row.reason === "duplicate-ledger-version-requires-manual-crosswalk"));
   assert.equal(report.recovered.length, 0);
 });
+
+
+test("reports token-equivalent candidates from historical blobs separately from exact matches", async (t) => {
+  const { root, git } = await createRepository(t);
+  const source = join(root, "supabase", "migrations", "20260101000000_original.sql");
+  const sourceSql = "CREATE TABLE public.token_fixture (id uuid PRIMARY KEY);";
+  const ledgerSql = " create /* formatting-only difference */ table public.token_fixture ( id uuid primary key ) ;";
+  await writeFile(source, sourceSql, "utf8");
+  git("add", ".");
+  git("commit", "-m", "add token-equivalent migration source");
+  await rm(source);
+  git("add", "-A");
+  git("commit", "-m", "remove historical token source");
+  const ledgerPath = await writeLedger(root, [{
+    version: "20260102000000",
+    name: "historical_token_alias",
+    statements: [ledgerSql],
+  }], t);
+
+  const report = await runHistoricalMigrationProvenanceAudit(root, ledgerPath);
+  assert.equal(report.summary.historicallyRecoveredExactMatches, 0);
+  assert.equal(report.tokenCrosswalk.summary.historicalTokenCandidateOnly, 1);
+  assert.equal(report.tokenCrosswalk.candidateOnly[0].source, "supabase/migrations/20260101000000_original.sql");
+  assert.equal(report.tokenCrosswalk.candidateOnly[0].status, "historical-token-candidate-only");
+  assert.equal(report.tokenCrosswalk.unresolved.length, 0);
+  assert.equal(report.unresolved.length, 1);
+  assert.equal(report.unresolved[0].reason, "no-byte-identical-source-file");
+});
