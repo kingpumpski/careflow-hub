@@ -169,27 +169,36 @@ outstanding_view_definition AS (
 wht_integrity AS (
   SELECT
     (pg_catalog.to_regclass('public.withholding_tax_receipts') IS NOT NULL) AS certificate_receipt_table_exists,
-    (pg_catalog.position('withholding_tax_receipts' IN definition) > 0) AS view_references_certificate_receipts,
-    (pg_catalog.position('certified_withholding_tax_amount' IN definition) > 0) AS view_exposes_certified_wht,
-    (pg_catalog.position('greatest(' IN definition) > 0) AS outstanding_expression_found,
-    (pg_catalog.position('- certified_withholding_tax_amount' IN
-      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
-      AS outstanding_subtracts_certified_wht,
-    (pg_catalog.position('- actual_withholding_tax_amount' IN
-      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
-      AS outstanding_subtracts_advice_actual_wht,
-    (pg_catalog.position('- provisional_withholding_tax_amount' IN
-      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
-      AS outstanding_subtracts_provisional_wht,
+    (pg_catalog.strpos(definition, 'withholding_tax_receipts') > 0) AS view_references_certificate_receipts,
+    (pg_catalog.strpos(definition, 'certified_withholding_tax_amount') > 0) AS view_exposes_certified_wht,
+    (pg_catalog.strpos(definition, 'greatest(') > 0) AS outstanding_expression_found,
+    (pg_catalog.strpos(
+      pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+      '- certified_withholding_tax_amount'
+    ) > 0) AS outstanding_subtracts_certified_wht,
+    (pg_catalog.strpos(
+      pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+      '- actual_withholding_tax_amount'
+    ) > 0) AS outstanding_subtracts_advice_actual_wht,
+    (pg_catalog.strpos(
+      pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+      '- provisional_withholding_tax_amount'
+    ) > 0) AS outstanding_subtracts_provisional_wht,
     (
       pg_catalog.to_regclass('public.withholding_tax_receipts') IS NOT NULL
-      AND pg_catalog.position('withholding_tax_receipts' IN definition) > 0
-      AND pg_catalog.position('- certified_withholding_tax_amount' IN
-        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0
-      AND pg_catalog.position('- actual_withholding_tax_amount' IN
-        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) = 0
-      AND pg_catalog.position('- provisional_withholding_tax_amount' IN
-        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) = 0
+      AND pg_catalog.strpos(definition, 'withholding_tax_receipts') > 0
+      AND pg_catalog.strpos(
+        pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+        '- certified_withholding_tax_amount'
+      ) > 0
+      AND pg_catalog.strpos(
+        pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+        '- actual_withholding_tax_amount'
+      ) = 0
+      AND pg_catalog.strpos(
+        pg_catalog.substr(definition, greatest(pg_catalog.strpos(definition, 'greatest('), 1)),
+        '- provisional_withholding_tax_amount'
+      ) = 0
     ) AS certificate_backed_outstanding_safe
   FROM outstanding_view_definition
 )
