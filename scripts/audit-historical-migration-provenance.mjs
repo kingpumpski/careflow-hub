@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { auditMigrationStatements } from "./migration-statement-audit.mjs";
+import { buildHistoricalTokenCrosswalk } from "./historical-token-provenance.mjs";
 
 const MAX_GIT_BUFFER = 512 * 1024 * 1024;
 
@@ -109,8 +110,9 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
       const digest = sha256(content);
       const key = JSON.stringify([path, digest]);
       if (!blobEvidence.has(key)) {
-        historicalFiles.push({ name: path, content });
-        blobEvidence.set(key, { path, sha256: digest, gitBlobIds: [] });
+        const evidence = { path, sha256: digest, gitBlobIds: [] };
+        historicalFiles.push({ name: path, content, contentSha256: digest, gitBlobIds: evidence.gitBlobIds });
+        blobEvidence.set(key, evidence);
       }
       blobEvidence.get(key).gitBlobIds.push(oid);
     }
@@ -121,6 +123,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
     ledgerExport,
     ledgerExportSha256,
   });
+  const tokenCrosswalk = buildHistoricalTokenCrosswalk({ exactAudit: historicalAudit, migrationFiles: historicalFiles, ledgerExport });
   const currentFiles = await import("./audit-migration-statements.mjs");
   const currentAudit = await currentFiles.runMigrationStatementAudit(root, ledgerPath);
   const rowKey = (row) => `${row.version}\\u0000${row.name}`;
@@ -200,6 +203,7 @@ export async function runHistoricalMigrationProvenanceAudit(root = process.cwd()
     currentAmbiguous: currentAudit.ambiguous,
     recovered,
     unresolved,
+    tokenCrosswalk,
     limitations: [
       "The scan covers only Git refs and objects already present in this local clone. Run git fetch --all --tags --prune first to include available remote branches and tags.",
       "A historical exact match proves that byte-identical SQL exists in reachable Git history; it does not prove that the SQL was deployed or that its effects remain present.",
@@ -222,6 +226,10 @@ function printReport(report) {
   for (const [key, value] of Object.entries(report.evidence)) console.log(`${key}: ${value}`);
   for (const [key, value] of Object.entries(report.summary)) console.log(`${key}: ${value}`);
   for (const row of report.recovered) console.log(`HISTORICAL EXACT ${row.version} ${row.name} -> ${row.source} [${row.gitBlobIds.join(", ")}]`);
+  console.log("Historical token-equivalence crosswalk:");
+  for (const [key, value] of Object.entries(report.tokenCrosswalk.summary)) console.log("token " + key + ": " + value);
+  for (const row of report.tokenCrosswalk.candidateOnly) console.warn("TOKEN CANDIDATE ONLY " + row.version + " " + row.name + " -> " + row.source + " [" + row.gitBlobIds.join(", ") + "]");
+  for (const row of report.tokenCrosswalk.ambiguous) console.warn("TOKEN AMBIGUOUS " + row.version + " " + row.name + " [" + row.reason + "]");
   for (const row of report.unresolved) console.warn(`UNRESOLVED ${row.version} ${row.name} [${row.reason}]`);
   console.log("Historical exact matches identify source evidence, not deployment evidence.");
   console.log("This report never authorizes migration repair, replay, production DDL or deployment.");
