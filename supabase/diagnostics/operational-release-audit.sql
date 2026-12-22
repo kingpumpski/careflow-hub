@@ -162,6 +162,36 @@ policy_audit AS (
   LEFT JOIN pg_catalog.pg_policies p
     ON p.schemaname = 'public' AND p.tablename = t.tablename
   GROUP BY t.tablename
+),
+outstanding_view_definition AS (
+  SELECT lower(pg_catalog.pg_get_viewdef('public.claims_outstanding_periods'::regclass, true)) AS definition
+),
+wht_integrity AS (
+  SELECT
+    (pg_catalog.to_regclass('public.withholding_tax_receipts') IS NOT NULL) AS certificate_receipt_table_exists,
+    (pg_catalog.position('withholding_tax_receipts' IN definition) > 0) AS view_references_certificate_receipts,
+    (pg_catalog.position('certified_withholding_tax_amount' IN definition) > 0) AS view_exposes_certified_wht,
+    (pg_catalog.position('greatest(' IN definition) > 0) AS outstanding_expression_found,
+    (pg_catalog.position('- certified_withholding_tax_amount' IN
+      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
+      AS outstanding_subtracts_certified_wht,
+    (pg_catalog.position('- actual_withholding_tax_amount' IN
+      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
+      AS outstanding_subtracts_advice_actual_wht,
+    (pg_catalog.position('- provisional_withholding_tax_amount' IN
+      pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0)
+      AS outstanding_subtracts_provisional_wht,
+    (
+      pg_catalog.to_regclass('public.withholding_tax_receipts') IS NOT NULL
+      AND pg_catalog.position('withholding_tax_receipts' IN definition) > 0
+      AND pg_catalog.position('- certified_withholding_tax_amount' IN
+        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) > 0
+      AND pg_catalog.position('- actual_withholding_tax_amount' IN
+        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) = 0
+      AND pg_catalog.position('- provisional_withholding_tax_amount' IN
+        pg_catalog.substring(definition FROM pg_catalog.greatest(pg_catalog.position('greatest(' IN definition), 1))) = 0
+    ) AS certificate_backed_outstanding_safe
+  FROM outstanding_view_definition
 )
 SELECT jsonb_pretty(jsonb_build_object(
   'project_database_version', current_setting('server_version'),
@@ -200,6 +230,7 @@ SELECT jsonb_pretty(jsonb_build_object(
     'withholding_tax', (SELECT count(*) FROM public.withholding_tax),
     'notifications', (SELECT count(*) FROM public.notifications)
   ),
+  'withholding_tax_integrity', (SELECT to_jsonb(w) FROM wht_integrity w),
   'outstanding_view_definition', pg_get_viewdef('public.claims_outstanding_periods'::regclass, true),
   'migration_ledger', jsonb_build_object(
     'row_count', (SELECT count(*) FROM supabase_migrations.schema_migrations),
