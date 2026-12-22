@@ -90,3 +90,22 @@ test("does not propose token candidates for ledger rows already resolved by exac
   assert.equal(report.candidateOnly.length, 0);
   assert.equal(report.unresolved.length, 0);
 });
+
+test("retains historical blob identity and source offsets for tokenization errors", () => {
+  const report = buildHistoricalTokenCrosswalk({
+    exactAudit: exactAudit([{ version: "1", name: "legacy", statementSha256: ["hash"] }]),
+    ledgerExport: [{ version: "1", name: "legacy", statements: ["SELECT 1;"] }],
+    migrationFiles: [{
+      name: "old.sql",
+      content: "SELECT 'unterminated",
+      contentSha256: "historical-content-sha",
+      gitBlobIds: ["historical-blob-id"],
+    }],
+  });
+
+  assert.equal(report.sourceTokenizationErrors.length, 1);
+  assert.equal(report.sourceTokenizationErrors[0].contentSha256, "historical-content-sha");
+  assert.deepEqual(report.sourceTokenizationErrors[0].gitBlobIds, ["historical-blob-id"]);
+  assert.equal(report.sourceTokenizationErrors[0].contentLength, 21);
+  assert.equal(report.sourceTokenizationErrors[0].errorOffset, 7);
+});
