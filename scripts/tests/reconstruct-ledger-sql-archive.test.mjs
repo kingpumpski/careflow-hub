@@ -17,14 +17,13 @@ async function fixture(t, rows) {
   await writeFile(join(cwd, "ledger.json"), ledgerBytes);
   const crosswalk = {
     evidence: { ledgerExportSha256: sha256(ledgerBytes) },
-    exactMatches: [],
-    candidateOnly: [],
-    ambiguous: [],
-    unresolved: [],
-    skipped: [],
+    currentExact: [],
+    currentAmbiguous: [],
+    recovered: [],
+    tokenCrosswalk: { candidateOnly: [], ambiguous: [], unresolved: [], skipped: [] },
   };
   for (const row of rows) {
-    crosswalk.unresolved.push({
+    crosswalk.tokenCrosswalk.unresolved.push({
       version: row.version,
       name: row.name,
       statementSha256: row.statements.map((sql) => sha256(Buffer.from(sql, "utf8"))),
@@ -129,7 +128,7 @@ test("rejects a crosswalk statement hash mismatch", async (t) => {
   const rows = [{ version: "20260101000000", name: "one", statements: ["SELECT 1;"] }];
   const cwd = await fixture(t, rows);
   const crosswalk = JSON.parse(await readFile(join(cwd, "crosswalk.json"), "utf8"));
-  crosswalk.unresolved[0].statementSha256 = ["0".repeat(64)];
+  crosswalk.tokenCrosswalk.unresolved[0].statementSha256 = ["0".repeat(64)];
   await writeFile(join(cwd, "crosswalk.json"), JSON.stringify(crosswalk));
   await assert.rejects(
     reconstructLedgerSqlArchive({
@@ -156,4 +155,52 @@ test("does not overwrite an existing archive directory", async (t) => {
     /Output directory already exists/,
   );
   assert.equal(await readFile(join(cwd, "archive", "keep.txt"), "utf8"), "keep");
+});
+
+test("verifies the actual historical audit report shape across exact, recovered, and token-crosswalk rows", async (t) => {
+  const rows = [
+    { version: "20260101000000", name: "current exact", statements: ["SELECT 1;"] },
+    { version: "20260102000000", name: "historically recovered", statements: ["SELECT 2;"] },
+    { version: "20260103000000", name: "token candidate", statements: ["SELECT 3;"] },
+    { version: "20260104000000", name: "unresolved", statements: ["SELECT 4;"] },
+  ];
+  const cwd = await fixture(t, rows);
+  const ledgerBytes = await readFile(join(cwd, "ledger.json"));
+  const report = {
+    evidence: { ledgerExportSha256: sha256(ledgerBytes) },
+    currentExact: [{
+      version: rows[0].version,
+      name: rows[0].name,
+      statementSha256: [sha256(rows[0].statements[0])],
+    }],
+    currentAmbiguous: [],
+    recovered: [{
+      version: rows[1].version,
+      name: rows[1].name,
+      statementSha256: sha256(rows[1].statements[0]),
+    }],
+    tokenCrosswalk: {
+      candidateOnly: [{
+        version: rows[2].version,
+        name: rows[2].name,
+        statementSha256: [sha256(rows[2].statements[0])],
+      }],
+      ambiguous: [],
+      unresolved: [{
+        version: rows[3].version,
+        name: rows[3].name,
+        statementSha256: [sha256(rows[3].statements[0])],
+      }],
+      skipped: [],
+    },
+  };
+  await writeFile(join(cwd, "crosswalk.json"), JSON.stringify(report));
+  const result = await reconstructLedgerSqlArchive({
+    ledgerPath: "ledger.json",
+    crosswalkPath: "crosswalk.json",
+    outputDirectory: "evidence/full-report-shape",
+    cwd,
+  });
+  assert.equal(result.manifest.rowCount, 4);
+  assert.equal(result.manifest.crosswalkVerified, true);
 });

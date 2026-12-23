@@ -43,12 +43,24 @@ function assertOutsideMigrations(outputDirectory, cwd) {
   }
 }
 
-function crosswalkEntries(crosswalk) {
-  const groups = ["exactMatches", "candidateOnly", "ambiguous", "unresolved", "skipped"];
+function crosswalkEntries(report) {
+  // The history audit writes exact matches/recoveries at the report root,
+  // while token-equivalence results are nested under tokenCrosswalk.
+  const groups = [
+    [report, ["currentExact", "currentAmbiguous", "recovered", "exactMatches", "candidateOnly", "ambiguous", "unresolved", "skipped"]],
+    [report.tokenCrosswalk ?? {}, ["candidateOnly", "ambiguous", "unresolved", "skipped"]],
+  ];
   const entries = new Map();
-  for (const group of groups) {
-    for (const row of crosswalk[group] ?? []) {
-      if (row?.version !== undefined) entries.set(String(row.version), row);
+  for (const [source, names] of groups) {
+    for (const group of names) {
+      for (const row of source[group] ?? []) {
+        if (row?.version === undefined) continue;
+        const hash = row.statementSha256;
+        const normalized = Array.isArray(hash) ? hash : typeof hash === "string" ? [hash] : [];
+        if (normalized.length === 1) {
+          entries.set(String(row.version), { ...row, statementSha256: normalized });
+        }
+      }
     }
   }
   return entries;
