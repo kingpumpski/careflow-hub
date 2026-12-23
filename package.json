@@ -21,10 +21,12 @@
     "test:migration-token-provenance": "node --test scripts/tests/sql-token-provenance.test.mjs",
     "audit:migration-provenance": "node scripts/audit-migration-provenance-crosswalk.mjs",
     "audit:migration-history": "node scripts/audit-historical-migration-provenance.mjs",
-    "test:migration-history": "node --test scripts/tests/historical-migration-provenance.test.mjs scripts/tests/historical-token-provenance.test.mjs",
+    "test:migration-history": "node --test scripts/tests/historical-migration-provenance.test.mjs scripts/tests/historical-token-provenance.test.mjs scripts/tests/reconstruct-ledger-sql-archive.test.mjs",
     "test:migration-provenance": "node --test scripts/tests/migration-provenance-crosswalk.test.mjs",
     "test:release-diagnostics": "node --test scripts/tests/operational-release-rpc-inventory.test.mjs scripts/tests/operational-release-audit.test.mjs",
-    "test:migration-ordering": "node --test scripts/tests/normalize-duplicate-migration-versions.test.mjs"
+    "test:migration-ordering": "node --test scripts/tests/normalize-duplicate-migration-versions.test.mjs",
+    "reconstruct:migration-ledger-archive": "node scripts/reconstruct-ledger-sql-archive.mjs",
+    "test:migration-ledger-archive": "node --test scripts/tests/reconstruct-ledger-sql-archive.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
